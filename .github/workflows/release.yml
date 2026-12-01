@@ -3,6 +3,7 @@ on:
   push:
     tags:
       - 'v*'
+      - 'r*'
 permissions:
   contents: read
 jobs:

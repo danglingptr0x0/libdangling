@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(dangling VERSION 8.1.0 LANGUAGES C ASM_NASM)
+project(dangling VERSION 9.0.0 LANGUAGES C ASM_NASM)
 
 list(APPEND CMAKE_MODULE_PATH "$ENV{HOME}/.config/cmake")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -461,6 +461,7 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         ${LDG_PLATFORM_DIR}/io/dir.c
         ${LDG_PLATFORM_DIR}/io/path.c
         ${LDG_PLATFORM_DIR}/io/serial.c
+        ${LDG_PLATFORM_DIR}/io/hid.c
         ${LDG_PLATFORM_DIR}/io/midi.c
         ${LDG_PLATFORM_DIR}/io/pty.c
         ${LDG_PLATFORM_DIR}/sys/uuid.c
@@ -626,7 +627,7 @@ foreach(LDG_TARGET ${LDG_TARGETS})
         target_link_libraries(${LDG_TARGET} PUBLIC m ${CMAKE_DL_LIBS})
     endif()
     if(LDG_PLATFORM STREQUAL "windows")
-        target_link_libraries(${LDG_TARGET} PUBLIC kernel32 bcrypt ws2_32 iphlpapi advapi32 shell32 user32 setupapi winmm)
+        target_link_libraries(${LDG_TARGET} PUBLIC kernel32 bcrypt ws2_32 iphlpapi advapi32 shell32 user32 setupapi hid winmm)
     endif()
     target_compile_definitions(${LDG_TARGET} PRIVATE ${LDG_OPT_DEFINES})
 
@@ -711,7 +712,7 @@ if(LDG_WITH_GPU AND (VULKAN_FOUND OR VULKAN_LIBRARIES))
 endif()
 
 if(LDG_PLATFORM STREQUAL "windows")
-    string(APPEND LDG_PC_LIBS " -lkernel32 -lbcrypt -lws2_32 -liphlpapi -ladvapi32 -lshell32 -luser32 -lruntimeobject -lole32 -lsetupapi -lwinmm")
+    string(APPEND LDG_PC_LIBS " -lkernel32 -lbcrypt -lws2_32 -liphlpapi -ladvapi32 -lshell32 -luser32 -lruntimeobject -lole32 -lsetupapi -lhid -lwinmm")
 endif()
 
 configure_file(

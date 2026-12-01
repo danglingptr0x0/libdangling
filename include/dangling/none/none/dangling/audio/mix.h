@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <dangling/core/macros.h>
+#include <dangling/audio/audio.h>
 
 #define LDG_AUDIO_MIX_VOL_UNITY 1000U
 #define LDG_AUDIO_MIX_PITCH_UNITY 1000U
@@ -26,13 +27,13 @@ typedef uint32_t (*ldg_audio_mix_stream_cb_t)(void *user, int16_t *dst, uint32_t
 typedef struct ldg_audio_mix_conf
 {
     uint64_t clip_frame_cap;
+    ldg_audio_play_t *player;
     uint32_t voice_cap;
     uint32_t clip_cap;
     uint32_t chunk_cap;
     uint32_t rate;
     uint16_t channel_cunt;
-    uint8_t player_en;
-    uint8_t pudding[5];
+    uint8_t pudding[6];
 } ldg_audio_mix_conf_t;
 
 typedef struct ldg_audio_mix ldg_audio_mix_t;
@@ -40,8 +41,8 @@ typedef struct ldg_audio_mix ldg_audio_mix_t;
 LDG_EXPORT uint32_t ldg_audio_mix_conf_default_get(ldg_audio_mix_conf_t *out);
 LDG_EXPORT uint32_t ldg_audio_mix_create(const ldg_audio_mix_conf_t *conf, ldg_audio_mix_t **out);
 LDG_EXPORT uint32_t ldg_audio_mix_destroy(ldg_audio_mix_t *mix);
-LDG_EXPORT uint32_t ldg_audio_mix_attach(ldg_audio_mix_t *mix);
-LDG_EXPORT uint32_t ldg_audio_mix_detach(ldg_audio_mix_t *mix);
+LDG_EXPORT uint32_t ldg_audio_mix_attach(ldg_audio_mix_t *mix, ldg_audio_dev_t *dev);
+LDG_EXPORT uint32_t ldg_audio_mix_detach(ldg_audio_mix_t *mix, ldg_audio_dev_t *dev);
 LDG_EXPORT uint32_t ldg_audio_mix_clip_ld(ldg_audio_mix_t *mix, const int16_t *pcm, uint64_t frame_cunt, uint32_t rate, uint32_t *out);
 LDG_EXPORT uint32_t ldg_audio_mix_clip_play(ldg_audio_mix_t *mix, uint32_t clip, uint32_t pitch, uint32_t vol, uint64_t *out);
 LDG_EXPORT uint32_t ldg_audio_mix_voice_stop(ldg_audio_mix_t *mix, uint64_t voice);

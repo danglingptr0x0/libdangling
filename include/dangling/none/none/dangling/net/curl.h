@@ -82,6 +82,7 @@ LDG_EXPORT void ldg_net_curl_easy_ctx_destroy(ldg_net_curl_easy_ctx_t *ctx);
 LDG_EXPORT uint32_t ldg_net_curl_easy_get(ldg_net_curl_easy_ctx_t *ctx, const char *url, void *hdrs, ldg_net_curl_resp_t *resp);
 LDG_EXPORT uint32_t ldg_net_curl_easy_post(ldg_net_curl_easy_ctx_t *ctx, const char *url, const char *data, void *hdrs, ldg_net_curl_resp_t *resp);
 LDG_EXPORT uint32_t ldg_net_curl_easy_raw_post(ldg_net_curl_easy_ctx_t *ctx, const char *url, const void *data, uint64_t len, void *hdrs, ldg_net_curl_resp_t *resp);
+LDG_EXPORT uint32_t ldg_net_curl_easy_put(ldg_net_curl_easy_ctx_t *ctx, const char *url, const void *data, uint64_t len, void *hdrs, ldg_net_curl_resp_t *resp);
 LDG_EXPORT uint32_t ldg_net_curl_emiemi_post(ldg_net_curl_easy_ctx_t *ctx, const char *url, const uint8_t *payload, uint32_t payload_len, void *hdrs, ldg_net_curl_resp_t *resp, ldg_net_curl_emiemi_res_t *out);
 LDG_EXPORT uint32_t ldg_net_curl_easy_get_stream(ldg_net_curl_easy_ctx_t *ctx, const char *url, void *hdrs, ldg_net_curl_stream_cb_t cb, void *user_data);
 LDG_EXPORT uint32_t ldg_net_curl_easy_post_stream(ldg_net_curl_easy_ctx_t *ctx, const char *url, const char *data, void *hdrs, ldg_net_curl_stream_cb_t cb, void *user_data);

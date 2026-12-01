@@ -713,6 +713,26 @@ uint32_t ldg_net_curl_easy_raw_post(ldg_net_curl_easy_ctx_t *ctx, const char *ur
     return LDG_ERR_AOK;
 }
 
+uint32_t ldg_net_curl_easy_put(ldg_net_curl_easy_ctx_t *ctx, const char *url, const void *data, uint64_t len, void *hdrs, ldg_net_curl_resp_t *resp)
+{
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!ctx || ctx->is_init != LDG_TRUTH_TRUE || !url || !resp)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(!data && len)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    ldg_net_curl_resp_init(resp);
+
+    ret = winhttp_run(ctx->curl, L"PUT", url, (data ? (const char *)data : ""), len, hdrs, resp, 0x0, 0x0, 0x0);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
+    {
+        ldg_net_curl_resp_free(resp);
+        return ret;
+    }
+
+    return LDG_ERR_AOK;
+}
+
 uint32_t ldg_net_curl_emiemi_post(ldg_net_curl_easy_ctx_t *ctx, const char *url, const uint8_t *payload, uint32_t payload_len, void *hdrs, ldg_net_curl_resp_t *resp, ldg_net_curl_emiemi_res_t *out)
 {
     uint8_t *frame = 0x0;

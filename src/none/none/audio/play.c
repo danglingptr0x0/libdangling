@@ -4,6 +4,7 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 #include <dangling/io/file.h>
+#include <dangling/mem/alloc.h>
 #include <dangling/mem/secure.h>
 #include <dangling/str/str.h>
 #include <dangling/thread/sync.h>
@@ -68,24 +69,23 @@ typedef struct ldg_audio_play_track
     uint16_t bit_depth;
 } ldg_audio_play_track_t;
 
-typedef struct ldg_audio_play_ctx
+struct ldg_audio_play
 {
     ldg_audio_play_track_t track[LDG_AUDIO_PLAY_TRACK_MAX];
     ldg_audio_play_track_t *curr;
     ldg_io_file_t *file;
+    ldg_audio_dev_t *dev;
     ldg_mut_t mut;
     uint64_t frame_pos;
     double vol;
     uint32_t track_cunt;
     uint32_t track_idx;
+    uint32_t frame_size;
     ldg_audio_play_state_t state;
     uint8_t loop;
     uint8_t is_init;
-    uint8_t sink_shared;
-    uint8_t pudding[1];
-} ldg_audio_play_ctx_t;
-
-static ldg_audio_play_ctx_t g_audio_play = LDG_STRUCT_ZERO_INIT;
+    uint8_t pudding[6];
+};
 
 static uint32_t wav_dword_get(const uint8_t *raw)
 {
@@ -326,140 +326,206 @@ static uint32_t wav_mem_parse(const ldg_byte_t *raw, uint64_t size, ldg_audio_pl
     return LDG_ERR_AOK;
 }
 
-static uint32_t play_track_ld(uint32_t track_idx)
+static uint32_t play_track_ld(ldg_audio_play_t *play, uint32_t track_idx)
 {
     ldg_audio_play_track_t *track = 0x0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(track_idx >= g_audio_play.track_cunt)) { return LDG_ERR_BOUNDS; }
+    if (LDG_UNLIKELY(track_idx >= play->track_cunt)) { return LDG_ERR_BOUNDS; }
 
-    if (g_audio_play.file != 0x0)
+    if (play->file != 0x0)
     {
-        ldg_io_file_close(g_audio_play.file);
-        g_audio_play.file = 0x0;
+        ldg_io_file_close(play->file);
+        play->file = 0x0;
     }
 
-    track = &g_audio_play.track[track_idx];
+    track = &play->track[track_idx];
 
     if (track->raw != 0x0)
     {
-        g_audio_play.curr = track;
-        g_audio_play.track_idx = track_idx;
-        g_audio_play.frame_pos = LDG_AUDIO_PLAY_NONE;
+        play->curr = track;
+        play->track_idx = track_idx;
+        play->frame_pos = LDG_AUDIO_PLAY_NONE;
 
         return LDG_ERR_AOK;
     }
 
-    ret = ldg_io_file_open(track->path, LDG_IO_RD_ONLY, LDG_AUDIO_PLAY_NO_MODE, &g_audio_play.file);
+    ret = ldg_io_file_open(track->path, LDG_IO_RD_ONLY, LDG_AUDIO_PLAY_NO_MODE, &play->file);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_io_file_seek(g_audio_play.file, track->data_off, LDG_IO_SEEK_START);
+    ret = ldg_io_file_seek(play->file, track->data_off, LDG_IO_SEEK_START);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_io_file_close(g_audio_play.file);
-        g_audio_play.file = 0x0;
+        ldg_io_file_close(play->file);
+        play->file = 0x0;
         return ret;
     }
 
-    g_audio_play.curr = track;
-    g_audio_play.track_idx = track_idx;
-    g_audio_play.frame_pos = LDG_AUDIO_PLAY_NONE;
+    play->curr = track;
+    play->track_idx = track_idx;
+    play->frame_pos = LDG_AUDIO_PLAY_NONE;
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t play_sink_release(void)
+static uint32_t play_sink_release(ldg_audio_play_t *play)
 {
     uint32_t ret = 0;
 
-    if (g_audio_play.state == LDG_AUDIO_PLAY_STATE_IDLE || g_audio_play.sink_shared == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    if (play->state == LDG_AUDIO_PLAY_STATE_IDLE) { return LDG_ERR_AOK; }
 
-    ret = ldg_audio_sink_pcm_close();
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    if (play->dev != 0x0)
+    {
+        ret = ldg_audio_sink_pcm_src_set(play->dev, 0x0, 0x0);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
+        ret = ldg_audio_sink_pcm_close(play->dev);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
+
+    play->dev = 0x0;
+    play->state = LDG_AUDIO_PLAY_STATE_IDLE;
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t play_ctx_arm(void)
+static uint32_t play_dev_ck(const ldg_audio_play_t *play, const ldg_audio_dev_t *dev)
+{
+    if (LDG_UNLIKELY(!play)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(play->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(play->state != LDG_AUDIO_PLAY_STATE_IDLE && dev != play->dev)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    return LDG_ERR_AOK;
+}
+
+static uint32_t play_pull_cb(void *user, void *buff, uint32_t frame_cunt, uint32_t *out_cunt)
+{
+    ldg_audio_play_t *play = (ldg_audio_play_t *)user;
+
+    if (LDG_UNLIKELY(!play || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out_cunt = LDG_AUDIO_PLAY_NONE;
+
+    if (LDG_UNLIKELY(play->frame_size == 0)) { return LDG_ERR_NOT_INIT; }
+
+    return ldg_audio_play_frames_pull(play, buff, (uint64_t)frame_cunt * play->frame_size, play->frame_size, out_cunt);
+}
+
+uint32_t ldg_audio_play_create(ldg_audio_play_t **out)
+{
+    ldg_audio_play_t *play = 0x0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out = 0x0;
+
+    ret = ldg_mem_alloc(sizeof(ldg_audio_play_t), (void **)&play);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mem_secure_zero(play, sizeof(ldg_audio_play_t));
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
+    {
+        ldg_mem_dealloc(play);
+        return ret;
+    }
+
+    ret = ldg_mut_init(&play->mut, LDG_TRUTH_FALSE);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
+    {
+        ldg_mem_dealloc(play);
+        return ret;
+    }
+
+    play->vol = LDG_AUDIO_PLAY_VOL_UNITY;
+    play->is_init = LDG_TRUTH_TRUE;
+
+    *out = play;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_audio_play_destroy(ldg_audio_play_t *play)
 {
     uint32_t ret = 0;
 
-    if (g_audio_play.is_init == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    if (LDG_UNLIKELY(!play)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    ret = ldg_mut_init(&g_audio_play.mut, LDG_TRUTH_FALSE);
+    ret = ldg_audio_play_close(play, play->dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_play.vol = LDG_AUDIO_PLAY_VOL_UNITY;
-    g_audio_play.is_init = LDG_TRUTH_TRUE;
+    ret = ldg_mut_destroy(&play->mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return LDG_ERR_AOK;
+    play->is_init = LDG_TRUTH_FALSE;
+
+    return ldg_mem_dealloc(play);
 }
 
-uint32_t ldg_audio_play_list_open(const char *const *path, uint32_t cunt)
+uint32_t ldg_audio_play_list_open(ldg_audio_play_t *play, const char *const *path, uint32_t cunt)
 {
     uint32_t ret = 0;
     uint32_t idx = 0;
 
-    if (LDG_UNLIKELY(!path)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!play || !path)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(play->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     if (LDG_UNLIKELY(cunt == 0 || cunt > LDG_AUDIO_PLAY_TRACK_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ret = play_ctx_arm();
+    ret = play_sink_release(play);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = play_sink_release();
+    ret = ldg_mut_lock(&play->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mut_lock(&g_audio_play.mut);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    if (g_audio_play.file != 0x0)
+    if (play->file != 0x0)
     {
-        ldg_io_file_close(g_audio_play.file);
-        g_audio_play.file = 0x0;
+        ldg_io_file_close(play->file);
+        play->file = 0x0;
     }
 
-    g_audio_play.curr = 0x0;
-    g_audio_play.track_cunt = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.track_idx = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.frame_pos = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
+    play->curr = 0x0;
+    play->track_cunt = LDG_AUDIO_PLAY_NONE;
+    play->track_idx = LDG_AUDIO_PLAY_NONE;
+    play->frame_pos = LDG_AUDIO_PLAY_NONE;
+    play->state = LDG_AUDIO_PLAY_STATE_IDLE;
 
     for (idx = 0; idx < cunt; idx++)
     {
         if (LDG_UNLIKELY(!path[idx]))
         {
-            ldg_mut_unlock(&g_audio_play.mut);
+            ldg_mut_unlock(&play->mut);
             return LDG_ERR_FUNC_ARG_NULL;
         }
 
-        ret = wav_track_parse(path[idx], &g_audio_play.track[idx]);
+        ret = wav_track_parse(path[idx], &play->track[idx]);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
-            ldg_mut_unlock(&g_audio_play.mut);
+            ldg_mut_unlock(&play->mut);
             return ret;
         }
 
-        g_audio_play.track_cunt = idx + LDG_AUDIO_PLAY_STEP;
+        play->track_cunt = idx + LDG_AUDIO_PLAY_STEP;
     }
 
-    ret = play_track_ld(LDG_AUDIO_PLAY_NONE);
+    ret = play_track_ld(play, LDG_AUDIO_PLAY_NONE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return ret;
     }
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }
 
-uint32_t ldg_audio_play_open(const char *path)
+uint32_t ldg_audio_play_open(ldg_audio_play_t *play, const char *path)
 {
     if (LDG_UNLIKELY(!path)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return ldg_audio_play_list_open(&path, LDG_AUDIO_PLAY_ONE_TRACK);
+    return ldg_audio_play_list_open(play, &path, LDG_AUDIO_PLAY_ONE_TRACK);
 }
 
 uint32_t ldg_audio_wav_wrap(const ldg_byte_t *pcm, uint64_t pcm_size, uint32_t rate, uint16_t channel_cunt, uint16_t bit_depth, ldg_byte_t *out, uint64_t out_cap, uint64_t *out_size)
@@ -538,83 +604,82 @@ uint32_t ldg_audio_wav_unwrap(const ldg_byte_t *raw, uint64_t size, ldg_audio_wa
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_play_mem_open(const ldg_byte_t *raw, uint64_t size)
+uint32_t ldg_audio_play_mem_open(ldg_audio_play_t *play, const ldg_byte_t *raw, uint64_t size)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!raw)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!play || !raw)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(play->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     if (LDG_UNLIKELY(size == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ret = play_ctx_arm();
+    ret = play_sink_release(play);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = play_sink_release();
+    ret = ldg_mut_lock(&play->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mut_lock(&g_audio_play.mut);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    if (g_audio_play.file != 0x0)
+    if (play->file != 0x0)
     {
-        ldg_io_file_close(g_audio_play.file);
-        g_audio_play.file = 0x0;
+        ldg_io_file_close(play->file);
+        play->file = 0x0;
     }
 
-    g_audio_play.curr = 0x0;
-    g_audio_play.track_cunt = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.track_idx = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.frame_pos = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
+    play->curr = 0x0;
+    play->track_cunt = LDG_AUDIO_PLAY_NONE;
+    play->track_idx = LDG_AUDIO_PLAY_NONE;
+    play->frame_pos = LDG_AUDIO_PLAY_NONE;
+    play->state = LDG_AUDIO_PLAY_STATE_IDLE;
 
-    ret = wav_mem_parse(raw, size, &g_audio_play.track[LDG_AUDIO_PLAY_NONE]);
+    ret = wav_mem_parse(raw, size, &play->track[LDG_AUDIO_PLAY_NONE]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return ret;
     }
 
-    g_audio_play.track_cunt = LDG_AUDIO_PLAY_ONE_TRACK;
+    play->track_cunt = LDG_AUDIO_PLAY_ONE_TRACK;
 
-    ret = play_track_ld(LDG_AUDIO_PLAY_NONE);
+    ret = play_track_ld(play, LDG_AUDIO_PLAY_NONE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return ret;
     }
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }
 
-uint32_t ldg_audio_play_fmt_get(uint32_t *out_rate, uint16_t *out_channel_cunt, uint16_t *out_bit_depth)
+uint32_t ldg_audio_play_fmt_get(ldg_audio_play_t *play, uint32_t *out_rate, uint16_t *out_channel_cunt, uint16_t *out_bit_depth)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!out_rate || !out_channel_cunt || !out_bit_depth)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!play || !out_rate || !out_channel_cunt || !out_bit_depth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_rate = LDG_AUDIO_PLAY_NONE;
     *out_channel_cunt = LDG_AUDIO_PLAY_NONE;
     *out_bit_depth = LDG_AUDIO_PLAY_NONE;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(play->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    ret = ldg_mut_lock(&g_audio_play.mut);
+    ret = ldg_mut_lock(&play->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(!g_audio_play.curr))
+    if (LDG_UNLIKELY(!play->curr))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return LDG_ERR_EMPTY;
     }
 
-    *out_rate = g_audio_play.curr->rate;
-    *out_channel_cunt = g_audio_play.curr->channel_cunt;
-    *out_bit_depth = g_audio_play.curr->bit_depth;
+    *out_rate = play->curr->rate;
+    *out_channel_cunt = play->curr->channel_cunt;
+    *out_bit_depth = play->curr->bit_depth;
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }
 
-uint32_t ldg_audio_play_frames_pull(void *buff, uint64_t buff_size, uint32_t expect_frame_size, uint32_t *out_cunt)
+uint32_t ldg_audio_play_frames_pull(ldg_audio_play_t *play, void *buff, uint64_t buff_size, uint32_t expect_frame_size, uint32_t *out_cunt)
 {
     uint64_t frame_size = 0;
     uint64_t frame_cunt = 0;
@@ -624,7 +689,7 @@ uint32_t ldg_audio_play_frames_pull(void *buff, uint64_t buff_size, uint32_t exp
     uint64_t rd_cunt = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!buff || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!play || !buff || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = LDG_AUDIO_PLAY_NONE;
     if (LDG_UNLIKELY(expect_frame_size == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
@@ -634,336 +699,358 @@ uint32_t ldg_audio_play_frames_pull(void *buff, uint64_t buff_size, uint32_t exp
 
     if (frame_cunt > UINT32_MAX) { frame_cunt = UINT32_MAX; }
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(play->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    ret = ldg_mut_lock(&g_audio_play.mut);
+    ret = ldg_mut_lock(&play->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_audio_play.state != LDG_AUDIO_PLAY_STATE_PLAYING || !g_audio_play.curr)
+    if (play->state != LDG_AUDIO_PLAY_STATE_PLAYING || !play->curr)
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return LDG_ERR_AGAIN;
     }
 
-    if (g_audio_play.curr->raw == 0x0 && !g_audio_play.file)
+    if (play->curr->raw == 0x0 && !play->file)
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return LDG_ERR_AGAIN;
     }
 
-    frame_size = (uint64_t)g_audio_play.curr->channel_cunt * ((uint64_t)g_audio_play.curr->bit_depth / LDG_AUDIO_WAV_BIT_DEPTH_MIN);
+    frame_size = (uint64_t)play->curr->channel_cunt * ((uint64_t)play->curr->bit_depth / LDG_AUDIO_WAV_BIT_DEPTH_MIN);
 
     if (frame_size != expect_frame_size)
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return LDG_ERR_UNSUPPORTED;
     }
 
-    remain = g_audio_play.curr->frame_cunt - g_audio_play.frame_pos;
+    remain = play->curr->frame_cunt - play->frame_pos;
     want = frame_cunt;
     if (want > remain) { want = remain; }
 
     if (want == 0)
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return LDG_ERR_EOF;
     }
 
     rd_size = want * frame_size;
     if (LDG_UNLIKELY(rd_size > buff_size))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        ldg_mut_unlock(&play->mut);
         return LDG_ERR_OVERFLOW;
     }
 
-    if (g_audio_play.curr->raw != 0x0)
+    if (play->curr->raw != 0x0)
     {
         rd_cunt = rd_size;
 
-        ret = ldg_mem_secure_cpy(buff, g_audio_play.curr->raw + g_audio_play.curr->data_off + (g_audio_play.frame_pos * frame_size), rd_cunt);
+        ret = ldg_mem_secure_cpy(buff, play->curr->raw + play->curr->data_off + (play->frame_pos * frame_size), rd_cunt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
-            ldg_mut_unlock(&g_audio_play.mut);
+            ldg_mut_unlock(&play->mut);
             return ret;
         }
     }
     else
     {
-        ret = ldg_io_file_rd(g_audio_play.file, buff, rd_size, &rd_cunt);
+        ret = ldg_io_file_rd(play->file, buff, rd_size, &rd_cunt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
-            ldg_mut_unlock(&g_audio_play.mut);
+            ldg_mut_unlock(&play->mut);
             return ret;
         }
     }
 
     *out_cunt = (uint32_t)(rd_cunt / frame_size);
-    g_audio_play.frame_pos = g_audio_play.frame_pos + *out_cunt;
+    play->frame_pos = play->frame_pos + *out_cunt;
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }
 
-uint32_t ldg_audio_play_start(void)
+uint32_t ldg_audio_play_start(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
 {
     uint32_t rate = 0;
     uint32_t ret = 0;
     uint16_t channel_cunt = 0;
     uint16_t bit_depth = 0;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = play_dev_ck(play, dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(!g_audio_play.curr)) { return LDG_ERR_EMPTY; }
+    if (LDG_UNLIKELY(!play->curr)) { return LDG_ERR_EMPTY; }
 
-    if (g_audio_play.state == LDG_AUDIO_PLAY_STATE_PAUSED)
+    if (play->state == LDG_AUDIO_PLAY_STATE_PAUSED)
     {
-        if (g_audio_play.sink_shared != LDG_TRUTH_TRUE)
+        if (play->dev != 0x0)
         {
-            ret = ldg_audio_sink_pcm_pause_set(LDG_TRUTH_FALSE);
+            ret = ldg_audio_sink_pcm_pause_set(play->dev, LDG_TRUTH_FALSE);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
         }
 
-        g_audio_play.state = LDG_AUDIO_PLAY_STATE_PLAYING;
+        play->state = LDG_AUDIO_PLAY_STATE_PLAYING;
         return LDG_ERR_AOK;
     }
 
-    if (g_audio_play.state == LDG_AUDIO_PLAY_STATE_PLAYING) { return LDG_ERR_AOK; }
+    if (play->state == LDG_AUDIO_PLAY_STATE_PLAYING) { return LDG_ERR_AOK; }
 
-    ret = ldg_audio_play_fmt_get(&rate, &channel_cunt, &bit_depth);
+    ret = ldg_audio_play_fmt_get(play, &rate, &channel_cunt, &bit_depth);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_PLAYING;
-    g_audio_play.sink_shared = LDG_TRUTH_FALSE;
+    play->frame_size = (uint32_t)channel_cunt * ((uint32_t)bit_depth / LDG_AUDIO_WAV_BIT_DEPTH_MIN);
+    play->dev = 0x0;
 
-    ret = ldg_audio_sink_pcm_open(rate, channel_cunt, bit_depth);
-    if (ret == LDG_ERR_BUSY)
+    if (dev == 0x0)
     {
-        g_audio_play.sink_shared = LDG_TRUTH_TRUE;
+        play->state = LDG_AUDIO_PLAY_STATE_PLAYING;
         return LDG_ERR_AOK;
     }
 
+    ret = ldg_audio_sink_pcm_open(dev, rate, channel_cunt, bit_depth);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    play->dev = dev;
+    play->state = LDG_AUDIO_PLAY_STATE_PLAYING;
+
+    ret = ldg_audio_sink_pcm_src_set(dev, play_pull_cb, play);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
+        play->dev = 0x0;
+        play->state = LDG_AUDIO_PLAY_STATE_IDLE;
+
+        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close(dev) != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
         return ret;
+    }
+
+    if (play->vol < LDG_AUDIO_PLAY_VOL_UNITY)
+    {
+        ret = ldg_audio_sink_pcm_vol_set(dev, play->vol);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: player volume apply failed"); }
     }
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_play_pause(void)
+uint32_t ldg_audio_play_pause(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = play_dev_ck(play, dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_audio_play.state != LDG_AUDIO_PLAY_STATE_PLAYING) { return LDG_ERR_AOK; }
+    if (play->state != LDG_AUDIO_PLAY_STATE_PLAYING) { return LDG_ERR_AOK; }
 
-    if (g_audio_play.sink_shared != LDG_TRUTH_TRUE)
+    if (play->dev != 0x0)
     {
-        ret = ldg_audio_sink_pcm_pause_set(LDG_TRUTH_TRUE);
+        ret = ldg_audio_sink_pcm_pause_set(play->dev, LDG_TRUTH_TRUE);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_PAUSED;
+    play->state = LDG_AUDIO_PLAY_STATE_PAUSED;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_play_stop(void)
+uint32_t ldg_audio_play_stop(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
-
-    if (g_audio_play.state == LDG_AUDIO_PLAY_STATE_IDLE) { return LDG_ERR_AOK; }
-
-    if (g_audio_play.sink_shared != LDG_TRUTH_TRUE)
-    {
-        ret = ldg_audio_sink_pcm_close();
-        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-    }
-
-    ret = ldg_mut_lock(&g_audio_play.mut);
+    ret = play_dev_ck(play, dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
-    ret = play_track_ld(g_audio_play.track_idx);
+    if (play->state == LDG_AUDIO_PLAY_STATE_IDLE) { return LDG_ERR_AOK; }
+
+    ret = play_sink_release(play);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mut_lock(&play->mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = play_track_ld(play, play->track_idx);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        if (LDG_UNLIKELY(ldg_mut_unlock(&play->mut) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: player unlock failed"); }
+
         return ret;
     }
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }
 
-uint32_t ldg_audio_play_track_set(uint32_t track_idx)
+uint32_t ldg_audio_play_track_set(ldg_audio_play_t *play, ldg_audio_dev_t *dev, uint32_t track_idx)
 {
     ldg_audio_play_state_t was = LDG_AUDIO_PLAY_STATE_IDLE;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
-
-    if (LDG_UNLIKELY(track_idx >= g_audio_play.track_cunt)) { return LDG_ERR_BOUNDS; }
-
-    was = g_audio_play.state;
-    if (was != LDG_AUDIO_PLAY_STATE_IDLE && g_audio_play.sink_shared != LDG_TRUTH_TRUE)
-    {
-        ret = ldg_audio_sink_pcm_close();
-        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-    }
-
-    ret = ldg_mut_lock(&g_audio_play.mut);
+    ret = play_dev_ck(play, dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
-    ret = play_track_ld(track_idx);
+    if (LDG_UNLIKELY(track_idx >= play->track_cunt)) { return LDG_ERR_BOUNDS; }
+
+    was = play->state;
+
+    ret = play_sink_release(play);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mut_lock(&play->mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = play_track_ld(play, track_idx);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mut_unlock(&g_audio_play.mut);
+        if (LDG_UNLIKELY(ldg_mut_unlock(&play->mut) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: player unlock failed"); }
+
         return ret;
     }
 
-    ret = ldg_mut_unlock(&g_audio_play.mut);
+    ret = ldg_mut_unlock(&play->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (was == LDG_AUDIO_PLAY_STATE_IDLE) { return LDG_ERR_AOK; }
 
-    return ldg_audio_play_start();
+    return ldg_audio_play_start(play, dev);
 }
 
-uint32_t ldg_audio_play_next(void)
+uint32_t ldg_audio_play_next(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
 {
     uint32_t tgt = 0;
+    uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = play_dev_ck(play, dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(g_audio_play.track_cunt == 0)) { return LDG_ERR_EMPTY; }
+    if (LDG_UNLIKELY(play->track_cunt == 0)) { return LDG_ERR_EMPTY; }
 
-    tgt = g_audio_play.track_idx + LDG_AUDIO_PLAY_STEP;
-    if (tgt >= g_audio_play.track_cunt)
+    tgt = play->track_idx + LDG_AUDIO_PLAY_STEP;
+    if (tgt >= play->track_cunt)
     {
-        if (g_audio_play.loop != LDG_TRUTH_TRUE) { return LDG_ERR_EOF; }
+        if (play->loop != LDG_TRUTH_TRUE) { return LDG_ERR_EOF; }
 
         tgt = LDG_AUDIO_PLAY_NONE;
     }
 
-    return ldg_audio_play_track_set(tgt);
+    return ldg_audio_play_track_set(play, dev, tgt);
 }
 
-uint32_t ldg_audio_play_prev(void)
+uint32_t ldg_audio_play_prev(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
 {
     uint32_t tgt = 0;
+    uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = play_dev_ck(play, dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(g_audio_play.track_cunt == 0)) { return LDG_ERR_EMPTY; }
+    if (LDG_UNLIKELY(play->track_cunt == 0)) { return LDG_ERR_EMPTY; }
 
-    if (g_audio_play.track_idx == 0)
+    if (play->track_idx == 0)
     {
-        if (g_audio_play.loop != LDG_TRUTH_TRUE) { return LDG_ERR_BOUNDS; }
+        if (play->loop != LDG_TRUTH_TRUE) { return LDG_ERR_BOUNDS; }
 
-        tgt = g_audio_play.track_cunt - LDG_AUDIO_PLAY_STEP;
+        tgt = play->track_cunt - LDG_AUDIO_PLAY_STEP;
     }
-    else { tgt = g_audio_play.track_idx - LDG_AUDIO_PLAY_STEP; }
+    else { tgt = play->track_idx - LDG_AUDIO_PLAY_STEP; }
 
-    return ldg_audio_play_track_set(tgt);
+    return ldg_audio_play_track_set(play, dev, tgt);
 }
 
-uint32_t ldg_audio_play_loop_set(uint8_t loop)
+uint32_t ldg_audio_play_loop_set(ldg_audio_play_t *play, uint8_t loop)
 {
+    if (LDG_UNLIKELY(!play)) { return LDG_ERR_FUNC_ARG_NULL; }
+
     if (LDG_UNLIKELY(loop > LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    g_audio_play.loop = loop;
+    play->loop = loop;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_play_vol_set(double vol)
+uint32_t ldg_audio_play_vol_set(ldg_audio_play_t *play, ldg_audio_dev_t *dev, double vol)
 {
     uint32_t ret = 0;
+
+    ret = play_dev_ck(play, dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(vol < 0.0 || vol > LDG_AUDIO_PLAY_VOL_UNITY)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    g_audio_play.vol = vol;
+    play->vol = vol;
 
-    if (g_audio_play.state == LDG_AUDIO_PLAY_STATE_IDLE || g_audio_play.sink_shared == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    if (play->state == LDG_AUDIO_PLAY_STATE_IDLE || play->dev == 0x0) { return LDG_ERR_AOK; }
 
-    ret = ldg_audio_sink_pcm_vol_set(vol);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    return LDG_ERR_AOK;
+    return ldg_audio_sink_pcm_vol_set(play->dev, vol);
 }
 
-uint32_t ldg_audio_play_vol_get(double *out)
+uint32_t ldg_audio_play_vol_get(ldg_audio_play_t *play, double *out)
 {
-    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!play || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    *out = g_audio_play.vol;
+    *out = play->vol;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_play_status_get(ldg_audio_play_status_t *out)
+uint32_t ldg_audio_play_status_get(ldg_audio_play_t *play, ldg_audio_play_status_t *out)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!play || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     ret = ldg_mem_secure_zero(out, sizeof(ldg_audio_play_status_t));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(g_audio_play.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(play->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    ret = ldg_mut_lock(&g_audio_play.mut);
+    ret = ldg_mut_lock(&play->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    out->state = g_audio_play.state;
-    out->track_idx = g_audio_play.track_idx;
-    out->track_cunt = g_audio_play.track_cunt;
-    out->frame_pos = g_audio_play.frame_pos;
+    out->state = play->state;
+    out->track_idx = play->track_idx;
+    out->track_cunt = play->track_cunt;
+    out->frame_pos = play->frame_pos;
 
-    if (g_audio_play.curr != 0x0)
+    if (play->curr != 0x0)
     {
-        out->frame_cunt = g_audio_play.curr->frame_cunt;
-        out->rate = g_audio_play.curr->rate;
-        out->channel_cunt = g_audio_play.curr->channel_cunt;
-        out->bit_depth = g_audio_play.curr->bit_depth;
-        ret = ldg_str_rbrcpy(out->path, g_audio_play.curr->path, LDG_AUDIO_PLAY_PATH_MAX);
+        out->frame_cunt = play->curr->frame_cunt;
+        out->rate = play->curr->rate;
+        out->channel_cunt = play->curr->channel_cunt;
+        out->bit_depth = play->curr->bit_depth;
+        ret = ldg_str_rbrcpy(out->path, play->curr->path, LDG_AUDIO_PLAY_PATH_MAX);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
-            ldg_mut_unlock(&g_audio_play.mut);
+            ldg_mut_unlock(&play->mut);
             return ret;
         }
     }
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }
 
-uint32_t ldg_audio_play_close(void)
+uint32_t ldg_audio_play_close(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
 {
     uint32_t ret = 0;
 
-    if (g_audio_play.is_init != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
-
-    ret = play_sink_release();
+    ret = play_dev_ck(play, dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mut_lock(&g_audio_play.mut);
+    ret = play_sink_release(play);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_audio_play.file != 0x0)
+    ret = ldg_mut_lock(&play->mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (play->file != 0x0)
     {
-        ldg_io_file_close(g_audio_play.file);
-        g_audio_play.file = 0x0;
+        ldg_io_file_close(play->file);
+        play->file = 0x0;
     }
 
-    g_audio_play.curr = 0x0;
-    g_audio_play.track_cunt = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.track_idx = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.frame_pos = LDG_AUDIO_PLAY_NONE;
-    g_audio_play.state = LDG_AUDIO_PLAY_STATE_IDLE;
-    g_audio_play.sink_shared = LDG_TRUTH_FALSE;
+    play->curr = 0x0;
+    play->track_cunt = LDG_AUDIO_PLAY_NONE;
+    play->track_idx = LDG_AUDIO_PLAY_NONE;
+    play->frame_pos = LDG_AUDIO_PLAY_NONE;
+    play->state = LDG_AUDIO_PLAY_STATE_IDLE;
+    play->frame_size = LDG_AUDIO_PLAY_NONE;
 
-    return ldg_mut_unlock(&g_audio_play.mut);
+    return ldg_mut_unlock(&play->mut);
 }

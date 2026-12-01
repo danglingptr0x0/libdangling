@@ -1,5 +1,6 @@
 #ifdef LDG_AUDIO_PIPEWIRE
 
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -39,10 +40,13 @@
 #define LDG_AUDIO_NODE_ID_NONE 0
 #define LDG_AUDIO_DEC_DIGIT_BASE '0'
 #define LDG_AUDIO_BIND_USER_SIZE_NONE 0
+#define LDG_AUDIO_SUB_PARAM_CUNT 1
+#define LDG_AUDIO_SYNC_SEQ_BASE 0
 #define LDG_AUDIO_CHANNEL_CUNT_DEFAULT 2
 #define LDG_AUDIO_PARAM_FLAGS_NONE 0
 #define LDG_AUDIO_VOL_MIN 0.0
 #define LDG_AUDIO_VOL_MAX 1.0
+#define LDG_AUDIO_STREAM_ID_ENDPOINT 0
 
 #define LDG_AUDIO_PCM_DEPTH_U8 8
 #define LDG_AUDIO_PCM_DEPTH_S16 16
@@ -79,6 +83,8 @@ typedef struct ldg_audio_duck_entry
     double *orig_vols;
     uint32_t exclude_stream_id;
     uint32_t stream_cunt;
+    uint32_t sink_id;
+    uint8_t pudding[4];
 } ldg_audio_duck_entry_t;
 
 typedef struct ldg_audio_ctx
@@ -98,11 +104,21 @@ typedef struct ldg_audio_ctx
     ldg_audio_node_t *srcs;
     ldg_audio_duck_entry_t duck_stack[LDG_AUDIO_DUCK_STACK_MAX];
     uint32_t duck_cunt;
-    uint32_t self_stream_id;
     int32_t sync_seq;
     volatile uint8_t is_init;
-    uint8_t pudding[35];
+    uint8_t pudding[39];
 } LDG_ALIGNED ldg_audio_ctx_t;
+
+typedef struct ldg_audio_dev_state
+{
+    struct pw_stream *stream;
+    struct spa_hook listener;
+    ldg_audio_pcm_pull_cb_t src_cb;
+    void *src_user;
+    uint32_t frame_size;
+    uint8_t is_open;
+    uint8_t pudding[3];
+} ldg_audio_dev_state_t;
 
 static ldg_audio_ctx_t g_audio_ctx = { .is_init = LDG_TRUTH_FALSE };
 
@@ -166,7 +182,7 @@ static void audio_node_remove(ldg_audio_node_t **hd, uint32_t id)
             if (prev) { prev->next = curr->next; }
             else { *hd = curr->next; }
 
-            audio_node_free(curr, 1);
+            audio_node_free(curr, LDG_TRUTH_TRUE);
             return;
         }
 
@@ -321,7 +337,7 @@ static int32_t audio_meta_property(void *data, uint32_t subject, const char *key
 static const struct pw_metadata_events audio_meta_events = {
     PW_VERSION_METADATA_EVENTS, .property = audio_meta_property, };
 
-static void node_event_param(void *data, __attribute__((unused)) int seq, uint32_t id, __attribute__((unused)) uint32_t idx, __attribute__((unused)) uint32_t next, const struct spa_pod *param)
+static void node_event_param(void *data, __attribute__((unused)) int32_t seq, uint32_t id, __attribute__((unused)) uint32_t idx, __attribute__((unused)) uint32_t next, const struct spa_pod *param)
 {
     ldg_audio_node_t *node = (ldg_audio_node_t *)data;
     const struct spa_pod_prop *prop = 0x0;
@@ -415,7 +431,7 @@ static void registry_event_glob(__attribute__((unused)) void *data, uint32_t id,
 
     if (LDG_UNLIKELY(ldg_mem_alloc(sizeof(ldg_audio_node_t), (void **)&node) != LDG_ERR_AOK)) { return; }
 
-    if (LDG_UNLIKELY(memset(node, 0, sizeof(ldg_audio_node_t)) != node)) { ldg_mem_dealloc(node); return; }
+    if (LDG_UNLIKELY(ldg_mem_zero(node, sizeof(ldg_audio_node_t)) != LDG_ERR_AOK)) { ldg_mem_dealloc(node); return; }
 
     node->id = id;
     node->type = node_type;
@@ -438,11 +454,11 @@ static void registry_event_glob(__attribute__((unused)) void *data, uint32_t id,
         node->tgt_id = audio_tgt_resolve(spa_dict_lookup(props, LDG_AUDIO_META_KEY_TGT_OBJECT));
     }
 
-    node->proxy = (struct pw_proxy *)pw_registry_bind(g_audio_ctx.registry, id, type, PW_VERSION_NODE, 0);
+    node->proxy = (struct pw_proxy *)pw_registry_bind(g_audio_ctx.registry, id, type, PW_VERSION_NODE, LDG_AUDIO_BIND_USER_SIZE_NONE);
     if (node->proxy)
     {
         pw_proxy_add_object_listener(node->proxy, &node->listener, &node_events, node);
-        pw_node_subscribe_params((struct pw_node *)node->proxy, (uint32_t[]) { SPA_PARAM_Props }, 1);
+        pw_node_subscribe_params((struct pw_node *)node->proxy, (uint32_t[]) { SPA_PARAM_Props }, LDG_AUDIO_SUB_PARAM_CUNT);
     }
 
     node->next = *list;
@@ -459,12 +475,12 @@ static void registry_event_glob_remove(__attribute__((unused)) void *data, uint3
 static const struct pw_registry_events registry_events = {
     PW_VERSION_REGISTRY_EVENTS, .global = registry_event_glob, .global_remove = registry_event_glob_remove, };
 
-static void core_event_done(__attribute__((unused)) void *data, __attribute__((unused)) uint32_t id, int seq)
+static void core_event_done(__attribute__((unused)) void *data, __attribute__((unused)) uint32_t id, int32_t seq)
 {
-    if (g_audio_ctx.sync_seq == seq) { pw_thread_loop_signal(g_audio_ctx.loop, 0); }
+    if (g_audio_ctx.sync_seq == seq) { pw_thread_loop_signal(g_audio_ctx.loop, LDG_TRUTH_FALSE); }
 }
 
-static void core_event_err(__attribute__((unused)) void *data, __attribute__((unused)) uint32_t id, __attribute__((unused)) int seq, __attribute__((unused)) int res, __attribute__((unused)) const char *msg)
+static void core_event_err(__attribute__((unused)) void *data, __attribute__((unused)) uint32_t id, __attribute__((unused)) int32_t seq, __attribute__((unused)) int32_t res, __attribute__((unused)) const char *msg)
 {
 }
 
@@ -484,7 +500,7 @@ uint32_t ldg_audio_init(void)
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    g_audio_ctx.ctx = pw_context_new(pw_thread_loop_get_loop(g_audio_ctx.loop), 0x0, 0);
+    g_audio_ctx.ctx = pw_context_new(pw_thread_loop_get_loop(g_audio_ctx.loop), 0x0, LDG_AUDIO_BIND_USER_SIZE_NONE);
     if (LDG_UNLIKELY(!g_audio_ctx.ctx))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -492,7 +508,7 @@ uint32_t ldg_audio_init(void)
         return LDG_ERR_AUDIO_INIT;
     }
 
-    g_audio_ctx.core = pw_context_connect(g_audio_ctx.ctx, 0x0, 0);
+    g_audio_ctx.core = pw_context_connect(g_audio_ctx.ctx, 0x0, LDG_AUDIO_BIND_USER_SIZE_NONE);
     if (LDG_UNLIKELY(!g_audio_ctx.core))
     {
         pw_context_destroy(g_audio_ctx.ctx);
@@ -503,7 +519,7 @@ uint32_t ldg_audio_init(void)
 
     pw_core_add_listener(g_audio_ctx.core, &g_audio_ctx.core_listener, &core_events, 0x0);
 
-    g_audio_ctx.registry = pw_core_get_registry(g_audio_ctx.core, PW_VERSION_REGISTRY, 0);
+    g_audio_ctx.registry = pw_core_get_registry(g_audio_ctx.core, PW_VERSION_REGISTRY, LDG_AUDIO_BIND_USER_SIZE_NONE);
     if (LDG_UNLIKELY(!g_audio_ctx.registry))
     {
         pw_core_disconnect(g_audio_ctx.core);
@@ -536,7 +552,7 @@ uint32_t ldg_audio_init(void)
 
 void ldg_audio_shutdown(void)
 {
-    uint32_t i = 0;
+    uint32_t idx = 0;
 
     if (g_audio_ctx.is_init != LDG_TRUTH_TRUE) { return; }
 
@@ -544,15 +560,15 @@ void ldg_audio_shutdown(void)
 
     pw_thread_loop_stop(g_audio_ctx.loop);
 
-    audio_node_list_free(&g_audio_ctx.streams, 0);
-    audio_node_list_free(&g_audio_ctx.sinks, 0);
-    audio_node_list_free(&g_audio_ctx.srcs, 0);
+    audio_node_list_free(&g_audio_ctx.streams, LDG_TRUTH_FALSE);
+    audio_node_list_free(&g_audio_ctx.sinks, LDG_TRUTH_FALSE);
+    audio_node_list_free(&g_audio_ctx.srcs, LDG_TRUTH_FALSE);
 
-    for (i = 0; i < LDG_AUDIO_DUCK_STACK_MAX; i++)
+    for (idx = 0; idx < LDG_AUDIO_DUCK_STACK_MAX; idx++)
     {
-        if (g_audio_ctx.duck_stack[i].stream_ids) { ldg_mem_dealloc(g_audio_ctx.duck_stack[i].stream_ids); }
+        if (g_audio_ctx.duck_stack[idx].stream_ids) { ldg_mem_dealloc(g_audio_ctx.duck_stack[idx].stream_ids); }
 
-        if (g_audio_ctx.duck_stack[i].orig_vols) { ldg_mem_dealloc(g_audio_ctx.duck_stack[i].orig_vols); }
+        if (g_audio_ctx.duck_stack[idx].orig_vols) { ldg_mem_dealloc(g_audio_ctx.duck_stack[idx].orig_vols); }
     }
 
     if (g_audio_ctx.metadata)
@@ -578,7 +594,7 @@ uint32_t ldg_audio_sync(void)
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    g_audio_ctx.sync_seq = pw_core_sync(g_audio_ctx.core, PW_ID_CORE, 0);
+    g_audio_ctx.sync_seq = pw_core_sync(g_audio_ctx.core, PW_ID_CORE, LDG_AUDIO_SYNC_SEQ_BASE);
     pw_thread_loop_wait(g_audio_ctx.loop);
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -636,20 +652,157 @@ static ldg_audio_node_t* audio_default_src_find(void)
     return g_audio_ctx.srcs;
 }
 
-uint32_t ldg_audio_master_vol_get(double *vol)
+static uint32_t audio_stream_sink_id_get(const ldg_audio_node_t *node)
 {
-    ldg_audio_node_t *sink = 0x0;
+    ldg_audio_node_t *dflt = 0x0;
 
-    if (LDG_UNLIKELY(!vol)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (node->tgt_id != LDG_AUDIO_NODE_ID_NONE) { return node->tgt_id; }
+
+    dflt = audio_default_sink_find();
+
+    return dflt ? dflt->id : LDG_AUDIO_NODE_ID_NONE;
+}
+
+static ldg_audio_node_t* audio_dev_stream_find(const ldg_audio_dev_t *dev, uint32_t stream_id)
+{
+    ldg_audio_node_t *node = 0x0;
+
+    node = audio_node_find(g_audio_ctx.streams, stream_id);
+    if (!node || audio_stream_sink_id_get(node) != dev->id) { return 0x0; }
+
+    return node;
+}
+
+static uint32_t audio_dev_ck(const ldg_audio_dev_t *dev)
+{
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+
+    if (LDG_UNLIKELY(dev->open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    return LDG_ERR_AOK;
+}
+
+static void audio_stream_fill(ldg_audio_stream_t *stream, const ldg_audio_node_t *node)
+{
+    stream->id = node->id;
+    audio_name_fold_cpy(stream->name, node->name, LDG_AUDIO_NAME_MAX);
+    audio_name_fold_cpy(stream->app_name, node->desc, LDG_AUDIO_NAME_MAX);
+    stream->vol = node->vol;
+    stream->muted = node->muted;
+    stream->sink_id = audio_stream_sink_id_get(node);
+}
+
+uint32_t ldg_audio_dev_list(ldg_audio_dev_info_t *out, uint32_t cap, uint32_t *out_cunt)
+{
+    ldg_audio_node_t *node = 0x0;
+    ldg_audio_node_t *dflt = 0x0;
+    uint32_t cunt = 0;
+    uint32_t ret = LDG_ERR_AOK;
+
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out_cunt = 0;
+
+    if (LDG_UNLIKELY(!out && cap > 0)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
-    sink = audio_default_sink_find();
+
+    dflt = audio_default_sink_find();
+
+    for (node = g_audio_ctx.sinks; node; node = node->next)
+    {
+        if (cunt >= cap)
+        {
+            ret = LDG_ERR_FULL;
+            break;
+        }
+
+        if (LDG_UNLIKELY(ldg_mem_zero(&out[cunt], sizeof(ldg_audio_dev_info_t)) != LDG_ERR_AOK))
+        {
+            ret = LDG_ERR_MEM_BAD;
+            break;
+        }
+
+        out[cunt].id = node->id;
+        audio_name_fold_cpy(out[cunt].name, node->name, LDG_AUDIO_NAME_MAX);
+        audio_name_fold_cpy(out[cunt].desc, node->desc, LDG_AUDIO_DESC_MAX);
+        out[cunt].is_default = (node == dflt) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+        cunt++;
+    }
+
+    pw_thread_loop_unlock(g_audio_ctx.loop);
+
+    *out_cunt = cunt;
+
+    return ret;
+}
+
+uint32_t ldg_audio_dev_open(uint32_t id, ldg_audio_dev_t *out)
+{
+    ldg_audio_node_t *node = 0x0;
+
+    LDG_BOOL_ASSERT(sizeof(ldg_audio_dev_state_t) <= sizeof(out->state));
+
+    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(ldg_mem_zero(out, sizeof(ldg_audio_dev_t)) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
+
+    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+
+    pw_thread_loop_lock(g_audio_ctx.loop);
+
+    if (id == LDG_AUDIO_DEV_ID_DEFAULT) { node = audio_default_sink_find(); }
+    else { node = audio_node_find(g_audio_ctx.sinks, id); }
+
+    if (!node)
+    {
+        pw_thread_loop_unlock(g_audio_ctx.loop);
+        return (id == LDG_AUDIO_DEV_ID_DEFAULT) ? LDG_ERR_AUDIO_NO_DEFAULT : LDG_ERR_AUDIO_SINK_NOT_FOUND;
+    }
+
+    out->id = node->id;
+
+    pw_thread_loop_unlock(g_audio_ctx.loop);
+
+    out->open = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_audio_dev_close(ldg_audio_dev_t *dev)
+{
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (dev->open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+
+    ret = ldg_audio_sink_pcm_close(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    return ldg_mem_zero(dev, sizeof(ldg_audio_dev_t));
+}
+
+uint32_t ldg_audio_master_vol_get(ldg_audio_dev_t *dev, double *vol)
+{
+    ldg_audio_node_t *sink = 0x0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!vol)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    pw_thread_loop_lock(g_audio_ctx.loop);
+    sink = audio_node_find(g_audio_ctx.sinks, dev->id);
     if (!sink)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
-        return LDG_ERR_AUDIO_NO_DEFAULT;
+        return LDG_ERR_AUDIO_SINK_NOT_FOUND;
     }
 
     *vol = sink->vol;
@@ -658,21 +811,22 @@ uint32_t ldg_audio_master_vol_get(double *vol)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_master_vol_set(double vol)
+uint32_t ldg_audio_master_vol_set(ldg_audio_dev_t *dev, double vol)
 {
     ldg_audio_node_t *sink = 0x0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(vol < 0.0 || vol > 1.0)) { return LDG_ERR_AUDIO_VOL_RANGE; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
-    sink = audio_default_sink_find();
+    sink = audio_node_find(g_audio_ctx.sinks, dev->id);
     if (!sink)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
-        return LDG_ERR_AUDIO_NO_DEFAULT;
+        return LDG_ERR_AUDIO_SINK_NOT_FOUND;
     }
 
     ret = audio_node_vol_set(sink, vol);
@@ -681,16 +835,18 @@ uint32_t ldg_audio_master_vol_set(double vol)
     return ret;
 }
 
-uint32_t ldg_audio_stream_vol_get(uint32_t stream_id, double *vol)
+uint32_t ldg_audio_stream_vol_get(ldg_audio_dev_t *dev, uint32_t stream_id, double *vol)
 {
     ldg_audio_node_t *node = 0x0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!vol)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
-    node = audio_node_find(g_audio_ctx.streams, stream_id);
+    node = audio_dev_stream_find(dev, stream_id);
     if (!node)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -703,17 +859,18 @@ uint32_t ldg_audio_stream_vol_get(uint32_t stream_id, double *vol)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_vol_set(uint32_t stream_id, double vol)
+uint32_t ldg_audio_stream_vol_set(ldg_audio_dev_t *dev, uint32_t stream_id, double vol)
 {
     ldg_audio_node_t *node = 0x0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(vol < 0.0 || vol > 1.0)) { return LDG_ERR_AUDIO_VOL_RANGE; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
-    node = audio_node_find(g_audio_ctx.streams, stream_id);
+    node = audio_dev_stream_find(dev, stream_id);
     if (!node)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -726,23 +883,25 @@ uint32_t ldg_audio_stream_vol_set(uint32_t stream_id, double vol)
     return ret;
 }
 
-uint32_t ldg_audio_stream_mute_get(uint32_t stream_id, uint8_t *muted)
+uint32_t ldg_audio_stream_mute_get(ldg_audio_dev_t *dev, uint32_t stream_id, uint8_t *muted)
 {
     ldg_audio_node_t *node = 0x0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!muted)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    if (stream_id == 0) { node = audio_default_sink_find(); }
-    else { node = audio_node_find(g_audio_ctx.streams, stream_id); }
+    if (stream_id == LDG_AUDIO_STREAM_ID_ENDPOINT) { node = audio_node_find(g_audio_ctx.sinks, dev->id); }
+    else { node = audio_dev_stream_find(dev, stream_id); }
 
     if (!node)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
-        return (stream_id == 0) ? LDG_ERR_AUDIO_NO_DEFAULT : LDG_ERR_AUDIO_STREAM_NOT_FOUND;
+        return (stream_id == LDG_AUDIO_STREAM_ID_ENDPOINT) ? LDG_ERR_AUDIO_SINK_NOT_FOUND : LDG_ERR_AUDIO_STREAM_NOT_FOUND;
     }
 
     *muted = node->muted;
@@ -751,7 +910,7 @@ uint32_t ldg_audio_stream_mute_get(uint32_t stream_id, uint8_t *muted)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_mute_set(uint32_t stream_id, uint8_t muted)
+uint32_t ldg_audio_stream_mute_set(ldg_audio_dev_t *dev, uint32_t stream_id, uint8_t muted)
 {
     ldg_audio_node_t *node = 0x0;
     uint8_t buff[LDG_AUDIO_PCM_POD_MAX] = LDG_ARR_ZERO_INIT;
@@ -760,17 +919,18 @@ uint32_t ldg_audio_stream_mute_set(uint32_t stream_id, uint8_t muted)
     struct spa_pod *pod = 0x0;
     uint32_t ret = LDG_ERR_AOK;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    if (stream_id == 0) { node = audio_default_sink_find(); }
-    else { node = audio_node_find(g_audio_ctx.streams, stream_id); }
+    if (stream_id == LDG_AUDIO_STREAM_ID_ENDPOINT) { node = audio_node_find(g_audio_ctx.sinks, dev->id); }
+    else { node = audio_dev_stream_find(dev, stream_id); }
 
     if (!node || !node->proxy)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
-        return (stream_id == 0) ? LDG_ERR_AUDIO_NO_DEFAULT : LDG_ERR_AUDIO_STREAM_NOT_FOUND;
+        return (stream_id == LDG_AUDIO_STREAM_ID_ENDPOINT) ? LDG_ERR_AUDIO_SINK_NOT_FOUND : LDG_ERR_AUDIO_STREAM_NOT_FOUND;
     }
 
     spa_pod_builder_init(&pod_wr, buff, sizeof(buff));
@@ -787,58 +947,57 @@ uint32_t ldg_audio_stream_mute_set(uint32_t stream_id, uint8_t muted)
     return ret;
 }
 
-uint32_t ldg_audio_stream_list(ldg_audio_stream_t **streams, uint32_t *cunt)
+uint32_t ldg_audio_stream_list(ldg_audio_dev_t *dev, ldg_audio_stream_t **streams, uint32_t *cunt)
 {
     ldg_audio_node_t *node = 0x0;
     ldg_audio_stream_t *arr = 0x0;
-    uint32_t n = 0;
-    uint32_t i = 0;
+    uint32_t total = 0;
+    uint32_t pos = 0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!streams || !cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    *streams = 0x0;
+    *cunt = 0;
+
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    for (node = g_audio_ctx.streams; node; node = node->next) { n++; }
+    for (node = g_audio_ctx.streams; node; node = node->next) { if (audio_stream_sink_id_get(node) == dev->id) { total++; } }
 
-    if (n == 0)
+    if (total == 0)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
-        *streams = 0x0;
-        *cunt = 0;
         return LDG_ERR_EMPTY;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_alloc(n * sizeof(ldg_audio_stream_t), (void **)&arr) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_alloc(total * sizeof(ldg_audio_stream_t), (void **)&arr) != LDG_ERR_AOK))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_zero(arr, n * sizeof(ldg_audio_stream_t)) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_zero(arr, total * sizeof(ldg_audio_stream_t)) != LDG_ERR_AOK))
     {
         ldg_mem_dealloc(arr);
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_MEM_BAD;
     }
 
-    for (node = g_audio_ctx.streams; node && i < n; node = node->next, i++)
+    for (node = g_audio_ctx.streams; node && pos < total; node = node->next)
     {
-        arr[i].id = node->id;
-        audio_name_fold_cpy(arr[i].name, node->name, LDG_AUDIO_NAME_MAX);
+        if (audio_stream_sink_id_get(node) != dev->id) { continue; }
 
-        audio_name_fold_cpy(arr[i].app_name, node->desc, LDG_AUDIO_NAME_MAX);
-
-        arr[i].vol = node->vol;
-        arr[i].muted = node->muted;
-        arr[i].sink_id = node->tgt_id;
+        audio_stream_fill(&arr[pos], node);
+        pos++;
     }
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
 
     *streams = arr;
-    *cunt = i;
+    *cunt = pos;
 
     return LDG_ERR_AOK;
 }
@@ -850,38 +1009,33 @@ void ldg_audio_stream_free(ldg_audio_stream_t *streams)
     ldg_mem_dealloc(streams);
 }
 
-uint32_t ldg_audio_stream_name_get(const char *name, ldg_audio_stream_t *stream)
+uint32_t ldg_audio_stream_name_get(ldg_audio_dev_t *dev, const char *name, ldg_audio_stream_t *stream)
 {
     ldg_audio_node_t *node = 0x0;
-    uint32_t ret = LDG_ERR_AUDIO_STREAM_NOT_FOUND;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!name || !stream)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = LDG_ERR_AUDIO_STREAM_NOT_FOUND;
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
     for (node = g_audio_ctx.streams; node; node = node->next)
     {
-        if (strcmp(node->name, name) == 0)
+        if (strcmp(node->name, name) != 0 || audio_stream_sink_id_get(node) != dev->id) { continue; }
+
+        if (LDG_UNLIKELY(ldg_mem_zero(stream, sizeof(ldg_audio_stream_t)) != LDG_ERR_AOK))
         {
-            if (LDG_UNLIKELY(ldg_mem_zero(stream, sizeof(ldg_audio_stream_t)) != LDG_ERR_AOK))
-            {
-                pw_thread_loop_unlock(g_audio_ctx.loop);
-                return LDG_ERR_MEM_BAD;
-            }
-
-            stream->id = node->id;
-            audio_name_fold_cpy(stream->name, node->name, LDG_AUDIO_NAME_MAX);
-
-            audio_name_fold_cpy(stream->app_name, node->desc, LDG_AUDIO_NAME_MAX);
-
-            stream->vol = node->vol;
-            stream->muted = node->muted;
-            stream->sink_id = node->tgt_id;
-            ret = LDG_ERR_AOK;
+            ret = LDG_ERR_MEM_BAD;
             break;
         }
+
+        audio_stream_fill(stream, node);
+        ret = LDG_ERR_AOK;
+        break;
     }
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -889,31 +1043,35 @@ uint32_t ldg_audio_stream_name_get(const char *name, ldg_audio_stream_t *stream)
     return ret;
 }
 
-void ldg_audio_self_reg(uint32_t stream_id)
+void ldg_audio_self_reg(ldg_audio_dev_t *dev, uint32_t stream_id)
 {
-    g_audio_ctx.self_stream_id = stream_id;
+    if (LDG_UNLIKELY(!dev)) { return; }
+
+    dev->self_stream_id = stream_id;
 }
 
-uint64_t ldg_audio_self_id_get(void)
+uint64_t ldg_audio_self_id_get(ldg_audio_dev_t *dev)
 {
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return UINT64_MAX; }
+    if (LDG_UNLIKELY(audio_dev_ck(dev) != LDG_ERR_AOK)) { return UINT64_MAX; }
 
-    return (uint64_t)g_audio_ctx.self_stream_id;
+    return (uint64_t)dev->self_stream_id;
 }
 
-uint32_t ldg_audio_stream_self_get(ldg_audio_stream_t *stream)
+uint32_t ldg_audio_stream_self_get(ldg_audio_dev_t *dev, ldg_audio_stream_t *stream)
 {
     ldg_audio_node_t *node = 0x0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!stream)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    if (LDG_UNLIKELY(dev->self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    node = audio_node_find(g_audio_ctx.streams, g_audio_ctx.self_stream_id);
+    node = audio_dev_stream_find(dev, dev->self_stream_id);
     if (!node)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -926,32 +1084,29 @@ uint32_t ldg_audio_stream_self_get(ldg_audio_stream_t *stream)
         return LDG_ERR_MEM_BAD;
     }
 
-    stream->id = node->id;
-    audio_name_fold_cpy(stream->name, node->name, LDG_AUDIO_NAME_MAX);
-
-    audio_name_fold_cpy(stream->app_name, node->desc, LDG_AUDIO_NAME_MAX);
-
-    stream->vol = node->vol;
-    stream->muted = node->muted;
-    stream->sink_id = node->tgt_id;
+    audio_stream_fill(stream, node);
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_self_vol_get(double *vol)
+uint32_t ldg_audio_self_vol_get(ldg_audio_dev_t *dev, double *vol)
 {
-    if (LDG_UNLIKELY(g_audio_ctx.self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return ldg_audio_stream_vol_get(g_audio_ctx.self_stream_id, vol);
+    if (LDG_UNLIKELY(dev->self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+
+    return ldg_audio_stream_vol_get(dev, dev->self_stream_id, vol);
 }
 
-uint32_t ldg_audio_self_vol_set(double vol)
+uint32_t ldg_audio_self_vol_set(ldg_audio_dev_t *dev, double vol)
 {
-    if (LDG_UNLIKELY(g_audio_ctx.self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return ldg_audio_stream_vol_set(g_audio_ctx.self_stream_id, vol);
+    if (LDG_UNLIKELY(dev->self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+
+    return ldg_audio_stream_vol_set(dev, dev->self_stream_id, vol);
 }
 
 uint32_t ldg_audio_sink_list(ldg_audio_sink_t **sinks, uint32_t *cunt)
@@ -959,8 +1114,8 @@ uint32_t ldg_audio_sink_list(ldg_audio_sink_t **sinks, uint32_t *cunt)
     ldg_audio_node_t *node = 0x0;
     ldg_audio_sink_t *arr = 0x0;
     ldg_audio_node_t *dflt = 0x0;
-    uint32_t n = 0;
-    uint32_t i = 0;
+    uint32_t total = 0;
+    uint32_t pos = 0;
 
     if (LDG_UNLIKELY(!sinks || !cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -968,9 +1123,9 @@ uint32_t ldg_audio_sink_list(ldg_audio_sink_t **sinks, uint32_t *cunt)
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    for (node = g_audio_ctx.sinks; node; node = node->next) { n++; }
+    for (node = g_audio_ctx.sinks; node; node = node->next) { total++; }
 
-    if (n == 0)
+    if (total == 0)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         *sinks = 0x0;
@@ -978,13 +1133,13 @@ uint32_t ldg_audio_sink_list(ldg_audio_sink_t **sinks, uint32_t *cunt)
         return LDG_ERR_EMPTY;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_alloc(n * sizeof(ldg_audio_sink_t), (void **)&arr) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_alloc(total * sizeof(ldg_audio_sink_t), (void **)&arr) != LDG_ERR_AOK))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_zero(arr, n * sizeof(ldg_audio_sink_t)) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_zero(arr, total * sizeof(ldg_audio_sink_t)) != LDG_ERR_AOK))
     {
         ldg_mem_dealloc(arr);
         pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -993,22 +1148,22 @@ uint32_t ldg_audio_sink_list(ldg_audio_sink_t **sinks, uint32_t *cunt)
 
     dflt = audio_default_sink_find();
 
-    for (node = g_audio_ctx.sinks; node && i < n; node = node->next, i++)
+    for (node = g_audio_ctx.sinks; node && pos < total; node = node->next, pos++)
     {
-        arr[i].id = node->id;
-        audio_name_fold_cpy(arr[i].name, node->name, LDG_AUDIO_NAME_MAX);
+        arr[pos].id = node->id;
+        audio_name_fold_cpy(arr[pos].name, node->name, LDG_AUDIO_NAME_MAX);
 
-        audio_name_fold_cpy(arr[i].desc, node->desc, LDG_AUDIO_DESC_MAX);
+        audio_name_fold_cpy(arr[pos].desc, node->desc, LDG_AUDIO_DESC_MAX);
 
-        arr[i].vol = node->vol;
-        arr[i].muted = node->muted;
-        arr[i].is_default = (node == dflt) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+        arr[pos].vol = node->vol;
+        arr[pos].muted = node->muted;
+        arr[pos].is_default = (node == dflt) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     }
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
 
     *sinks = arr;
-    *cunt = i;
+    *cunt = pos;
 
     return LDG_ERR_AOK;
 }
@@ -1025,8 +1180,8 @@ uint32_t ldg_audio_src_list(ldg_audio_src_t **srcs, uint32_t *cunt)
     ldg_audio_node_t *node = 0x0;
     ldg_audio_src_t *arr = 0x0;
     ldg_audio_node_t *dflt = 0x0;
-    uint32_t n = 0;
-    uint32_t i = 0;
+    uint32_t total = 0;
+    uint32_t pos = 0;
 
     if (LDG_UNLIKELY(!srcs || !cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -1034,9 +1189,9 @@ uint32_t ldg_audio_src_list(ldg_audio_src_t **srcs, uint32_t *cunt)
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    for (node = g_audio_ctx.srcs; node; node = node->next) { n++; }
+    for (node = g_audio_ctx.srcs; node; node = node->next) { total++; }
 
-    if (n == 0)
+    if (total == 0)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         *srcs = 0x0;
@@ -1044,13 +1199,13 @@ uint32_t ldg_audio_src_list(ldg_audio_src_t **srcs, uint32_t *cunt)
         return LDG_ERR_EMPTY;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_alloc(n * sizeof(ldg_audio_src_t), (void **)&arr) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_alloc(total * sizeof(ldg_audio_src_t), (void **)&arr) != LDG_ERR_AOK))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_zero(arr, n * sizeof(ldg_audio_src_t)) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_zero(arr, total * sizeof(ldg_audio_src_t)) != LDG_ERR_AOK))
     {
         ldg_mem_dealloc(arr);
         pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -1059,22 +1214,22 @@ uint32_t ldg_audio_src_list(ldg_audio_src_t **srcs, uint32_t *cunt)
 
     dflt = audio_default_src_find();
 
-    for (node = g_audio_ctx.srcs; node && i < n; node = node->next, i++)
+    for (node = g_audio_ctx.srcs; node && pos < total; node = node->next, pos++)
     {
-        arr[i].id = node->id;
-        audio_name_fold_cpy(arr[i].name, node->name, LDG_AUDIO_NAME_MAX);
+        arr[pos].id = node->id;
+        audio_name_fold_cpy(arr[pos].name, node->name, LDG_AUDIO_NAME_MAX);
 
-        audio_name_fold_cpy(arr[i].desc, node->desc, LDG_AUDIO_DESC_MAX);
+        audio_name_fold_cpy(arr[pos].desc, node->desc, LDG_AUDIO_DESC_MAX);
 
-        arr[i].vol = node->vol;
-        arr[i].muted = node->muted;
-        arr[i].is_default = (node == dflt) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+        arr[pos].vol = node->vol;
+        arr[pos].muted = node->muted;
+        arr[pos].is_default = (node == dflt) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     }
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
 
     *srcs = arr;
-    *cunt = i;
+    *cunt = pos;
 
     return LDG_ERR_AOK;
 }
@@ -1161,17 +1316,18 @@ uint32_t ldg_audio_default_src_get(ldg_audio_src_t *src)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_duck(double factor, uint32_t exclude_stream_id)
+uint32_t ldg_audio_duck(ldg_audio_dev_t *dev, double factor, uint32_t exclude_stream_id)
 {
     ldg_audio_duck_entry_t *entry = 0x0;
     ldg_audio_node_t *node = 0x0;
     uint32_t ret = 0;
     uint32_t cunt = 0;
-    uint32_t i = 0;
+    uint32_t pos = 0;
+
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(factor < 0.0 || factor > 1.0)) { return LDG_ERR_AUDIO_VOL_RANGE; }
-
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
@@ -1181,7 +1337,7 @@ uint32_t ldg_audio_duck(double factor, uint32_t exclude_stream_id)
         return LDG_ERR_AUDIO_DUCK_FULL;
     }
 
-    for (node = g_audio_ctx.streams; node; node = node->next) { if (node->id != exclude_stream_id) { cunt++; } }
+    for (node = g_audio_ctx.streams; node; node = node->next) { if (node->id != exclude_stream_id && audio_stream_sink_id_get(node) == dev->id) { cunt++; } }
 
     entry = &g_audio_ctx.duck_stack[g_audio_ctx.duck_cunt];
     if (LDG_UNLIKELY(ldg_mem_zero(entry, sizeof(ldg_audio_duck_entry_t)) != LDG_ERR_AOK))
@@ -1192,6 +1348,7 @@ uint32_t ldg_audio_duck(double factor, uint32_t exclude_stream_id)
 
     entry->factor = factor;
     entry->exclude_stream_id = exclude_stream_id;
+    entry->sink_id = dev->id;
 
     if (cunt > 0)
     {
@@ -1217,18 +1374,19 @@ uint32_t ldg_audio_duck(double factor, uint32_t exclude_stream_id)
             return LDG_ERR_ALLOC_NULL;
         }
 
-        for (node = g_audio_ctx.streams; node && i < cunt; node = node->next) { if (node->id != exclude_stream_id)
-            {
-                entry->stream_ids[i] = node->id;
-                entry->orig_vols[i] = node->vol;
-                if (LDG_UNLIKELY(audio_node_vol_set(node, node->vol * factor) != LDG_ERR_AOK)) { continue; }
+        for (node = g_audio_ctx.streams; node && pos < cunt; node = node->next)
+        {
+            if (node->id == exclude_stream_id || audio_stream_sink_id_get(node) != dev->id) { continue; }
 
-                i++;
-            }
+            entry->stream_ids[pos] = node->id;
+            entry->orig_vols[pos] = node->vol;
+            if (LDG_UNLIKELY(audio_node_vol_set(node, node->vol * factor) != LDG_ERR_AOK)) { continue; }
+
+            pos++;
         }
     }
 
-    entry->stream_cunt = i;
+    entry->stream_cunt = pos;
     g_audio_ctx.duck_cunt++;
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
@@ -1236,36 +1394,45 @@ uint32_t ldg_audio_duck(double factor, uint32_t exclude_stream_id)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_unduck(void)
+uint32_t ldg_audio_unduck(ldg_audio_dev_t *dev)
 {
     ldg_audio_duck_entry_t *entry = 0x0;
     ldg_audio_node_t *node = 0x0;
-    uint32_t i = 0;
+    uint32_t ret = 0;
+    uint32_t idx = 0;
+    uint32_t pos = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    if (g_audio_ctx.duck_cunt == 0)
+    idx = UINT32_MAX;
+    for (pos = 0; pos < g_audio_ctx.duck_cunt; pos++) { if (g_audio_ctx.duck_stack[pos].sink_id == dev->id) { idx = pos; } }
+
+    if (idx == UINT32_MAX)
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_AUDIO_DUCK_EMPTY;
     }
 
-    g_audio_ctx.duck_cunt--;
-    entry = &g_audio_ctx.duck_stack[g_audio_ctx.duck_cunt];
+    entry = &g_audio_ctx.duck_stack[idx];
 
-    for (i = 0; i < entry->stream_cunt; i++)
+    for (pos = 0; pos < entry->stream_cunt; pos++)
     {
-        node = audio_node_find(g_audio_ctx.streams, entry->stream_ids[i]);
-        if (node) { if (LDG_UNLIKELY(audio_node_vol_set(node, entry->orig_vols[i]) != LDG_ERR_AOK)) { continue; } }
+        node = audio_node_find(g_audio_ctx.streams, entry->stream_ids[pos]);
+        if (node) { if (LDG_UNLIKELY(audio_node_vol_set(node, entry->orig_vols[pos]) != LDG_ERR_AOK)) { continue; } }
     }
 
     if (entry->stream_ids) { ldg_mem_dealloc(entry->stream_ids); }
 
     if (entry->orig_vols) { ldg_mem_dealloc(entry->orig_vols); }
 
-    if (LDG_UNLIKELY(ldg_mem_zero(entry, sizeof(ldg_audio_duck_entry_t)) != LDG_ERR_AOK))
+    g_audio_ctx.duck_cunt--;
+
+    for (pos = idx; pos < g_audio_ctx.duck_cunt; pos++) { g_audio_ctx.duck_stack[pos] = g_audio_ctx.duck_stack[pos + 1]; }
+
+    if (LDG_UNLIKELY(ldg_mem_zero(&g_audio_ctx.duck_stack[g_audio_ctx.duck_cunt], sizeof(ldg_audio_duck_entry_t)) != LDG_ERR_AOK))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_MEM_BAD;
@@ -1275,19 +1442,6 @@ uint32_t ldg_audio_unduck(void)
 
     return LDG_ERR_AOK;
 }
-
-typedef struct ldg_audio_pcm
-{
-    struct pw_stream *stream;
-    struct spa_hook listener;
-    ldg_audio_pcm_pull_cb_t src_cb;
-    void *src_user;
-    uint32_t frame_size;
-    uint8_t is_open;
-    uint8_t pudding[3];
-} ldg_audio_pcm_t;
-
-static ldg_audio_pcm_t g_audio_pcm = { .is_open = LDG_TRUTH_FALSE };
 
 static uint32_t audio_pcm_fmt_get(uint16_t bit_depth)
 {
@@ -1302,8 +1456,9 @@ static uint32_t audio_pcm_fmt_get(uint16_t bit_depth)
     return SPA_AUDIO_FORMAT_UNKNOWN;
 }
 
-static void audio_pcm_process(__attribute__((unused)) void *data)
+static void audio_pcm_proc(void *data)
 {
+    ldg_audio_dev_state_t *st = (ldg_audio_dev_state_t *)data;
     ldg_audio_pcm_pull_cb_t src_cb = 0x0;
     struct pw_buffer *pw_buff = 0x0;
     struct spa_buffer *spa_buff = 0x0;
@@ -1311,62 +1466,68 @@ static void audio_pcm_process(__attribute__((unused)) void *data)
     uint32_t frame_cunt = 0;
     uint32_t got = 0;
 
-    if (!g_audio_pcm.stream) { return; }
+    if (!st || !st->stream || st->frame_size == 0) { return; }
 
-    pw_buff = pw_stream_dequeue_buffer(g_audio_pcm.stream);
+    pw_buff = pw_stream_dequeue_buffer(st->stream);
     if (!pw_buff) { return; }
 
     spa_buff = pw_buff->buffer;
     if (!spa_buff->datas[0].data)
     {
-        pw_stream_queue_buffer(g_audio_pcm.stream, pw_buff);
+        pw_stream_queue_buffer(st->stream, pw_buff);
         return;
     }
 
-    frame_cunt = spa_buff->datas[0].maxsize / g_audio_pcm.frame_size;
+    frame_cunt = spa_buff->datas[0].maxsize / st->frame_size;
 
-    src_cb = g_audio_pcm.src_cb;
+    src_cb = st->src_cb;
     LDG_BARRIER;
 
-    if (src_cb != 0x0) { if (src_cb(g_audio_pcm.src_user, spa_buff->datas[0].data, frame_cunt, &got) != LDG_ERR_AOK) { got = LDG_AUDIO_PCM_NONE; } }
-    else if (ldg_audio_play_frames_pull(spa_buff->datas[0].data, (uint64_t)frame_cunt * g_audio_pcm.frame_size, g_audio_pcm.frame_size, &got) != LDG_ERR_AOK) { got = LDG_AUDIO_PCM_NONE; }
+    if (src_cb != 0x0) { if (src_cb(st->src_user, spa_buff->datas[0].data, frame_cunt, &got) != LDG_ERR_AOK) { got = LDG_AUDIO_PCM_NONE; } }
 
     if (got < frame_cunt)
     {
-        tail = (uint8_t *)spa_buff->datas[0].data + (got * g_audio_pcm.frame_size);
-        if (LDG_UNLIKELY(memset(tail, LDG_AUDIO_PCM_SILENCE, (frame_cunt - got) * g_audio_pcm.frame_size) != tail)) { LDG_ERRLOG_WARN("audio: pcm silence fill failed"); }
+        tail = (uint8_t *)spa_buff->datas[0].data + (got * st->frame_size);
+        if (LDG_UNLIKELY(memset(tail, LDG_AUDIO_PCM_SILENCE, (frame_cunt - got) * st->frame_size) != tail)) { LDG_ERRLOG_WARN("audio: pcm silence fill failed"); }
 
         got = frame_cunt;
     }
 
     spa_buff->datas[0].chunk->offset = LDG_AUDIO_PCM_NONE;
-    spa_buff->datas[0].chunk->stride = (int32_t)g_audio_pcm.frame_size;
-    spa_buff->datas[0].chunk->size = got * g_audio_pcm.frame_size;
+    spa_buff->datas[0].chunk->stride = (int32_t)st->frame_size;
+    spa_buff->datas[0].chunk->size = got * st->frame_size;
 
-    pw_stream_queue_buffer(g_audio_pcm.stream, pw_buff);
+    pw_stream_queue_buffer(st->stream, pw_buff);
 }
 
 static const struct pw_stream_events audio_pcm_events = {
-    PW_VERSION_STREAM_EVENTS, .process = audio_pcm_process
+    PW_VERSION_STREAM_EVENTS, .process = audio_pcm_proc
 };
 
-uint32_t ldg_audio_sink_pcm_open(uint32_t rate, uint16_t channel_cunt, uint16_t bit_depth)
+uint32_t ldg_audio_sink_pcm_open(ldg_audio_dev_t *dev, uint32_t rate, uint16_t channel_cunt, uint16_t bit_depth)
 {
     uint8_t pod_buff[LDG_AUDIO_PCM_POD_MAX] = LDG_ARR_ZERO_INIT;
     const struct spa_pod *params[LDG_AUDIO_PCM_PARAM_CUNT] = LDG_ARR_ZERO_INIT;
     struct spa_pod_builder builder = LDG_STRUCT_ZERO_INIT;
     struct spa_audio_info_raw info = { .format = SPA_AUDIO_FORMAT_UNKNOWN };
     struct pw_properties *props = 0x0;
+    ldg_audio_dev_state_t *st = 0x0;
+    ldg_audio_node_t *sink = 0x0;
     enum pw_stream_flags stream_flags = PW_STREAM_FLAG_NONE;
     uint32_t stream_flag_bits = PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS;
     uint32_t fmt = 0;
+    uint32_t ret = 0;
+    int32_t set_res = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_audio_pcm.is_open == LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (st->is_open == LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
 
     fmt = audio_pcm_fmt_get(bit_depth);
-    if (LDG_UNLIKELY(fmt == SPA_AUDIO_FORMAT_UNKNOWN)) { return LDG_ERR_UNSUPPORTED; }
+    if (LDG_UNLIKELY(fmt == SPA_AUDIO_FORMAT_UNKNOWN || channel_cunt == 0)) { return LDG_ERR_UNSUPPORTED; }
 
     if (LDG_UNLIKELY(ldg_mem_cpy(&stream_flags, &stream_flag_bits, sizeof(stream_flags)) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
@@ -1375,14 +1536,34 @@ uint32_t ldg_audio_sink_pcm_open(uint32_t rate, uint16_t channel_cunt, uint16_t 
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    g_audio_pcm.stream = pw_stream_new(g_audio_ctx.core, "ldg-play", props);
-    if (LDG_UNLIKELY(!g_audio_pcm.stream))
+    sink = audio_node_find(g_audio_ctx.sinks, dev->id);
+    if (LDG_UNLIKELY(!sink))
+    {
+        pw_thread_loop_unlock(g_audio_ctx.loop);
+        pw_properties_free(props);
+        return LDG_ERR_AUDIO_SINK_NOT_FOUND;
+    }
+
+    if (sink->serial != UINT64_MAX) { set_res = pw_properties_setf(props, PW_KEY_TARGET_OBJECT, "%" PRIu64, sink->serial); }
+    else { set_res = pw_properties_set(props, PW_KEY_TARGET_OBJECT, sink->name); }
+
+    if (LDG_UNLIKELY(set_res < 0))
+    {
+        pw_thread_loop_unlock(g_audio_ctx.loop);
+        pw_properties_free(props);
+        return LDG_ERR_ALLOC_NULL;
+    }
+
+    st->stream = pw_stream_new(g_audio_ctx.core, "ldg-play", props);
+    if (LDG_UNLIKELY(!st->stream))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    pw_stream_add_listener(g_audio_pcm.stream, &g_audio_pcm.listener, &audio_pcm_events, 0x0);
+    st->frame_size = (uint32_t)channel_cunt * ((uint32_t)bit_depth / LDG_AUDIO_PCM_BITS_PER_BYTE);
+
+    pw_stream_add_listener(st->stream, &st->listener, &audio_pcm_events, st);
 
     info.format = (enum spa_audio_format)fmt;
     info.rate = rate;
@@ -1391,74 +1572,97 @@ uint32_t ldg_audio_sink_pcm_open(uint32_t rate, uint16_t channel_cunt, uint16_t 
     builder = SPA_POD_BUILDER_INIT(pod_buff, sizeof(pod_buff));
     params[0] = spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &info);
 
-    g_audio_pcm.frame_size = (uint32_t)channel_cunt * ((uint32_t)bit_depth / LDG_AUDIO_PCM_BITS_PER_BYTE);
-
-    if (LDG_UNLIKELY(pw_stream_connect(g_audio_pcm.stream, PW_DIRECTION_OUTPUT, PW_ID_ANY, stream_flags, params, LDG_AUDIO_PCM_PARAM_CUNT) < 0))
+    if (LDG_UNLIKELY(pw_stream_connect(st->stream, PW_DIRECTION_OUTPUT, PW_ID_ANY, stream_flags, params, LDG_AUDIO_PCM_PARAM_CUNT) < 0))
     {
-        pw_stream_destroy(g_audio_pcm.stream);
-        g_audio_pcm.stream = 0x0;
+        pw_stream_destroy(st->stream);
+        st->stream = 0x0;
+        st->frame_size = LDG_AUDIO_PCM_NONE;
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;
     }
 
-    g_audio_pcm.is_open = LDG_TRUTH_TRUE;
+    st->is_open = LDG_TRUTH_TRUE;
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_close(void)
+uint32_t ldg_audio_sink_pcm_close(ldg_audio_dev_t *dev)
 {
-    if (g_audio_pcm.is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    ldg_audio_dev_state_t *st = 0x0;
+    uint32_t ret = 0;
+
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (st->is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    if (g_audio_pcm.stream != 0x0)
+    if (st->stream != 0x0)
     {
-        pw_stream_destroy(g_audio_pcm.stream);
-        g_audio_pcm.stream = 0x0;
+        pw_stream_destroy(st->stream);
+        st->stream = 0x0;
     }
 
-    g_audio_pcm.src_cb = 0x0;
+    st->src_cb = 0x0;
     LDG_BARRIER;
-    g_audio_pcm.src_user = 0x0;
+    st->src_user = 0x0;
 
-    g_audio_pcm.is_open = LDG_TRUTH_FALSE;
-    g_audio_pcm.frame_size = LDG_AUDIO_PCM_NONE;
+    st->is_open = LDG_TRUTH_FALSE;
+    st->frame_size = LDG_AUDIO_PCM_NONE;
 
     pw_thread_loop_unlock(g_audio_ctx.loop);
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_src_set(ldg_audio_pcm_pull_cb_t cb, void *user)
+uint32_t ldg_audio_sink_pcm_src_set(ldg_audio_dev_t *dev, ldg_audio_pcm_pull_cb_t cb, void *user)
 {
+    ldg_audio_dev_state_t *st = 0x0;
+
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(dev->open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
     if (cb == 0x0)
     {
-        g_audio_pcm.src_cb = 0x0;
+        st->src_cb = 0x0;
         LDG_BARRIER;
-        g_audio_pcm.src_user = 0x0;
+        st->src_user = 0x0;
 
         return LDG_ERR_AOK;
     }
 
-    g_audio_pcm.src_user = user;
+    st->src_user = user;
     LDG_BARRIER;
-    g_audio_pcm.src_cb = cb;
+    st->src_cb = cb;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_pause_set(uint8_t paused)
+uint32_t ldg_audio_sink_pcm_pause_set(ldg_audio_dev_t *dev, uint8_t paused)
 {
+    ldg_audio_dev_state_t *st = 0x0;
+    uint32_t ret = 0;
+
     if (LDG_UNLIKELY(paused > LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(g_audio_pcm.is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (LDG_UNLIKELY(st->is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    if (LDG_UNLIKELY(pw_stream_set_active(g_audio_pcm.stream, (paused == LDG_TRUTH_TRUE) ? false : true) < 0))
+    if (LDG_UNLIKELY(pw_stream_set_active(st->stream, (paused == LDG_TRUTH_TRUE) ? false : true) < 0))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;
@@ -1469,19 +1673,26 @@ uint32_t ldg_audio_sink_pcm_pause_set(uint8_t paused)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_vol_set(double vol)
+uint32_t ldg_audio_sink_pcm_vol_set(ldg_audio_dev_t *dev, double vol)
 {
+    ldg_audio_dev_state_t *st = 0x0;
     float level = 0.0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(vol < 0.0 || vol > 1.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(g_audio_pcm.is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (LDG_UNLIKELY(st->is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     level = (float)vol;
 
     pw_thread_loop_lock(g_audio_ctx.loop);
 
-    if (LDG_UNLIKELY(pw_stream_set_control(g_audio_pcm.stream, SPA_PROP_volume, LDG_AUDIO_PCM_CTRL_CUNT, &level, 0x0) < 0))
+    if (LDG_UNLIKELY(pw_stream_set_control(st->stream, SPA_PROP_volume, LDG_AUDIO_PCM_CTRL_CUNT, &level, 0x0) < 0))
     {
         pw_thread_loop_unlock(g_audio_ctx.loop);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;

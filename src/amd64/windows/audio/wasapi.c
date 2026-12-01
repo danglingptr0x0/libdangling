@@ -9,6 +9,8 @@
 #include <endpointvolume.h>
 #include <audiopolicy.h>
 #include <audioclient.h>
+#include <mmreg.h>
+#include <ksmedia.h>
 #include <functiondiscoverykeys_devpkey.h>
 
 #include <dangling/audio/audio.h>
@@ -16,6 +18,7 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 #include <dangling/mem/alloc.h>
+#include <dangling/mem/cpy.h>
 #include <dangling/str/str.h>
 
 #define LDG_AUDIO_DUCK_STACK_MAX 16
@@ -35,16 +38,24 @@
 #define LDG_AUDIO_PCM_THREAD_OK 0
 #define LDG_AUDIO_PCM_AUTOCONVERT 0x80000000U
 #define LDG_AUDIO_PCM_SRC_QUALITY 0x08000000U
+#define LDG_AUDIO_PCM_CHANNEL_MONO 1
+#define LDG_AUDIO_PCM_CHANNEL_STEREO 2
+#define LDG_AUDIO_PCM_CHANNEL_QUAD 4
+#define LDG_AUDIO_PCM_CHANNEL_SURROUND_5_1 6
+#define LDG_AUDIO_PCM_CHANNEL_SURROUND_7_1 8
+#define LDG_AUDIO_PATH_SEP '\\'
+#define LDG_AUDIO_PATH_SEP_LEN 1
+#define LDG_AUDIO_STREAM_ID_ENDPOINT 0
 
 typedef struct ldg_audio_sesh
 {
     uint32_t id;
     char name[LDG_AUDIO_NAME_MAX];
     char app_name[LDG_AUDIO_NAME_MAX];
-    uint8_t pudding0[4];
+    uint32_t sink_id;
     double vol;
     uint8_t muted;
-    uint8_t pudding1[7];
+    uint8_t pudding[7];
     ISimpleAudioVolume *vol_ctrl;
     IAudioSessionControl2 *sesh_ctrl;
 } ldg_audio_sesh_t;
@@ -71,7 +82,7 @@ typedef struct ldg_audio_duck_entry
     uint32_t *stream_ids;
     double *orig_vols;
     uint32_t stream_cunt;
-    uint8_t pudding1[4];
+    uint32_t sink_id;
 } ldg_audio_duck_entry_t;
 
 typedef struct ldg_audio_ctx
@@ -83,14 +94,35 @@ typedef struct ldg_audio_ctx
     uint32_t sink_cunt;
     uint32_t src_cunt;
     uint32_t sesh_cunt;
-    uint32_t self_stream_id;
     uint32_t next_id;
-    uint8_t pudding0[4];
     ldg_audio_duck_entry_t duck_stack[LDG_AUDIO_DUCK_STACK_MAX];
     uint32_t duck_cunt;
     uint8_t is_init;
     uint8_t pudding1[3];
 } ldg_audio_ctx_t;
+
+typedef struct ldg_audio_dev_state
+{
+    IMMDevice *mm;
+    IAudioClient *client;
+    IAudioRenderClient *render;
+    ISimpleAudioVolume *vol_ctrl;
+    HANDLE thread;
+    HANDLE evt;
+    ldg_audio_pcm_pull_cb_t src_cb;
+    void *src_user;
+    double vol;
+    uint32_t buff_frame_cunt;
+    uint32_t frame_size;
+    uint32_t rate;
+    uint32_t recover_cunt;
+    uint16_t channel_cunt;
+    uint16_t bit_depth;
+    volatile uint8_t running;
+    volatile uint8_t paused;
+    uint8_t is_open;
+    uint8_t pudding[1];
+} ldg_audio_dev_state_t;
 
 static ldg_audio_ctx_t g_audio_ctx = { .is_init = LDG_TRUTH_FALSE };
 
@@ -196,60 +228,43 @@ static void audio_endpoints_enumerate(EDataFlow flow, ldg_audio_endpoint_t *eps,
     IMMDeviceCollection_Release(coll);
 }
 
-static void audio_sesh_enumerate(void)
+static void audio_sesh_sink_enumerate(uint32_t sink_idx)
 {
     IAudioSessionManager2 *mngr = 0x0;
     IAudioSessionEnumerator *sesh_enum = 0x0;
     IAudioSessionControl *ctrl = 0x0;
     IAudioSessionControl2 *ctrl2 = 0x0;
     ISimpleAudioVolume *vol = 0x0;
-    int32_t sesh_cunt = 0;
-    int32_t i = 0;
-    HRESULT hr = 0;
+    ldg_audio_sesh_t *sesh = 0x0;
     LPWSTR disp_name = 0x0;
-    uint32_t idx = 0;
+    HANDLE proc = 0x0;
+    char *slash = 0x0;
+    char path[MAX_PATH] = LDG_ARR_ZERO_INIT;
+    AudioSessionState state = AudioSessionStateInactive;
+    HRESULT hr = 0;
+    DWORD pid = 0;
+    DWORD path_size = 0;
+    BOOL fmuted = FALSE;
+    float fvol = 0.0;
+    int32_t com_cunt = 0;
+    int32_t pos = 0;
 
-    g_audio_ctx.sesh_cunt = 0;
+    if (LDG_UNLIKELY(sink_idx >= g_audio_ctx.sink_cunt || !g_audio_ctx.sinks[sink_idx].dev)) { return; }
 
-    if (g_audio_ctx.sink_cunt == 0) { return; }
-
-    idx = 0;
-    while (idx < g_audio_ctx.sink_cunt)
-    {
-        if (g_audio_ctx.sinks[idx].is_default == LDG_TRUTH_TRUE) { break; }
-
-        idx++;
-    }
-    if (idx >= g_audio_ctx.sink_cunt) { idx = 0; }
-
-    hr = IMMDevice_Activate(g_audio_ctx.sinks[idx].dev, &IID_IAudioSessionManager2, CLSCTX_ALL, 0x0, (void **)&mngr);
+    hr = IMMDevice_Activate(g_audio_ctx.sinks[sink_idx].dev, &IID_IAudioSessionManager2, CLSCTX_ALL, 0x0, (void **)&mngr);
     if (LDG_UNLIKELY(FAILED(hr))) { return; }
 
     hr = IAudioSessionManager2_GetSessionEnumerator(mngr, &sesh_enum);
     if (LDG_UNLIKELY(FAILED(hr))) { IAudioSessionManager2_Release(mngr); return; }
 
+    if (LDG_UNLIKELY(FAILED(IAudioSessionEnumerator_GetCount(sesh_enum, &com_cunt)))) { com_cunt = 0; }
+
+    for (pos = 0; pos < com_cunt && g_audio_ctx.sesh_cunt < LDG_AUDIO_SESH_MAX; pos++)
     {
-        int com_sesh_cunt = 0;
-
-        IAudioSessionEnumerator_GetCount(sesh_enum, &com_sesh_cunt);
-        sesh_cunt = (int32_t)com_sesh_cunt;
-    }
-
-    for (i = 0; i < sesh_cunt && g_audio_ctx.sesh_cunt < LDG_AUDIO_SESH_MAX; i++)
-    {
-        AudioSessionState state = AudioSessionStateInactive;
-        ldg_audio_sesh_t *s = 0x0;
-        DWORD pid = 0;
-        HANDLE proc = 0x0;
-        char path[MAX_PATH] = { 0 };
-        DWORD path_size = MAX_PATH;
-        char *slash = 0x0;
-        float fvol = 0.0f;
-        BOOL fmuted = FALSE;
-
-        hr = IAudioSessionEnumerator_GetSession(sesh_enum, (int)i, &ctrl);
+        hr = IAudioSessionEnumerator_GetSession(sesh_enum, pos, &ctrl);
         if (LDG_UNLIKELY(FAILED(hr))) { continue; }
 
+        state = AudioSessionStateInactive;
         IAudioSessionControl_GetState(ctrl, &state);
         if (state == AudioSessionStateExpired) { IAudioSessionControl_Release(ctrl); continue; }
 
@@ -259,48 +274,58 @@ static void audio_sesh_enumerate(void)
         hr = IAudioSessionControl_QueryInterface(ctrl, &IID_ISimpleAudioVolume, (void **)&vol);
         if (LDG_UNLIKELY(FAILED(hr))) { IAudioSessionControl2_Release(ctrl2); IAudioSessionControl_Release(ctrl); continue; }
 
-        s = &g_audio_ctx.sesh[g_audio_ctx.sesh_cunt];
-        if (LDG_UNLIKELY(memset(s, 0, sizeof(ldg_audio_sesh_t)) != s)) { continue; }
+        sesh = &g_audio_ctx.sesh[g_audio_ctx.sesh_cunt];
+        if (LDG_UNLIKELY(ldg_mem_zero(sesh, sizeof(ldg_audio_sesh_t)) != LDG_ERR_AOK))
+        {
+            ISimpleAudioVolume_Release(vol);
+            IAudioSessionControl2_Release(ctrl2);
+            IAudioSessionControl_Release(ctrl);
+            continue;
+        }
 
-        s->id = g_audio_ctx.next_id++;
-        s->sesh_ctrl = ctrl2;
-        s->vol_ctrl = vol;
+        sesh->id = g_audio_ctx.next_id++;
+        sesh->sink_id = g_audio_ctx.sinks[sink_idx].id;
+        sesh->sesh_ctrl = ctrl2;
+        sesh->vol_ctrl = vol;
 
+        disp_name = 0x0;
         hr = IAudioSessionControl_GetDisplayName(ctrl, &disp_name);
         if (SUCCEEDED(hr) && disp_name)
         {
-            audio_wstr_to_utf8(disp_name, s->name, LDG_AUDIO_NAME_MAX);
-            audio_wstr_to_utf8(disp_name, s->app_name, LDG_AUDIO_NAME_MAX);
+            audio_wstr_to_utf8(disp_name, sesh->name, LDG_AUDIO_NAME_MAX);
+            audio_wstr_to_utf8(disp_name, sesh->app_name, LDG_AUDIO_NAME_MAX);
             CoTaskMemFree(disp_name);
         }
 
-        if (s->name[0] == LDG_STR_TERM)
+        if (sesh->name[0] == LDG_STR_TERM)
         {
             pid = 0;
             IAudioSessionControl2_GetProcessId(ctrl2, &pid);
             proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
             if (proc)
             {
-                if (LDG_UNLIKELY(memset(path, 0, MAX_PATH) != path)) { CloseHandle(proc); continue; }
-
                 path_size = MAX_PATH;
-                if (QueryFullProcessImageNameA(proc, 0, path, &path_size))
+                if (ldg_mem_zero(path, MAX_PATH) == LDG_ERR_AOK && QueryFullProcessImageNameA(proc, LDG_AUDIO_PCM_NO_FLAG, path, &path_size))
                 {
-                    slash = strrchr(path, '\\');
-                    if (slash) { ldg_str_rbrcpy(s->name, slash + 1, LDG_AUDIO_NAME_MAX); ldg_str_rbrcpy(s->app_name, slash + 1, LDG_AUDIO_NAME_MAX); }
-                    else { ldg_str_rbrcpy(s->name, path, LDG_AUDIO_NAME_MAX); ldg_str_rbrcpy(s->app_name, path, LDG_AUDIO_NAME_MAX); }
+                    slash = strrchr(path, LDG_AUDIO_PATH_SEP);
+                    if (slash) { slash += LDG_AUDIO_PATH_SEP_LEN; }
+                    else { slash = path; }
+
+                    if (LDG_UNLIKELY(ldg_str_rbrcpy(sesh->name, slash, LDG_AUDIO_NAME_MAX) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: session name truncated"); }
+
+                    if (LDG_UNLIKELY(ldg_str_rbrcpy(sesh->app_name, slash, LDG_AUDIO_NAME_MAX) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: session app name truncated"); }
                 }
 
                 CloseHandle(proc);
             }
         }
 
-        fvol = 0.0f;
+        fvol = 0.0;
         fmuted = FALSE;
         ISimpleAudioVolume_GetMasterVolume(vol, &fvol);
         ISimpleAudioVolume_GetMute(vol, &fmuted);
-        s->vol = (double)fvol;
-        s->muted = fmuted ? 1 : 0;
+        sesh->vol = (double)fvol;
+        sesh->muted = fmuted ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
         IAudioSessionControl_Release(ctrl);
         g_audio_ctx.sesh_cunt++;
@@ -308,6 +333,15 @@ static void audio_sesh_enumerate(void)
 
     IAudioSessionEnumerator_Release(sesh_enum);
     IAudioSessionManager2_Release(mngr);
+}
+
+static void audio_sesh_enumerate(void)
+{
+    uint32_t idx = 0;
+
+    g_audio_ctx.sesh_cunt = 0;
+
+    for (idx = 0; idx < g_audio_ctx.sink_cunt; idx++) { audio_sesh_sink_enumerate(idx); }
 }
 
 static uint32_t audio_sesh_find(uint32_t id, ldg_audio_sesh_t **out)
@@ -379,6 +413,61 @@ static void audio_endpoints_release(ldg_audio_endpoint_t *eps, uint32_t cunt)
     }
 }
 
+static uint32_t audio_dev_ck(const ldg_audio_dev_t *dev)
+{
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+
+    if (LDG_UNLIKELY(dev->open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    return LDG_ERR_AOK;
+}
+
+static uint32_t audio_dev_sink_find(const ldg_audio_dev_t *dev, ldg_audio_endpoint_t **out)
+{
+    uint32_t idx = 0;
+
+    *out = 0x0;
+
+    for (idx = 0; idx < g_audio_ctx.sink_cunt; idx++) { if (g_audio_ctx.sinks[idx].id == dev->id)
+        {
+            *out = &g_audio_ctx.sinks[idx];
+            return LDG_ERR_AOK;
+        }
+    }
+
+    return LDG_ERR_AUDIO_SINK_NOT_FOUND;
+}
+
+static uint32_t audio_dev_sesh_find(const ldg_audio_dev_t *dev, uint32_t id, ldg_audio_sesh_t **out)
+{
+    uint32_t ret = 0;
+
+    ret = audio_sesh_find(id, out);
+    if (ret != LDG_ERR_AOK) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+
+    if ((*out)->sink_id != dev->id || !(*out)->vol_ctrl)
+    {
+        *out = 0x0;
+        return LDG_ERR_AUDIO_STREAM_NOT_FOUND;
+    }
+
+    return LDG_ERR_AOK;
+}
+
+static void audio_sesh_stream_fill(ldg_audio_stream_t *stream, const ldg_audio_sesh_t *sesh)
+{
+    stream->id = sesh->id;
+    stream->sink_id = sesh->sink_id;
+    stream->vol = sesh->vol;
+    stream->muted = sesh->muted;
+
+    if (LDG_UNLIKELY(ldg_str_rbrcpy(stream->name, sesh->name, LDG_AUDIO_NAME_MAX) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: stream name truncated"); }
+
+    if (LDG_UNLIKELY(ldg_str_rbrcpy(stream->app_name, sesh->app_name, LDG_AUDIO_NAME_MAX) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: stream app name truncated"); }
+}
+
 uint32_t ldg_audio_init(void)
 {
     HRESULT hr = 0;
@@ -448,151 +537,291 @@ uint32_t ldg_audio_sync(void)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_master_vol_get(double *vol)
+uint32_t ldg_audio_dev_list(ldg_audio_dev_info_t *out, uint32_t cap, uint32_t *out_cunt)
 {
-    ldg_audio_endpoint_t *sink = 0x0;
-    float fvol = 0.0f;
+    uint32_t idx = 0;
 
-    if (LDG_UNLIKELY(!vol)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out_cunt = 0;
+
+    if (LDG_UNLIKELY(!out && cap > 0)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
 
-    if (audio_default_sink_find(&sink) != LDG_ERR_AOK || !sink->ep_vol) { return LDG_ERR_AUDIO_NO_DEFAULT; }
+    for (idx = 0; idx < g_audio_ctx.sink_cunt; idx++)
+    {
+        if (idx >= cap)
+        {
+            *out_cunt = idx;
+            return LDG_ERR_FULL;
+        }
 
-    IAudioEndpointVolume_GetMasterVolumeLevelScalar(sink->ep_vol, &fvol);
+        if (LDG_UNLIKELY(ldg_mem_zero(&out[idx], sizeof(ldg_audio_dev_info_t)) != LDG_ERR_AOK))
+        {
+            *out_cunt = idx;
+            return LDG_ERR_MEM_BAD;
+        }
+
+        out[idx].id = g_audio_ctx.sinks[idx].id;
+        out[idx].is_default = g_audio_ctx.sinks[idx].is_default;
+
+        if (LDG_UNLIKELY(ldg_str_rbrcpy(out[idx].name, g_audio_ctx.sinks[idx].name, LDG_AUDIO_NAME_MAX) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: dev name truncated"); }
+
+        if (LDG_UNLIKELY(ldg_str_rbrcpy(out[idx].desc, g_audio_ctx.sinks[idx].desc, LDG_AUDIO_DESC_MAX) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("audio: dev desc truncated"); }
+    }
+
+    *out_cunt = idx;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_audio_dev_open(uint32_t id, ldg_audio_dev_t *out)
+{
+    ldg_audio_dev_state_t *st = 0x0;
+    ldg_audio_endpoint_t *ep = 0x0;
+    uint32_t ret = 0;
+
+    LDG_BOOL_ASSERT(sizeof(ldg_audio_dev_state_t) <= sizeof(out->state));
+
+    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    ret = ldg_mem_zero(out, sizeof(ldg_audio_dev_t));
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+
+    if (id == LDG_AUDIO_DEV_ID_DEFAULT) { if (audio_default_sink_find(&ep) != LDG_ERR_AOK) { return LDG_ERR_AUDIO_NO_DEFAULT; } }
+    else
+    {
+        out->id = id;
+        ret = audio_dev_sink_find(out, &ep);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { out->id = 0; return ret; }
+    }
+
+    if (LDG_UNLIKELY(!ep->dev)) { return LDG_ERR_AUDIO_SINK_NOT_FOUND; }
+
+    st = (ldg_audio_dev_state_t *)(void *)out->state;
+    st->mm = ep->dev;
+    IMMDevice_AddRef(st->mm);
+
+    out->id = ep->id;
+    out->open = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_audio_dev_close(ldg_audio_dev_t *dev)
+{
+    ldg_audio_dev_state_t *st = 0x0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (dev->open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+
+    ret = ldg_audio_sink_pcm_close(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (st->mm != 0x0)
+    {
+        IMMDevice_Release(st->mm);
+        st->mm = 0x0;
+    }
+
+    return ldg_mem_zero(dev, sizeof(ldg_audio_dev_t));
+}
+
+uint32_t ldg_audio_master_vol_get(ldg_audio_dev_t *dev, double *vol)
+{
+    ldg_audio_endpoint_t *sink = 0x0;
+    float fvol = 0.0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!vol)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = audio_dev_sink_find(dev, &sink);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY(!sink->ep_vol)) { return LDG_ERR_UNSUPPORTED; }
+
+    if (LDG_UNLIKELY(FAILED(IAudioEndpointVolume_GetMasterVolumeLevelScalar(sink->ep_vol, &fvol)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
     *vol = (double)fvol;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_master_vol_set(double vol)
+uint32_t ldg_audio_master_vol_set(ldg_audio_dev_t *dev, double vol)
 {
     ldg_audio_endpoint_t *sink = 0x0;
+    uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(vol < 0.0 || vol > 1.0)) { return LDG_ERR_AUDIO_VOL_RANGE; }
 
-    if (audio_default_sink_find(&sink) != LDG_ERR_AOK || !sink->ep_vol) { return LDG_ERR_AUDIO_NO_DEFAULT; }
+    ret = audio_dev_sink_find(dev, &sink);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    IAudioEndpointVolume_SetMasterVolumeLevelScalar(sink->ep_vol, (float)vol, 0x0);
+    if (LDG_UNLIKELY(!sink->ep_vol)) { return LDG_ERR_UNSUPPORTED; }
+
+    if (LDG_UNLIKELY(FAILED(IAudioEndpointVolume_SetMasterVolumeLevelScalar(sink->ep_vol, (float)vol, 0x0)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_vol_get(uint32_t stream_id, double *vol)
+uint32_t ldg_audio_stream_vol_get(ldg_audio_dev_t *dev, uint32_t stream_id, double *vol)
 {
-    ldg_audio_sesh_t *s = 0x0;
-    float fvol = 0.0f;
+    ldg_audio_sesh_t *sesh = 0x0;
+    float fvol = 0.0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!vol)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (audio_sesh_find(stream_id, &s) != LDG_ERR_AOK || !s->vol_ctrl) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    ret = audio_dev_sesh_find(dev, stream_id, &sesh);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ISimpleAudioVolume_GetMasterVolume(s->vol_ctrl, &fvol);
+    if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_GetMasterVolume(sesh->vol_ctrl, &fvol)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
     *vol = (double)fvol;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_vol_set(uint32_t stream_id, double vol)
+uint32_t ldg_audio_stream_vol_set(ldg_audio_dev_t *dev, uint32_t stream_id, double vol)
 {
-    ldg_audio_sesh_t *s = 0x0;
+    ldg_audio_sesh_t *sesh = 0x0;
+    uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(vol < 0.0 || vol > 1.0)) { return LDG_ERR_AUDIO_VOL_RANGE; }
 
-    if (audio_sesh_find(stream_id, &s) != LDG_ERR_AOK || !s->vol_ctrl) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    ret = audio_dev_sesh_find(dev, stream_id, &sesh);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ISimpleAudioVolume_SetMasterVolume(s->vol_ctrl, (float)vol, 0x0);
+    if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_SetMasterVolume(sesh->vol_ctrl, (float)vol, 0x0)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
+    sesh->vol = vol;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_mute_get(uint32_t stream_id, uint8_t *muted)
+uint32_t ldg_audio_stream_mute_get(ldg_audio_dev_t *dev, uint32_t stream_id, uint8_t *muted)
 {
-    ldg_audio_sesh_t *s = 0x0;
+    ldg_audio_sesh_t *sesh = 0x0;
     ldg_audio_endpoint_t *sink = 0x0;
-    BOOL m = FALSE;
+    BOOL com_muted = FALSE;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!muted)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (stream_id == 0)
+    if (stream_id == LDG_AUDIO_STREAM_ID_ENDPOINT)
     {
-        if (audio_default_sink_find(&sink) != LDG_ERR_AOK || !sink->ep_vol) { return LDG_ERR_AUDIO_NO_DEFAULT; }
+        ret = audio_dev_sink_find(dev, &sink);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        IAudioEndpointVolume_GetMute(sink->ep_vol, &m);
-        *muted = m ? 1 : 0;
+        if (LDG_UNLIKELY(!sink->ep_vol)) { return LDG_ERR_UNSUPPORTED; }
+
+        if (LDG_UNLIKELY(FAILED(IAudioEndpointVolume_GetMute(sink->ep_vol, &com_muted)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
+        *muted = com_muted ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
         return LDG_ERR_AOK;
     }
 
-    if (audio_sesh_find(stream_id, &s) != LDG_ERR_AOK || !s->vol_ctrl) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    ret = audio_dev_sesh_find(dev, stream_id, &sesh);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ISimpleAudioVolume_GetMute(s->vol_ctrl, &m);
-    *muted = m ? 1 : 0;
+    if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_GetMute(sesh->vol_ctrl, &com_muted)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
+    *muted = com_muted ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_mute_set(uint32_t stream_id, uint8_t muted)
+uint32_t ldg_audio_stream_mute_set(ldg_audio_dev_t *dev, uint32_t stream_id, uint8_t muted)
 {
-    ldg_audio_sesh_t *s = 0x0;
+    ldg_audio_sesh_t *sesh = 0x0;
     ldg_audio_endpoint_t *sink = 0x0;
+    uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (stream_id == 0)
+    if (stream_id == LDG_AUDIO_STREAM_ID_ENDPOINT)
     {
-        if (audio_default_sink_find(&sink) != LDG_ERR_AOK || !sink->ep_vol) { return LDG_ERR_AUDIO_NO_DEFAULT; }
+        ret = audio_dev_sink_find(dev, &sink);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        IAudioEndpointVolume_SetMute(sink->ep_vol, muted ? TRUE : FALSE, 0x0);
+        if (LDG_UNLIKELY(!sink->ep_vol)) { return LDG_ERR_UNSUPPORTED; }
+
+        if (LDG_UNLIKELY(FAILED(IAudioEndpointVolume_SetMute(sink->ep_vol, (muted == LDG_TRUTH_TRUE) ? TRUE : FALSE, 0x0)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
         return LDG_ERR_AOK;
     }
 
-    if (audio_sesh_find(stream_id, &s) != LDG_ERR_AOK || !s->vol_ctrl) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    ret = audio_dev_sesh_find(dev, stream_id, &sesh);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ISimpleAudioVolume_SetMute(s->vol_ctrl, muted ? TRUE : FALSE, 0x0);
+    if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_SetMute(sesh->vol_ctrl, (muted == LDG_TRUTH_TRUE) ? TRUE : FALSE, 0x0)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+
+    sesh->muted = (muted == LDG_TRUTH_TRUE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_stream_list(ldg_audio_stream_t **streams, uint32_t *cunt)
+uint32_t ldg_audio_stream_list(ldg_audio_dev_t *dev, ldg_audio_stream_t **streams, uint32_t *cunt)
 {
     ldg_audio_stream_t *arr = 0x0;
-    uint32_t i = 0;
+    uint32_t total = 0;
+    uint32_t pos = 0;
+    uint32_t idx = 0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!streams || !cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    *streams = 0x0;
+    *cunt = 0;
 
-    if (g_audio_ctx.sesh_cunt == 0)
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    for (idx = 0; idx < g_audio_ctx.sesh_cunt; idx++) { if (g_audio_ctx.sesh[idx].sink_id == dev->id) { total++; } }
+
+    if (total == 0) { return LDG_ERR_EMPTY; }
+
+    if (LDG_UNLIKELY(ldg_mem_alloc(total * sizeof(ldg_audio_stream_t), (void **)&arr) != LDG_ERR_AOK)) { return LDG_ERR_ALLOC_NULL; }
+
+    if (LDG_UNLIKELY(ldg_mem_zero(arr, total * sizeof(ldg_audio_stream_t)) != LDG_ERR_AOK))
     {
-        *streams = 0x0;
-        *cunt = 0;
-        return LDG_ERR_EMPTY;
+        ldg_mem_dealloc(arr);
+        return LDG_ERR_MEM_BAD;
     }
 
-    if (LDG_UNLIKELY(ldg_mem_alloc(g_audio_ctx.sesh_cunt * sizeof(ldg_audio_stream_t), (void **)&arr) != LDG_ERR_AOK)) { return LDG_ERR_ALLOC_NULL; }
-
-    if (LDG_UNLIKELY(memset(arr, 0, g_audio_ctx.sesh_cunt * sizeof(ldg_audio_stream_t)) != arr)) { return LDG_ERR_MEM_BAD; }
-
-    for (i = 0; i < g_audio_ctx.sesh_cunt; i++)
+    for (idx = 0; idx < g_audio_ctx.sesh_cunt && pos < total; idx++)
     {
-        arr[i].id = g_audio_ctx.sesh[i].id;
-        ldg_str_rbrcpy(arr[i].name, g_audio_ctx.sesh[i].name, LDG_AUDIO_NAME_MAX);
-        ldg_str_rbrcpy(arr[i].app_name, g_audio_ctx.sesh[i].app_name, LDG_AUDIO_NAME_MAX);
-        arr[i].vol = g_audio_ctx.sesh[i].vol;
-        arr[i].muted = g_audio_ctx.sesh[i].muted;
-        arr[i].sink_id = 0;
+        if (g_audio_ctx.sesh[idx].sink_id != dev->id) { continue; }
+
+        audio_sesh_stream_fill(&arr[pos], &g_audio_ctx.sesh[idx]);
+        pos++;
     }
 
     *streams = arr;
-    *cunt = g_audio_ctx.sesh_cunt;
+    *cunt = pos;
 
     return LDG_ERR_AOK;
 }
@@ -604,79 +833,84 @@ void ldg_audio_stream_free(ldg_audio_stream_t *streams)
     ldg_mem_dealloc(streams);
 }
 
-uint32_t ldg_audio_stream_name_get(const char *name, ldg_audio_stream_t *stream)
+uint32_t ldg_audio_stream_name_get(ldg_audio_dev_t *dev, const char *name, ldg_audio_stream_t *stream)
 {
-    uint32_t i = 0;
+    uint32_t idx = 0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!name || !stream)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    for (i = 0; i < g_audio_ctx.sesh_cunt; i++)
+    for (idx = 0; idx < g_audio_ctx.sesh_cunt; idx++)
     {
-        if (strcmp(g_audio_ctx.sesh[i].name, name) == 0)
-        {
-            if (LDG_UNLIKELY(memset(stream, 0, sizeof(ldg_audio_stream_t)) != stream)) { return LDG_ERR_MEM_BAD; }
+        if (g_audio_ctx.sesh[idx].sink_id != dev->id || strcmp(g_audio_ctx.sesh[idx].name, name) != 0) { continue; }
 
-            stream->id = g_audio_ctx.sesh[i].id;
-            ldg_str_rbrcpy(stream->name, g_audio_ctx.sesh[i].name, LDG_AUDIO_NAME_MAX);
-            ldg_str_rbrcpy(stream->app_name, g_audio_ctx.sesh[i].app_name, LDG_AUDIO_NAME_MAX);
-            stream->vol = g_audio_ctx.sesh[i].vol;
-            stream->muted = g_audio_ctx.sesh[i].muted;
-            return LDG_ERR_AOK;
-        }
+        ret = ldg_mem_zero(stream, sizeof(ldg_audio_stream_t));
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+        audio_sesh_stream_fill(stream, &g_audio_ctx.sesh[idx]);
+
+        return LDG_ERR_AOK;
     }
 
     return LDG_ERR_AUDIO_STREAM_NOT_FOUND;
 }
 
-void ldg_audio_self_reg(uint32_t stream_id)
+void ldg_audio_self_reg(ldg_audio_dev_t *dev, uint32_t stream_id)
 {
-    g_audio_ctx.self_stream_id = stream_id;
+    if (LDG_UNLIKELY(!dev)) { return; }
+
+    dev->self_stream_id = stream_id;
 }
 
-uint64_t ldg_audio_self_id_get(void)
+uint64_t ldg_audio_self_id_get(ldg_audio_dev_t *dev)
 {
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return UINT64_MAX; }
+    if (LDG_UNLIKELY(audio_dev_ck(dev) != LDG_ERR_AOK)) { return UINT64_MAX; }
 
-    return (uint64_t)g_audio_ctx.self_stream_id;
+    return (uint64_t)dev->self_stream_id;
 }
 
-uint32_t ldg_audio_stream_self_get(ldg_audio_stream_t *stream)
+uint32_t ldg_audio_stream_self_get(ldg_audio_dev_t *dev, ldg_audio_stream_t *stream)
 {
-    ldg_audio_sesh_t *s = 0x0;
+    ldg_audio_sesh_t *sesh = 0x0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!stream)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    if (LDG_UNLIKELY(dev->self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
 
-    if (audio_sesh_find(g_audio_ctx.self_stream_id, &s) != LDG_ERR_AOK) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    ret = audio_dev_sesh_find(dev, dev->self_stream_id, &sesh);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(memset(stream, 0, sizeof(ldg_audio_stream_t)) != stream)) { return LDG_ERR_MEM_BAD; }
+    ret = ldg_mem_zero(stream, sizeof(ldg_audio_stream_t));
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    stream->id = s->id;
-    ldg_str_rbrcpy(stream->name, s->name, LDG_AUDIO_NAME_MAX);
-    ldg_str_rbrcpy(stream->app_name, s->app_name, LDG_AUDIO_NAME_MAX);
-    stream->vol = s->vol;
-    stream->muted = s->muted;
+    audio_sesh_stream_fill(stream, sesh);
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_self_vol_get(double *vol)
+uint32_t ldg_audio_self_vol_get(ldg_audio_dev_t *dev, double *vol)
 {
-    if (LDG_UNLIKELY(g_audio_ctx.self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return ldg_audio_stream_vol_get(g_audio_ctx.self_stream_id, vol);
+    if (LDG_UNLIKELY(dev->self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+
+    return ldg_audio_stream_vol_get(dev, dev->self_stream_id, vol);
 }
 
-uint32_t ldg_audio_self_vol_set(double vol)
+uint32_t ldg_audio_self_vol_set(ldg_audio_dev_t *dev, double vol)
 {
-    if (LDG_UNLIKELY(g_audio_ctx.self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return ldg_audio_stream_vol_set(g_audio_ctx.self_stream_id, vol);
+    if (LDG_UNLIKELY(dev->self_stream_id == 0)) { return LDG_ERR_AUDIO_STREAM_NOT_FOUND; }
+
+    return ldg_audio_stream_vol_set(dev, dev->self_stream_id, vol);
 }
 
 uint32_t ldg_audio_sink_list(ldg_audio_sink_t **sinks, uint32_t *cunt)
@@ -809,204 +1043,213 @@ uint32_t ldg_audio_default_src_get(ldg_audio_src_t *src)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_duck(double factor, uint32_t exclude_stream_id)
+uint32_t ldg_audio_duck(ldg_audio_dev_t *dev, double factor, uint32_t exclude_stream_id)
 {
     ldg_audio_duck_entry_t *entry = 0x0;
+    ldg_audio_sesh_t *sesh = 0x0;
     uint32_t cunt = 0;
-    uint32_t i = 0;
-    uint32_t j = 0;
+    uint32_t idx = 0;
+    uint32_t pos = 0;
+    uint32_t ret = 0;
+
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(factor < 0.0 || factor > 1.0)) { return LDG_ERR_AUDIO_VOL_RANGE; }
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
-
     if (g_audio_ctx.duck_cunt >= LDG_AUDIO_DUCK_STACK_MAX) { return LDG_ERR_AUDIO_DUCK_FULL; }
 
-    for (i = 0; i < g_audio_ctx.sesh_cunt; i++) { if (g_audio_ctx.sesh[i].id != exclude_stream_id) { cunt++; } }
+    for (idx = 0; idx < g_audio_ctx.sesh_cunt; idx++) { if (g_audio_ctx.sesh[idx].id != exclude_stream_id && g_audio_ctx.sesh[idx].sink_id == dev->id) { cunt++; } }
 
     entry = &g_audio_ctx.duck_stack[g_audio_ctx.duck_cunt];
-    if (LDG_UNLIKELY(memset(entry, 0, sizeof(ldg_audio_duck_entry_t)) != entry)) { return LDG_ERR_MEM_BAD; }
+
+    ret = ldg_mem_zero(entry, sizeof(ldg_audio_duck_entry_t));
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     entry->factor = factor;
     entry->exclude_stream_id = exclude_stream_id;
-    entry->stream_cunt = cunt;
+    entry->sink_id = dev->id;
 
     if (cunt > 0)
     {
-        ldg_mem_alloc(cunt * sizeof(uint32_t), (void **)&entry->stream_ids);
-        ldg_mem_alloc(cunt * sizeof(double), (void **)&entry->orig_vols);
-
-        if (!entry->stream_ids || !entry->orig_vols)
+        if (ldg_mem_alloc(cunt * sizeof(uint32_t), (void **)&entry->stream_ids) != LDG_ERR_AOK || ldg_mem_alloc(cunt * sizeof(double), (void **)&entry->orig_vols) != LDG_ERR_AOK)
         {
             if (entry->stream_ids) { ldg_mem_dealloc(entry->stream_ids); }
 
             if (entry->orig_vols) { ldg_mem_dealloc(entry->orig_vols); }
 
-            if (LDG_UNLIKELY(memset(entry, 0, sizeof(ldg_audio_duck_entry_t)) != entry)) { return LDG_ERR_MEM_BAD; }
+            ret = ldg_mem_zero(entry, sizeof(ldg_audio_duck_entry_t));
+            if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             return LDG_ERR_ALLOC_NULL;
         }
 
-        j = 0;
-        for (i = 0; i < g_audio_ctx.sesh_cunt && j < cunt; i++) { if (g_audio_ctx.sesh[i].id != exclude_stream_id)
-            {
-                entry->stream_ids[j] = g_audio_ctx.sesh[i].id;
-                entry->orig_vols[j] = g_audio_ctx.sesh[i].vol;
-                if (g_audio_ctx.sesh[i].vol_ctrl) { ISimpleAudioVolume_SetMasterVolume(g_audio_ctx.sesh[i].vol_ctrl, (float)(g_audio_ctx.sesh[i].vol * factor), 0x0); }
+        for (idx = 0; idx < g_audio_ctx.sesh_cunt && pos < cunt; idx++)
+        {
+            sesh = &g_audio_ctx.sesh[idx];
 
-                j++;
-            }
+            if (sesh->id == exclude_stream_id || sesh->sink_id != dev->id) { continue; }
+
+            entry->stream_ids[pos] = sesh->id;
+            entry->orig_vols[pos] = sesh->vol;
+
+            if (sesh->vol_ctrl) { if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_SetMasterVolume(sesh->vol_ctrl, (float)(sesh->vol * factor), 0x0)))) { LDG_ERRLOG_WARN("audio: duck volume set failed"); } }
+
+            pos++;
         }
     }
 
+    entry->stream_cunt = pos;
     g_audio_ctx.duck_cunt++;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_unduck(void)
+uint32_t ldg_audio_unduck(ldg_audio_dev_t *dev)
 {
     ldg_audio_duck_entry_t *entry = 0x0;
-    ldg_audio_sesh_t *s = 0x0;
-    uint32_t i = 0;
+    ldg_audio_sesh_t *sesh = 0x0;
+    uint32_t idx = 0;
+    uint32_t pos = 0;
+    uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_audio_ctx.duck_cunt == 0) { return LDG_ERR_AUDIO_DUCK_EMPTY; }
+    idx = UINT32_MAX;
+    for (pos = 0; pos < g_audio_ctx.duck_cunt; pos++) { if (g_audio_ctx.duck_stack[pos].sink_id == dev->id) { idx = pos; } }
 
-    g_audio_ctx.duck_cunt--;
-    entry = &g_audio_ctx.duck_stack[g_audio_ctx.duck_cunt];
+    if (idx == UINT32_MAX) { return LDG_ERR_AUDIO_DUCK_EMPTY; }
 
-    for (i = 0; i < entry->stream_cunt; i++) { if (audio_sesh_find(entry->stream_ids[i], &s) == LDG_ERR_AOK && s->vol_ctrl) { ISimpleAudioVolume_SetMasterVolume(s->vol_ctrl, (float)entry->orig_vols[i], 0x0); } }
+    entry = &g_audio_ctx.duck_stack[idx];
+
+    for (pos = 0; pos < entry->stream_cunt; pos++)
+    {
+        if (audio_sesh_find(entry->stream_ids[pos], &sesh) != LDG_ERR_AOK || !sesh->vol_ctrl) { continue; }
+
+        if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_SetMasterVolume(sesh->vol_ctrl, (float)entry->orig_vols[pos], 0x0)))) { LDG_ERRLOG_WARN("audio: unduck volume restore failed"); }
+    }
 
     if (entry->stream_ids) { ldg_mem_dealloc(entry->stream_ids); }
 
     if (entry->orig_vols) { ldg_mem_dealloc(entry->orig_vols); }
 
-    if (LDG_UNLIKELY(memset(entry, 0, sizeof(ldg_audio_duck_entry_t)) != entry)) { return LDG_ERR_MEM_BAD; }
+    g_audio_ctx.duck_cunt--;
 
-    return LDG_ERR_AOK;
+    for (pos = idx; pos < g_audio_ctx.duck_cunt; pos++) { g_audio_ctx.duck_stack[pos] = g_audio_ctx.duck_stack[pos + 1]; }
+
+    return ldg_mem_zero(&g_audio_ctx.duck_stack[g_audio_ctx.duck_cunt], sizeof(ldg_audio_duck_entry_t));
 }
 
-typedef struct ldg_audio_pcm
+static void audio_pcm_release(ldg_audio_dev_state_t *st)
 {
-    IAudioClient *client;
-    IAudioRenderClient *render;
-    ISimpleAudioVolume *vol_ctrl;
-    HANDLE thread;
-    HANDLE evt;
-    ldg_audio_pcm_pull_cb_t src_cb;
-    void *src_user;
-    double vol;
-    uint32_t buff_frame_cunt;
-    uint32_t frame_size;
-    uint32_t rate;
-    uint32_t recover_cunt;
-    uint16_t channel_cunt;
-    uint16_t bit_depth;
-    volatile uint8_t running;
-    volatile uint8_t paused;
-    uint8_t is_open;
-    uint8_t pudding[5];
-} ldg_audio_pcm_t;
-
-static ldg_audio_pcm_t g_audio_pcm = { .is_open = LDG_TRUTH_FALSE };
-
-static void audio_pcm_release(void)
-{
-    if (g_audio_pcm.vol_ctrl != 0x0)
+    if (st->vol_ctrl != 0x0)
     {
-        ISimpleAudioVolume_Release(g_audio_pcm.vol_ctrl);
-        g_audio_pcm.vol_ctrl = 0x0;
+        ISimpleAudioVolume_Release(st->vol_ctrl);
+        st->vol_ctrl = 0x0;
     }
 
-    if (g_audio_pcm.render != 0x0)
+    if (st->render != 0x0)
     {
-        IAudioRenderClient_Release(g_audio_pcm.render);
-        g_audio_pcm.render = 0x0;
+        IAudioRenderClient_Release(st->render);
+        st->render = 0x0;
     }
 
-    if (g_audio_pcm.client != 0x0)
+    if (st->client != 0x0)
     {
-        IAudioClient_Stop(g_audio_pcm.client);
-        IAudioClient_Release(g_audio_pcm.client);
-        g_audio_pcm.client = 0x0;
+        if (FAILED(IAudioClient_Stop(st->client))) { LDG_ERRLOG_WARN("audio: pcm client stop failed"); }
+
+        IAudioClient_Release(st->client);
+        st->client = 0x0;
     }
 
-    if (g_audio_pcm.evt != 0x0)
+    if (st->evt != 0x0)
     {
-        CloseHandle(g_audio_pcm.evt);
-        g_audio_pcm.evt = 0x0;
+        CloseHandle(st->evt);
+        st->evt = 0x0;
     }
 }
 
-static uint32_t audio_pcm_client_build(void)
+static DWORD audio_pcm_channel_mask_get(uint16_t channel_cunt)
 {
-    WAVEFORMATEX fmt = LDG_STRUCT_ZERO_INIT;
-    IMMDevice *dev = 0x0;
+    if (channel_cunt == LDG_AUDIO_PCM_CHANNEL_MONO) { return KSAUDIO_SPEAKER_MONO; }
+
+    if (channel_cunt == LDG_AUDIO_PCM_CHANNEL_STEREO) { return KSAUDIO_SPEAKER_STEREO; }
+
+    if (channel_cunt == LDG_AUDIO_PCM_CHANNEL_QUAD) { return KSAUDIO_SPEAKER_QUAD; }
+
+    if (channel_cunt == LDG_AUDIO_PCM_CHANNEL_SURROUND_5_1) { return KSAUDIO_SPEAKER_5POINT1; }
+
+    if (channel_cunt == LDG_AUDIO_PCM_CHANNEL_SURROUND_7_1) { return KSAUDIO_SPEAKER_7POINT1; }
+
+    return KSAUDIO_SPEAKER_DIRECTOUT;
+}
+
+static uint32_t audio_pcm_client_build(ldg_audio_dev_state_t *st)
+{
+    WAVEFORMATEXTENSIBLE fmt = LDG_STRUCT_ZERO_INIT;
     DWORD flags = 0;
 
-    if (FAILED(IMMDeviceEnumerator_GetDefaultAudioEndpoint(g_audio_ctx.enumerator, eRender, eConsole, &dev))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+    if (LDG_UNLIKELY(!st->mm)) { return LDG_ERR_AUDIO_SINK_NOT_FOUND; }
 
-    if (FAILED(IMMDevice_Activate(dev, &IID_IAudioClient, CLSCTX_ALL, 0x0, (void **)&g_audio_pcm.client)))
-    {
-        IMMDevice_Release(dev);
-        return LDG_ERR_AUDIO_NOT_AVAILABLE;
-    }
+    if (FAILED(IMMDevice_Activate(st->mm, &IID_IAudioClient, CLSCTX_ALL, 0x0, (void **)&st->client))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
 
-    IMMDevice_Release(dev);
-
-    fmt.wFormatTag = WAVE_FORMAT_PCM;
-    fmt.nChannels = g_audio_pcm.channel_cunt;
-    fmt.nSamplesPerSec = g_audio_pcm.rate;
-    fmt.wBitsPerSample = g_audio_pcm.bit_depth;
-    fmt.nBlockAlign = (WORD)(g_audio_pcm.channel_cunt * (g_audio_pcm.bit_depth / LDG_AUDIO_PCM_BITS_PER_BYTE));
-    fmt.nAvgBytesPerSec = g_audio_pcm.rate * fmt.nBlockAlign;
+    fmt.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+    fmt.Format.nChannels = st->channel_cunt;
+    fmt.Format.nSamplesPerSec = st->rate;
+    fmt.Format.wBitsPerSample = st->bit_depth;
+    fmt.Format.nBlockAlign = (WORD)(st->channel_cunt * (st->bit_depth / LDG_AUDIO_PCM_BITS_PER_BYTE));
+    fmt.Format.nAvgBytesPerSec = st->rate * fmt.Format.nBlockAlign;
+    fmt.Format.cbSize = (WORD)(sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX));
+    fmt.Samples.wValidBitsPerSample = st->bit_depth;
+    fmt.dwChannelMask = audio_pcm_channel_mask_get(st->channel_cunt);
+    fmt.SubFormat = (GUID) { STATIC_KSDATAFORMAT_SUBTYPE_PCM };
 
     flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | LDG_AUDIO_PCM_AUTOCONVERT | LDG_AUDIO_PCM_SRC_QUALITY;
 
-    if (FAILED(IAudioClient_Initialize(g_audio_pcm.client, AUDCLNT_SHAREMODE_SHARED, flags, LDG_AUDIO_PCM_BUFF_DUR, LDG_AUDIO_PCM_NONE, &fmt, 0x0)))
+    if (FAILED(IAudioClient_Initialize(st->client, AUDCLNT_SHAREMODE_SHARED, flags, LDG_AUDIO_PCM_BUFF_DUR, LDG_AUDIO_PCM_NONE, &fmt.Format, 0x0)))
     {
-        audio_pcm_release();
+        audio_pcm_release(st);
         return LDG_ERR_UNSUPPORTED;
     }
 
-    g_audio_pcm.evt = CreateEventW(0x0, FALSE, FALSE, 0x0);
-    if (!g_audio_pcm.evt)
+    st->evt = CreateEventW(0x0, FALSE, FALSE, 0x0);
+    if (!st->evt)
     {
-        audio_pcm_release();
+        audio_pcm_release(st);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    if (FAILED(IAudioClient_SetEventHandle(g_audio_pcm.client, g_audio_pcm.evt)))
+    if (FAILED(IAudioClient_SetEventHandle(st->client, st->evt)))
     {
-        audio_pcm_release();
+        audio_pcm_release(st);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;
     }
 
-    if (FAILED(IAudioClient_GetBufferSize(g_audio_pcm.client, &g_audio_pcm.buff_frame_cunt)))
+    if (FAILED(IAudioClient_GetBufferSize(st->client, &st->buff_frame_cunt)))
     {
-        audio_pcm_release();
+        audio_pcm_release(st);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;
     }
 
-    if (FAILED(IAudioClient_GetService(g_audio_pcm.client, &IID_IAudioRenderClient, (void **)&g_audio_pcm.render)))
+    if (FAILED(IAudioClient_GetService(st->client, &IID_IAudioRenderClient, (void **)&st->render)))
     {
-        audio_pcm_release();
+        audio_pcm_release(st);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;
     }
 
-    if (FAILED(IAudioClient_GetService(g_audio_pcm.client, &IID_ISimpleAudioVolume, (void **)&g_audio_pcm.vol_ctrl))) { LDG_ERRLOG_WARN("audio: pcm volume control unavailable"); }
+    if (FAILED(IAudioClient_GetService(st->client, &IID_ISimpleAudioVolume, (void **)&st->vol_ctrl))) { LDG_ERRLOG_WARN("audio: pcm volume control unavailable"); }
 
-    g_audio_pcm.frame_size = (uint32_t)fmt.nBlockAlign;
+    st->frame_size = (uint32_t)fmt.Format.nBlockAlign;
 
-    if (g_audio_pcm.vol_ctrl != 0x0) { if (FAILED(ISimpleAudioVolume_SetMasterVolume(g_audio_pcm.vol_ctrl, (float)g_audio_pcm.vol, 0x0))) { LDG_ERRLOG_WARN("audio: pcm volume restore failed"); } }
+    if (st->vol_ctrl != 0x0) { if (FAILED(ISimpleAudioVolume_SetMasterVolume(st->vol_ctrl, (float)st->vol, 0x0))) { LDG_ERRLOG_WARN("audio: pcm volume restore failed"); } }
 
     return LDG_ERR_AOK;
 }
 
-static DWORD WINAPI audio_pcm_thread(__attribute__((unused)) LPVOID param)
+static DWORD WINAPI audio_pcm_thread(LPVOID param)
 {
+    ldg_audio_dev_state_t *st = (ldg_audio_dev_state_t *)param;
     ldg_audio_pcm_pull_cb_t src_cb = 0x0;
     BYTE *data = 0x0;
     BYTE *tail = 0x0;
@@ -1016,59 +1259,61 @@ static DWORD WINAPI audio_pcm_thread(__attribute__((unused)) LPVOID param)
     uint32_t fail_cunt = 0;
     uint8_t step_ok = LDG_TRUTH_FALSE;
 
+    if (LDG_UNLIKELY(!st)) { return LDG_AUDIO_PCM_THREAD_OK; }
+
     if (LDG_UNLIKELY(FAILED(CoInitializeEx(0x0, COINIT_MULTITHREADED)))) { return LDG_AUDIO_PCM_THREAD_OK; }
 
-    while (g_audio_pcm.running == LDG_TRUTH_TRUE)
+    while (st->running == LDG_TRUTH_TRUE)
     {
-        if (g_audio_pcm.client == 0x0)
+        if (st->client == 0x0)
         {
             Sleep(LDG_AUDIO_PCM_RETRY_MS);
 
-            if (g_audio_pcm.running != LDG_TRUTH_TRUE) { break; }
+            if (st->running != LDG_TRUTH_TRUE) { break; }
 
-            if (audio_pcm_client_build() != LDG_ERR_AOK) { continue; }
+            if (audio_pcm_client_build(st) != LDG_ERR_AOK) { continue; }
 
-            if (g_audio_pcm.paused != LDG_TRUTH_TRUE) { if (FAILED(IAudioClient_Start(g_audio_pcm.client)))
+            if (st->paused != LDG_TRUTH_TRUE) { if (FAILED(IAudioClient_Start(st->client)))
                 {
-                    audio_pcm_release();
+                    audio_pcm_release(st);
                     continue;
                 }
             }
 
-            g_audio_pcm.recover_cunt++;
+            st->recover_cunt++;
             fail_cunt = 0;
 
             continue;
         }
 
-        if (WaitForSingleObject(g_audio_pcm.evt, LDG_AUDIO_PCM_WAIT_MS) == WAIT_FAILED) { fail_cunt++; }
+        if (WaitForSingleObject(st->evt, LDG_AUDIO_PCM_WAIT_MS) == WAIT_FAILED) { fail_cunt++; }
 
-        if (g_audio_pcm.running != LDG_TRUTH_TRUE) { break; }
+        if (st->running != LDG_TRUTH_TRUE) { break; }
 
-        if (g_audio_pcm.paused == LDG_TRUTH_TRUE) { continue; }
+        if (st->paused == LDG_TRUTH_TRUE) { continue; }
 
         step_ok = LDG_TRUTH_FALSE;
+        got = LDG_AUDIO_PCM_NONE;
 
-        if (SUCCEEDED(IAudioClient_GetCurrentPadding(g_audio_pcm.client, &pad)))
+        if (SUCCEEDED(IAudioClient_GetCurrentPadding(st->client, &pad)))
         {
-            avail = g_audio_pcm.buff_frame_cunt - pad;
+            avail = st->buff_frame_cunt - pad;
 
             if (avail == 0) { step_ok = LDG_TRUTH_TRUE; }
-            else if (SUCCEEDED(IAudioRenderClient_GetBuffer(g_audio_pcm.render, avail, &data)))
+            else if (SUCCEEDED(IAudioRenderClient_GetBuffer(st->render, avail, &data)))
             {
-                src_cb = g_audio_pcm.src_cb;
+                src_cb = st->src_cb;
                 LDG_BARRIER;
 
-                if (src_cb != 0x0) { if (src_cb(g_audio_pcm.src_user, data, avail, &got) != LDG_ERR_AOK) { got = LDG_AUDIO_PCM_NONE; } }
-                else if (ldg_audio_play_frames_pull(data, (uint64_t)avail * g_audio_pcm.frame_size, g_audio_pcm.frame_size, &got) != LDG_ERR_AOK) { got = LDG_AUDIO_PCM_NONE; }
+                if (src_cb != 0x0) { if (src_cb(st->src_user, data, avail, &got) != LDG_ERR_AOK) { got = LDG_AUDIO_PCM_NONE; } }
 
                 if (got < avail)
                 {
-                    tail = data + (got * g_audio_pcm.frame_size);
-                    if (LDG_UNLIKELY(memset(tail, LDG_AUDIO_PCM_SILENCE, (avail - got) * g_audio_pcm.frame_size) != tail)) { LDG_ERRLOG_WARN("audio: pcm silence fill failed"); }
+                    tail = data + (got * st->frame_size);
+                    if (LDG_UNLIKELY(memset(tail, LDG_AUDIO_PCM_SILENCE, (avail - got) * st->frame_size) != tail)) { LDG_ERRLOG_WARN("audio: pcm silence fill failed"); }
                 }
 
-                if (SUCCEEDED(IAudioRenderClient_ReleaseBuffer(g_audio_pcm.render, avail, LDG_AUDIO_PCM_NO_FLAG))) { step_ok = LDG_TRUTH_TRUE; }
+                if (SUCCEEDED(IAudioRenderClient_ReleaseBuffer(st->render, avail, LDG_AUDIO_PCM_NO_FLAG))) { step_ok = LDG_TRUTH_TRUE; }
             }
         }
 
@@ -1082,8 +1327,8 @@ static DWORD WINAPI audio_pcm_thread(__attribute__((unused)) LPVOID param)
 
         if (fail_cunt >= LDG_AUDIO_PCM_FAIL_MAX)
         {
-            LDG_ERRLOG_WARN("audio: pcm endpoint lost; rebuilding against the current default");
-            audio_pcm_release();
+            LDG_ERRLOG_WARN("audio: pcm endpoint lost; rebuilding");
+            audio_pcm_release(st);
             fail_cunt = 0;
         }
     }
@@ -1093,131 +1338,167 @@ static DWORD WINAPI audio_pcm_thread(__attribute__((unused)) LPVOID param)
     return LDG_AUDIO_PCM_THREAD_OK;
 }
 
-uint32_t ldg_audio_sink_pcm_open(uint32_t rate, uint16_t channel_cunt, uint16_t bit_depth)
+uint32_t ldg_audio_sink_pcm_open(ldg_audio_dev_t *dev, uint32_t rate, uint16_t channel_cunt, uint16_t bit_depth)
 {
+    ldg_audio_dev_state_t *st = 0x0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(g_audio_ctx.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AUDIO_NOT_INIT; }
-
-    if (g_audio_pcm.is_open == LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
-
-    g_audio_pcm.rate = rate;
-    g_audio_pcm.channel_cunt = channel_cunt;
-    g_audio_pcm.bit_depth = bit_depth;
-    g_audio_pcm.vol = LDG_AUDIO_PCM_VOL_FULL;
-    g_audio_pcm.recover_cunt = 0;
-    g_audio_pcm.paused = LDG_TRUTH_FALSE;
-
-    ret = audio_pcm_client_build();
+    ret = audio_dev_ck(dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_pcm.running = LDG_TRUTH_TRUE;
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
 
-    g_audio_pcm.thread = CreateThread(0x0, LDG_AUDIO_PCM_DEFAULT_STACK, audio_pcm_thread, 0x0, LDG_AUDIO_PCM_NO_FLAG, 0x0);
-    if (LDG_UNLIKELY(!g_audio_pcm.thread))
+    if (st->is_open == LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
+
+    if (LDG_UNLIKELY(channel_cunt == 0 || bit_depth == 0 || rate == 0)) { return LDG_ERR_UNSUPPORTED; }
+
+    st->rate = rate;
+    st->channel_cunt = channel_cunt;
+    st->bit_depth = bit_depth;
+    st->vol = LDG_AUDIO_PCM_VOL_FULL;
+    st->recover_cunt = 0;
+    st->paused = LDG_TRUTH_FALSE;
+
+    ret = audio_pcm_client_build(st);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    st->running = LDG_TRUTH_TRUE;
+
+    st->thread = CreateThread(0x0, LDG_AUDIO_PCM_DEFAULT_STACK, audio_pcm_thread, st, LDG_AUDIO_PCM_NO_FLAG, 0x0);
+    if (LDG_UNLIKELY(!st->thread))
     {
-        g_audio_pcm.running = LDG_TRUTH_FALSE;
-        audio_pcm_release();
+        st->running = LDG_TRUTH_FALSE;
+        audio_pcm_release(st);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    if (LDG_UNLIKELY(FAILED(IAudioClient_Start(g_audio_pcm.client))))
+    if (LDG_UNLIKELY(FAILED(IAudioClient_Start(st->client))))
     {
-        g_audio_pcm.running = LDG_TRUTH_FALSE;
-        WaitForSingleObject(g_audio_pcm.thread, INFINITE);
-        CloseHandle(g_audio_pcm.thread);
-        g_audio_pcm.thread = 0x0;
-        audio_pcm_release();
+        st->running = LDG_TRUTH_FALSE;
+        if (WaitForSingleObject(st->thread, INFINITE) == WAIT_FAILED) { LDG_ERRLOG_WARN("audio: pcm thread join failed"); }
+
+        CloseHandle(st->thread);
+        st->thread = 0x0;
+        audio_pcm_release(st);
         return LDG_ERR_AUDIO_NOT_AVAILABLE;
     }
 
-    g_audio_pcm.is_open = LDG_TRUTH_TRUE;
+    st->is_open = LDG_TRUTH_TRUE;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_close(void)
+uint32_t ldg_audio_sink_pcm_close(ldg_audio_dev_t *dev)
 {
-    if (g_audio_pcm.is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    ldg_audio_dev_state_t *st = 0x0;
+    uint32_t ret = 0;
 
-    g_audio_pcm.running = LDG_TRUTH_FALSE;
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_audio_pcm.thread != 0x0)
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (st->is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+
+    st->running = LDG_TRUTH_FALSE;
+
+    if (st->thread != 0x0)
     {
-        WaitForSingleObject(g_audio_pcm.thread, INFINITE);
-        CloseHandle(g_audio_pcm.thread);
-        g_audio_pcm.thread = 0x0;
+        if (WaitForSingleObject(st->thread, INFINITE) == WAIT_FAILED) { LDG_ERRLOG_WARN("audio: pcm thread join failed"); }
+
+        CloseHandle(st->thread);
+        st->thread = 0x0;
     }
 
-    audio_pcm_release();
+    audio_pcm_release(st);
 
-    g_audio_pcm.src_cb = 0x0;
+    st->src_cb = 0x0;
     LDG_BARRIER;
-    g_audio_pcm.src_user = 0x0;
+    st->src_user = 0x0;
 
-    g_audio_pcm.buff_frame_cunt = LDG_AUDIO_PCM_NONE;
-    g_audio_pcm.frame_size = LDG_AUDIO_PCM_NONE;
-    g_audio_pcm.paused = LDG_TRUTH_FALSE;
-    g_audio_pcm.is_open = LDG_TRUTH_FALSE;
+    st->buff_frame_cunt = LDG_AUDIO_PCM_NONE;
+    st->frame_size = LDG_AUDIO_PCM_NONE;
+    st->paused = LDG_TRUTH_FALSE;
+    st->is_open = LDG_TRUTH_FALSE;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_src_set(ldg_audio_pcm_pull_cb_t cb, void *user)
+uint32_t ldg_audio_sink_pcm_src_set(ldg_audio_dev_t *dev, ldg_audio_pcm_pull_cb_t cb, void *user)
 {
+    ldg_audio_dev_state_t *st = 0x0;
+
+    if (LDG_UNLIKELY(!dev)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(dev->open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
     if (cb == 0x0)
     {
-        g_audio_pcm.src_cb = 0x0;
+        st->src_cb = 0x0;
         LDG_BARRIER;
-        g_audio_pcm.src_user = 0x0;
+        st->src_user = 0x0;
 
         return LDG_ERR_AOK;
     }
 
-    g_audio_pcm.src_user = user;
+    st->src_user = user;
     LDG_BARRIER;
-    g_audio_pcm.src_cb = cb;
+    st->src_cb = cb;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_pause_set(uint8_t paused)
+uint32_t ldg_audio_sink_pcm_pause_set(ldg_audio_dev_t *dev, uint8_t paused)
 {
+    ldg_audio_dev_state_t *st = 0x0;
+    uint32_t ret = 0;
+
     if (LDG_UNLIKELY(paused > LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(g_audio_pcm.is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
+
+    if (LDG_UNLIKELY(st->is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    st->paused = paused;
+
+    if (st->client == 0x0) { return LDG_ERR_AOK; }
 
     if (paused == LDG_TRUTH_TRUE)
     {
-        g_audio_pcm.paused = LDG_TRUTH_TRUE;
-
-        if (g_audio_pcm.client == 0x0) { return LDG_ERR_AOK; }
-
-        if (LDG_UNLIKELY(FAILED(IAudioClient_Stop(g_audio_pcm.client)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+        if (LDG_UNLIKELY(FAILED(IAudioClient_Stop(st->client)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
 
         return LDG_ERR_AOK;
     }
 
-    g_audio_pcm.paused = LDG_TRUTH_FALSE;
-
-    if (g_audio_pcm.client == 0x0) { return LDG_ERR_AOK; }
-
-    if (LDG_UNLIKELY(FAILED(IAudioClient_Start(g_audio_pcm.client)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+    if (LDG_UNLIKELY(FAILED(IAudioClient_Start(st->client)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_sink_pcm_vol_set(double vol)
+uint32_t ldg_audio_sink_pcm_vol_set(ldg_audio_dev_t *dev, double vol)
 {
+    ldg_audio_dev_state_t *st = 0x0;
+    uint32_t ret = 0;
+
     if (LDG_UNLIKELY(vol < 0.0 || vol > 1.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(g_audio_pcm.is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    ret = audio_dev_ck(dev);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    g_audio_pcm.vol = vol;
+    st = (ldg_audio_dev_state_t *)(void *)dev->state;
 
-    if (LDG_UNLIKELY(!g_audio_pcm.vol_ctrl)) { return LDG_ERR_UNSUPPORTED; }
+    if (LDG_UNLIKELY(st->is_open != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_SetMasterVolume(g_audio_pcm.vol_ctrl, (float)vol, 0x0)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+    st->vol = vol;
+
+    if (LDG_UNLIKELY(!st->vol_ctrl)) { return LDG_ERR_UNSUPPORTED; }
+
+    if (LDG_UNLIKELY(FAILED(ISimpleAudioVolume_SetMasterVolume(st->vol_ctrl, (float)vol, 0x0)))) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
 
     return LDG_ERR_AOK;
 }

@@ -388,28 +388,13 @@ DANGLING_1.0 {
         ldg_audio_init;
         ldg_audio_shutdown;
         ldg_audio_sync;
-        ldg_audio_master_vol_get;
-        ldg_audio_master_vol_set;
-        ldg_audio_stream_vol_get;
-        ldg_audio_stream_vol_set;
-        ldg_audio_stream_mute_get;
-        ldg_audio_stream_mute_set;
-        ldg_audio_stream_list;
         ldg_audio_stream_free;
-        ldg_audio_stream_name_get;
-        ldg_audio_self_reg;
-        ldg_audio_self_id_get;
-        ldg_audio_stream_self_get;
-        ldg_audio_self_vol_get;
-        ldg_audio_self_vol_set;
         ldg_audio_sink_list;
         ldg_audio_sink_free;
         ldg_audio_src_list;
         ldg_audio_src_free;
         ldg_audio_default_sink_get;
         ldg_audio_default_src_get;
-        ldg_audio_duck;
-        ldg_audio_unduck;
 
         /* proto/emiru */
         ldg_emiru_hdr_validate;
@@ -1198,29 +1183,8 @@ DANGLING_5.0 {
         /* net/curl emiemi */
         ldg_net_curl_easy_raw_post;
         ldg_net_curl_emiemi_post;
-        ldg_audio_play_open;
-        ldg_audio_play_list_open;
-        ldg_audio_play_close;
-        ldg_audio_play_start;
-        ldg_audio_play_pause;
-        ldg_audio_play_stop;
-        ldg_audio_play_next;
-        ldg_audio_play_prev;
-        ldg_audio_play_track_set;
-        ldg_audio_play_loop_set;
-        ldg_audio_play_vol_set;
-        ldg_audio_play_vol_get;
-        ldg_audio_play_status_get;
-        ldg_audio_play_mem_open;
         ldg_audio_wav_wrap;
         ldg_audio_wav_unwrap;
-        ldg_audio_play_fmt_get;
-        ldg_audio_play_frames_pull;
-        ldg_audio_sink_pcm_open;
-        ldg_audio_sink_pcm_close;
-        ldg_audio_sink_pcm_pause_set;
-        ldg_audio_sink_pcm_vol_set;
-        ldg_audio_sink_pcm_src_set;
         ldg_sys_notify;
         ldg_sys_notify_close;
         ldg_sys_notify_icon_set;
@@ -1535,11 +1499,7 @@ DANGLING_6.0 {
         ldg_term_fx_apply;
 
         /* audio/mix */
-        ldg_audio_mix_conf_default_get;
-        ldg_audio_mix_create;
         ldg_audio_mix_destroy;
-        ldg_audio_mix_attach;
-        ldg_audio_mix_detach;
         ldg_audio_mix_clip_ld;
         ldg_audio_mix_clip_play;
         ldg_audio_mix_voice_stop;
@@ -2174,3 +2134,65 @@ DANGLING_8.1 {
         ldg_sys_media_player_prev_skip;
         ldg_sys_kb_list;
 } DANGLING_7.0;
+
+DANGLING_9.0 {
+    global:
+        /* audio */
+        ldg_audio_dev_list;
+        ldg_audio_dev_open;
+        ldg_audio_dev_close;
+        ldg_audio_sink_pcm_open;
+        ldg_audio_sink_pcm_close;
+        ldg_audio_sink_pcm_pause_set;
+        ldg_audio_sink_pcm_vol_set;
+        ldg_audio_sink_pcm_src_set;
+        ldg_audio_master_vol_get;
+        ldg_audio_master_vol_set;
+        ldg_audio_stream_vol_get;
+        ldg_audio_stream_vol_set;
+        ldg_audio_stream_mute_get;
+        ldg_audio_stream_mute_set;
+        ldg_audio_stream_list;
+        ldg_audio_stream_name_get;
+        ldg_audio_self_reg;
+        ldg_audio_self_id_get;
+        ldg_audio_stream_self_get;
+        ldg_audio_self_vol_get;
+        ldg_audio_self_vol_set;
+        ldg_audio_duck;
+        ldg_audio_unduck;
+        /* audio/play */
+        ldg_audio_play_create;
+        ldg_audio_play_destroy;
+        ldg_audio_play_open;
+        ldg_audio_play_mem_open;
+        ldg_audio_play_list_open;
+        ldg_audio_play_close;
+        ldg_audio_play_start;
+        ldg_audio_play_pause;
+        ldg_audio_play_stop;
+        ldg_audio_play_next;
+        ldg_audio_play_prev;
+        ldg_audio_play_track_set;
+        ldg_audio_play_loop_set;
+        ldg_audio_play_vol_set;
+        ldg_audio_play_vol_get;
+        ldg_audio_play_status_get;
+        ldg_audio_play_fmt_get;
+        ldg_audio_play_frames_pull;
+        /* audio/mix */
+        ldg_audio_mix_conf_default_get;
+        ldg_audio_mix_create;
+        ldg_audio_mix_attach;
+        ldg_audio_mix_detach;
+        /* net/curl */
+        ldg_net_curl_easy_put;
+        /* io/hid */
+        ldg_io_hid_list;
+        ldg_io_hid_open;
+        ldg_io_hid_close;
+        ldg_io_hid_rd;
+        ldg_io_hid_wr;
+        ldg_io_hid_feature_get;
+        ldg_io_hid_feature_set;
+} DANGLING_8.1;

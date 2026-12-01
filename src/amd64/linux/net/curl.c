@@ -14,6 +14,7 @@
 #define LDG_NET_CURL_OPT_ON 1L
 #define LDG_NET_CURL_TLS_MIN (CURL_SSLVERSION_TLSv1_3 * LDG_NET_CURL_OPT_ON)
 #define LDG_NET_CURL_BODY_EMPTY ""
+#define LDG_NET_CURL_METHOD_PUT "PUT"
 
 static void ldg_net_curl_status_set(void *curl, ldg_net_curl_resp_t *resp)
 {
@@ -475,6 +476,34 @@ uint32_t ldg_net_curl_easy_raw_post(ldg_net_curl_easy_ctx_t *ctx, const char *ur
     if (LDG_UNLIKELY(curl_easy_setopt(ctx->curl, CURLOPT_SSLVERSION, LDG_NET_CURL_TLS_MIN) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_SSL_VERIFYPEER, LDG_NET_CURL_OPT_ON) != CURLE_OK)) { return LDG_ERR_NET_INIT; }
 
     if (LDG_UNLIKELY(curl_easy_setopt(ctx->curl, CURLOPT_URL, url) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)len) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_POSTFIELDS, data ? (const char *)data : LDG_NET_CURL_BODY_EMPTY) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_WRITEFUNCTION, ldg_net_curl_resp_wr_cb) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_WRITEDATA, resp) != CURLE_OK || (hdrs && curl_easy_setopt(ctx->curl, CURLOPT_HTTPHEADER, hdrs) != CURLE_OK))) { return LDG_ERR_NET_INIT; }
+
+    res = curl_easy_perform(ctx->curl);
+    if (LDG_UNLIKELY(res != CURLE_OK))
+    {
+        ldg_net_curl_resp_free(resp);
+        return LDG_ERR_NET_PERFORM;
+    }
+
+    ldg_net_curl_status_set(ctx->curl, resp);
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_curl_easy_put(ldg_net_curl_easy_ctx_t *ctx, const char *url, const void *data, uint64_t len, void *hdrs, ldg_net_curl_resp_t *resp)
+{
+    CURLcode res = CURLE_OK;
+
+    if (LDG_UNLIKELY(!ctx || ctx->is_init != LDG_TRUTH_TRUE || !url || !resp)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(!data && len)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    ldg_net_curl_resp_init(resp);
+
+    curl_easy_reset(ctx->curl);
+
+    if (LDG_UNLIKELY(curl_easy_setopt(ctx->curl, CURLOPT_SSLVERSION, LDG_NET_CURL_TLS_MIN) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_SSL_VERIFYPEER, LDG_NET_CURL_OPT_ON) != CURLE_OK)) { return LDG_ERR_NET_INIT; }
+
+    if (LDG_UNLIKELY(curl_easy_setopt(ctx->curl, CURLOPT_URL, url) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_CUSTOMREQUEST, LDG_NET_CURL_METHOD_PUT) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)len) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_POSTFIELDS, data ? (const char *)data : LDG_NET_CURL_BODY_EMPTY) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_WRITEFUNCTION, ldg_net_curl_resp_wr_cb) != CURLE_OK || curl_easy_setopt(ctx->curl, CURLOPT_WRITEDATA, resp) != CURLE_OK || (hdrs && curl_easy_setopt(ctx->curl, CURLOPT_HTTPHEADER, hdrs) != CURLE_OK))) { return LDG_ERR_NET_INIT; }
 
     res = curl_easy_perform(ctx->curl);
     if (LDG_UNLIKELY(res != CURLE_OK))

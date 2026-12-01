@@ -83,6 +83,8 @@ struct ldg_audio_mix
     int16_t *stream_buff;
     ldg_audio_mix_stream_cb_t stream_cb;
     void *stream_user;
+    ldg_audio_play_t *player;
+    ldg_audio_dev_t *dev;
     uint64_t clip_frame_cap;
     uint64_t clip_frame_used;
     uint64_t id_next;
@@ -99,10 +101,9 @@ struct ldg_audio_mix
     uint32_t bus_vol_mix[LDG_AUDIO_MIX_BUS_CUNT];
     uint16_t channel_cunt;
     int16_t stream_last;
-    uint8_t player_en;
     uint8_t attached;
     uint8_t stream_en;
-    uint8_t pudding[17];
+    uint8_t pudding[2];
 };
 
 static int32_t mix_lerp_get(int16_t lo, int16_t hi, uint64_t phase)
@@ -197,11 +198,11 @@ static void mix_music_add(ldg_audio_mix_t *mix, uint32_t frame_cunt)
     uint16_t channel_cunt = 0;
     uint16_t bit_depth = 0;
 
-    if (ldg_audio_play_fmt_get(&rate, &channel_cunt, &bit_depth) != LDG_ERR_AOK) { return; }
+    if (ldg_audio_play_fmt_get(mix->player, &rate, &channel_cunt, &bit_depth) != LDG_ERR_AOK) { return; }
 
     if (rate != mix->rate || channel_cunt != mix->channel_cunt || bit_depth != LDG_AUDIO_MIX_DEPTH) { return; }
 
-    if (ldg_audio_play_frames_pull(mix->music, (uint64_t)frame_cunt * mix->channel_cunt * (uint64_t)sizeof(int16_t), mix->channel_cunt * (uint32_t)sizeof(int16_t), &got) != LDG_ERR_AOK) { return; }
+    if (ldg_audio_play_frames_pull(mix->player, mix->music, (uint64_t)frame_cunt * mix->channel_cunt * (uint64_t)sizeof(int16_t), mix->channel_cunt * (uint32_t)sizeof(int16_t), &got) != LDG_ERR_AOK) { return; }
 
     for (idx = 0; idx < (uint64_t)got * mix->channel_cunt; idx++) { mix->acc[idx] += mix_gain_apply(mix->music[idx], LDG_AUDIO_MIX_VOL_UNITY, mix->bus_vol_mix[LDG_AUDIO_MIX_BUS_MUSIC]); }
 }
@@ -294,7 +295,7 @@ static void mix_chunk(ldg_audio_mix_t *mix, int16_t *dst, uint32_t frame_cunt)
 
     for (idx = 0; idx < total; idx++) { mix->acc[idx] = 0; }
 
-    if (mix->player_en == LDG_TRUTH_TRUE) { mix_music_add(mix, frame_cunt); }
+    if (mix->player != 0x0) { mix_music_add(mix, frame_cunt); }
 
     for (voice = 0; voice < mix->voice_cap; voice++) { if (mix->voice[voice].active == LDG_TRUTH_TRUE) { mix_voice_add(mix, &mix->voice[voice], frame_cunt); } }
 
@@ -356,7 +357,7 @@ uint32_t ldg_audio_mix_conf_default_get(ldg_audio_mix_conf_t *out)
     out->chunk_cap = LDG_AUDIO_MIX_CHUNK_CAP_DEFAULT;
     out->rate = LDG_AUDIO_MIX_RATE_DEFAULT;
     out->channel_cunt = LDG_AUDIO_MIX_CHANNEL_CUNT_DEFAULT;
-    out->player_en = LDG_TRUTH_TRUE;
+    out->player = 0x0;
 
     return LDG_ERR_AOK;
 }
@@ -462,7 +463,7 @@ uint32_t ldg_audio_mix_create(const ldg_audio_mix_conf_t *conf, ldg_audio_mix_t 
     mix->rate = conf->rate;
     mix->channel_cunt = conf->channel_cunt;
     mix->stream_buff_cap = (uint32_t)stream_cap;
-    mix->player_en = (conf->player_en == LDG_TRUTH_TRUE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+    mix->player = conf->player;
 
     for (bus = 0; bus < LDG_AUDIO_MIX_BUS_CUNT; bus++)
     {
@@ -483,31 +484,32 @@ uint32_t ldg_audio_mix_create(const ldg_audio_mix_conf_t *conf, ldg_audio_mix_t 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_mix_attach(ldg_audio_mix_t *mix)
+uint32_t ldg_audio_mix_attach(ldg_audio_mix_t *mix, ldg_audio_dev_t *dev)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!mix)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!mix || !dev)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(mix->attached == LDG_TRUTH_TRUE)) { return LDG_ERR_BUSY; }
 
-    ret = ldg_audio_sink_pcm_open(mix->rate, mix->channel_cunt, LDG_AUDIO_MIX_DEPTH);
+    ret = ldg_audio_sink_pcm_open(dev, mix->rate, mix->channel_cunt, LDG_AUDIO_MIX_DEPTH);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_audio_sink_pcm_src_set(mix_pull_cb, mix);
+    ret = ldg_audio_sink_pcm_src_set(dev, mix_pull_cb, mix);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close() != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close(dev) != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
 
         return ret;
     }
 
+    mix->dev = dev;
     mix->attached = LDG_TRUTH_TRUE;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_audio_mix_detach(ldg_audio_mix_t *mix)
+uint32_t ldg_audio_mix_detach(ldg_audio_mix_t *mix, ldg_audio_dev_t *dev)
 {
     uint32_t ret = 0;
 
@@ -515,12 +517,15 @@ uint32_t ldg_audio_mix_detach(ldg_audio_mix_t *mix)
 
     if (mix->attached != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-    ret = ldg_audio_sink_pcm_src_set(0x0, 0x0);
+    if (LDG_UNLIKELY(dev != mix->dev)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    ret = ldg_audio_sink_pcm_src_set(dev, 0x0, 0x0);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_audio_sink_pcm_close();
+    ret = ldg_audio_sink_pcm_close(dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
+    mix->dev = 0x0;
     mix->attached = LDG_TRUTH_FALSE;
 
     return LDG_ERR_AOK;
@@ -533,7 +538,7 @@ uint32_t ldg_audio_mix_destroy(ldg_audio_mix_t *mix)
 
     if (LDG_UNLIKELY(!mix)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    ret = ldg_audio_mix_detach(mix);
+    ret = ldg_audio_mix_detach(mix, mix->dev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_spsc_shutdown(&mix->queue);
