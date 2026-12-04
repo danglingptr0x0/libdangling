@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
@@ -181,7 +182,7 @@ uint32_t ldg_sys_cpu_class_get(uint32_t cpu_idx, uint32_t *out)
 
         if (entry->Relationship == RelationProcessorCore) { if (sys_group_holds_is(&entry->Processor.GroupMask[0], cpu_idx) == LDG_TRUTH_TRUE)
             {
-                *out = (uint32_t)entry->Processor.EfficiencyClass;
+                *out = (uint32_t)((const BYTE *)&entry->Processor)[offsetof(PROCESSOR_RELATIONSHIP, Flags) + sizeof(entry->Processor.Flags)];
                 return LDG_ERR_AOK;
             }
         }
