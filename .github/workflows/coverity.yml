@@ -11,7 +11,7 @@ jobs:
     container: archlinux:base-devel
     steps:
       - name: packages
-        run: pacman -Syu --noconfirm --needed git cmake nasm pkgconf curl pipewire clang
+        run: pacman -Syu --noconfirm --needed git cmake nasm pkgconf curl pipewire libxcb systemd-libs clang
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
