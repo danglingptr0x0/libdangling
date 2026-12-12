@@ -59,6 +59,7 @@ double ldg_log(double x)
         f = f * 2.0lf;
         k = k - 1;
     }
+
     ff = f - 1.0lf;
     s = ff / (2.0lf + ff);
     z = s * s;

@@ -1,9 +1,22 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define electric(pos) electric_ref.val[pos]
+#define magnetic(pos) magnetic_ref.val[pos]
+#define hold(pos) hold_ref.val[pos]
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std430, binding = 0) readonly buffer electric_blk { double electric[]; };
-layout(std430, binding = 1) readonly buffer magnetic_blk { double magnetic[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref electric_ref;
+    layout(offset = 8) field_ref magnetic_ref;
+    layout(offset = 40) field_ref hold_ref;
+};
 layout(std430, binding = 2) buffer batch_blk
 {
     uint seq;
@@ -29,7 +42,10 @@ layout(std430, binding = 3) readonly buffer port_param_blk
     double face_area[8];
     double sign_val[8];
 };
-layout(std430, binding = 4) readonly buffer pattern_blk { double pattern[]; };
+layout(std430, binding = 4) readonly buffer pattern_blk
+{
+    double pattern[];
+};
 
 shared double sh_v[64];
 shared double sh_i[64];
@@ -55,10 +71,10 @@ void main()
         uint idx_a = idx % grid_a[pm];
         uint idx_b = idx / grid_a[pm];
         uint cell = base[pm] + idx_a * stride_a[pm] + idx_b * stride_b[pm];
-        double e_a = electric[axis_a[pm] * cell_cunt + cell];
-        double e_b = electric[axis_b[pm] * cell_cunt + cell];
-        double h_a = magnetic[axis_a[pm] * cell_cunt + cell];
-        double h_b = magnetic[axis_b[pm] * cell_cunt + cell];
+        double e_a = electric(axis_a[pm] * cell_cunt + cell);
+        double e_b = electric(axis_b[pm] * cell_cunt + cell);
+        double h_a = 0.5 * (magnetic(axis_a[pm] * cell_cunt + cell) + hold(axis_a[pm] * cell_cunt + cell));
+        double h_b = 0.5 * (magnetic(axis_b[pm] * cell_cunt + cell) + hold(axis_b[pm] * cell_cunt + cell));
         double patt_e_a = pattern[pattern_base[pm] + 0u * face_stride + idx];
         double patt_e_b = pattern[pattern_base[pm] + 1u * face_stride + idx];
         double patt_h_a = pattern[pattern_base[pm] + 2u * face_stride + idx];

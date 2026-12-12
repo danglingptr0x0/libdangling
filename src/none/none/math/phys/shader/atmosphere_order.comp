@@ -30,10 +30,22 @@ layout(std430, binding = 0) readonly buffer param_blk
     uint view_sun_cunt;
     uint pud;
 };
-layout(std430, binding = 1) readonly buffer rayleigh_blk { double rayleigh[]; };
-layout(std430, binding = 2) readonly buffer gather_blk { double gather[]; };
-layout(std430, binding = 3) buffer delta_radiance_blk { double delta_radiance[]; };
-layout(std430, binding = 4) readonly buffer ozone_blk { double ozone[]; };
+layout(std430, binding = 1) readonly buffer rayleigh_blk
+{
+    double rayleigh[];
+};
+layout(std430, binding = 2) readonly buffer gather_blk
+{
+    double gather[];
+};
+layout(std430, binding = 3) buffer delta_radiance_blk
+{
+    double delta_radiance[];
+};
+layout(std430, binding = 4) readonly buffer ozone_blk
+{
+    double ozone[];
+};
 
 void quad_setup(uint idx0, uint idx1, uint idx2, uint idx3, double f0, double f1, double f2, double f3, out uint cbase[16], out double cweight[16])
 {

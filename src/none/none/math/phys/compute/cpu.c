@@ -136,7 +136,10 @@ uint32_t ldg_math_phys_compute_cpu_burst_advance(ldg_math_phys_ctx_t *ctx, uint3
 
     for (tick = 0; tick < tick_cunt; tick++)
     {
-        err = ldg_math_phys_region_tick_advance(ctx, region, dt, 0);
+        err = ldg_math_phys_region_tick_advance(ctx, region, dt, LDG_MATH_PHYS_COMPUTE_FRAME_NONE);
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+
+        err = ldg_arith_uint128_add(&ctx->clock, &ctx->conf.tick_budget, &ctx->clock);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
         if (ctx->region[region].desc.field_kind == LDG_MATH_PHYS_FIELD_KIND_EM)

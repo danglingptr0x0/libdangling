@@ -1,10 +1,26 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define pressure(pos) pressure_ref.val[pos]
+#define velocity(pos) velocity_ref.val[pos]
+#define hold(pos) hold_ref.val[pos]
 
 layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 
-layout(std430, binding = 0) readonly buffer pressure_blk { double pressure[]; };
-layout(std430, binding = 1) readonly buffer velocity_blk { double velocity[]; };
-layout(std430, binding = 2) writeonly buffer pack_blk { double pack_out[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref pressure_ref;
+    layout(offset = 8) field_ref velocity_ref;
+    layout(offset = 32) field_ref hold_ref;
+};
+layout(std430, binding = 2) writeonly buffer pack_blk
+{
+    double pack_out[];
+};
 layout(std430, binding = 3) readonly buffer pack_param_blk
 {
     uint nx;
@@ -28,8 +44,8 @@ void main()
     uint vol_cunt = vol_x * vol_y * vol_z;
     uint cell = ((idx_z * vol_stride) * ny + (idx_y * vol_stride)) * nx + (idx_x * vol_stride);
     uint vcell = (idx_z * vol_y + idx_y) * vol_x + idx_x;
-    pack_out[0u * vol_cunt + vcell] = pressure[cell];
-    pack_out[1u * vol_cunt + vcell] = velocity[cell];
-    pack_out[2u * vol_cunt + vcell] = velocity[cell_cunt + cell];
-    pack_out[3u * vol_cunt + vcell] = velocity[2u * cell_cunt + cell];
+    pack_out[vcell] = pressure(cell);
+    pack_out[vol_cunt + vcell] = 0.5 * (velocity(cell) + hold(cell));
+    pack_out[2 * vol_cunt + vcell] = 0.5 * (velocity(cell_cunt + cell) + hold(cell_cunt + cell));
+    pack_out[3 * vol_cunt + vcell] = 0.5 * (velocity(2 * cell_cunt + cell) + hold(2 * cell_cunt + cell));
 }

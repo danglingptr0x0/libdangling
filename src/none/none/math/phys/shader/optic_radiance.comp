@@ -2,13 +2,34 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) readonly buffer radiance_in_blk { double radiance_in[]; };
-layout(std430, binding = 1) writeonly buffer radiance_out_blk { double radiance_out[]; };
-layout(std430, binding = 2) readonly buffer flux_blk { double flux[]; };
-layout(std430, binding = 3) readonly buffer emission_blk { double emission[]; };
-layout(std430, binding = 4) readonly buffer alpha_blk { double alpha_cell[]; };
-layout(std430, binding = 5) readonly buffer scatter_blk { double scatter_cell[]; };
-layout(std430, binding = 6) readonly buffer ordinate_blk { double ordinate[]; };
+layout(std430, binding = 0) readonly buffer radiance_in_blk
+{
+    double radiance_in[];
+};
+layout(std430, binding = 1) writeonly buffer radiance_out_blk
+{
+    double radiance_out[];
+};
+layout(std430, binding = 2) readonly buffer flux_blk
+{
+    double flux[];
+};
+layout(std430, binding = 3) readonly buffer emission_blk
+{
+    double emission[];
+};
+layout(std430, binding = 4) readonly buffer alpha_blk
+{
+    double alpha_cell[];
+};
+layout(std430, binding = 5) readonly buffer scatter_blk
+{
+    double scatter_cell[];
+};
+layout(std430, binding = 6) readonly buffer ordinate_blk
+{
+    double ordinate[];
+};
 layout(std430, binding = 7) readonly buffer param_blk
 {
     double spacing;
@@ -18,7 +39,10 @@ layout(std430, binding = 7) readonly buffer param_blk
     uint nz;
     uint ord_cunt;
 };
-layout(std430, binding = 8) buffer flag_blk { uint flag; };
+layout(std430, binding = 8) buffer flag_blk
+{
+    uint flag;
+};
 
 const double SOLID_ANGLE_FULL = 12.56637061435917295385;
 

@@ -1185,8 +1185,6 @@ DANGLING_5.0 {
         ldg_net_curl_emiemi_post;
         ldg_audio_wav_wrap;
         ldg_audio_wav_unwrap;
-        ldg_sys_notify;
-        ldg_sys_notify_close;
         ldg_sys_notify_icon_set;
         ldg_sys_notify_tray_icon_set;
         ldg_sys_notify_tip_set;
@@ -2196,3 +2194,63 @@ DANGLING_9.0 {
         ldg_io_hid_feature_get;
         ldg_io_hid_feature_set;
 } DANGLING_8.1;
+
+DANGLING_10.0 {
+    global:
+        /* proto/kb */
+        ldg_proto_kb_key_state_set;
+        ldg_proto_kb_event_encode;
+        ldg_proto_kb_event_decode;
+        ldg_proto_kb_stream_decode;
+        /* store/table */
+        ldg_store_table_conf_default_get;
+        ldg_store_table_pool_size_get;
+        ldg_store_table_create;
+        ldg_store_table_uncreate;
+        ldg_store_table_rec_add;
+        ldg_store_table_rec_set;
+        ldg_store_table_rec_get;
+        ldg_store_table_rec_remove;
+        ldg_store_table_rec_alive_is;
+        ldg_store_table_rec_next;
+        ldg_store_table_rec_cunt_get;
+        ldg_store_table_sync;
+        ldg_store_table_checkpoint;
+        /* store/journal */
+        ldg_store_journal_conf_default_get;
+        ldg_store_journal_pool_size_get;
+        ldg_store_journal_create;
+        ldg_store_journal_uncreate;
+        ldg_store_journal_append;
+        ldg_store_journal_sync;
+        ldg_store_journal_iter_begin;
+        ldg_store_journal_iter_next;
+        ldg_store_journal_rollup_get;
+        ldg_store_journal_prune;
+        /* io/ipc */
+        ldg_io_ipc_proc_info_get;
+        ldg_io_ipc_uid_eq_is;
+        ldg_io_ipc_poll;
+        /* sys/proc */
+        ldg_sys_proc_cwd_get;
+        /* sys/info */
+        ldg_sys_notify;
+        ldg_sys_notify_replace;
+        ldg_sys_notify_close;
+        /* math/phys */
+        ldg_math_phys_region_axis_coord_get;
+        /* sys/window */
+        ldg_sys_window_conf_default_get;
+        ldg_sys_window_create;
+        ldg_sys_window_destroy;
+        ldg_sys_window_native_get;
+        ldg_sys_window_title_set;
+        ldg_sys_window_event_poll;
+        ldg_sys_window_event_wait;
+        ldg_sys_window_event_handle_get;
+        ldg_sys_window_cell_size_get;
+        ldg_sys_window_text_draw;
+        ldg_sys_window_rectangle_fill;
+        ldg_sys_window_img_draw;
+        ldg_sys_window_present;
+} DANGLING_9.0;

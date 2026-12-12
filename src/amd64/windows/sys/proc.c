@@ -1,5 +1,7 @@
+#include <stddef.h>
 #include <string.h>
 #include <windows.h>
+#include <winternl.h>
 #include <tlhelp32.h>
 
 #define LDG_SYS_PROC_SNAP_NO_PID 0
@@ -26,9 +28,18 @@
 #define LDG_SYS_PROC_DOT_CHAR '.'
 #define LDG_SYS_PROC_EXEC_EXT ".exe"
 #define LDG_SYS_PROC_IMG_NAME_WIN32 0
+#define LDG_SYS_PROC_NT_LIB L"ntdll.dll"
+#define LDG_SYS_PROC_QUERY_SYM "NtQueryInformationProcess"
+#define LDG_SYS_PROC_WOW_PEB_PARAM 0x10
+#define LDG_SYS_PROC_WOW_PARAM_CWD 0x24
+#define LDG_SYS_PROC_AMD64_PARAM_CWD 0x38
+#define LDG_SYS_PROC_CWD_CHUNK 128
+#define LDG_SYS_PROC_CWD_TAIL_CUNT 2
 
 #include <dangling/sys/proc.h>
+#include <dangling/mem/cpy.h>
 #include <dangling/mem/secure.h>
+#include <dangling/mem/vmem.h>
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 #include <dangling/str/str.h>
@@ -832,6 +843,144 @@ uint32_t ldg_sys_proc_img_path_get(const ldg_sys_proc_t *proc, char *buff, uint6
     if (!QueryFullProcessImageNameA((HANDLE)(uintptr_t)proc->handle, LDG_SYS_PROC_IMG_NAME_WIN32, buff, &len)) { return (GetLastError() == ERROR_INSUFFICIENT_BUFFER) ? LDG_ERR_STR_TRUNC : LDG_ERR_DENIED; }
 
     return LDG_ERR_AOK;
+}
+
+typedef NTSTATUS (NTAPI *proc_query_cb_t)(HANDLE, PROCESSINFOCLASS, PVOID, ULONG, PULONG);
+
+typedef struct proc_cwd_wow
+{
+    uint16_t len;
+    uint16_t cap;
+    uint32_t addr;
+} proc_cwd_wow_t;
+
+static uint32_t proc_cwd_desc_get(const ldg_sys_proc_t *proc, UNICODE_STRING *out)
+{
+    PROCESS_BASIC_INFORMATION info = LDG_STRUCT_ZERO_INIT;
+    proc_cwd_wow_t cwd = LDG_STRUCT_ZERO_INIT;
+    proc_query_cb_t query = 0x0;
+    HMODULE lib = GetModuleHandleW(LDG_SYS_PROC_NT_LIB);
+    FARPROC sym = 0x0;
+    HANDLE handle = (HANDLE)(uintptr_t)proc->handle;
+    uintptr_t wow = 0;
+    uint64_t param = 0;
+    uint64_t got = 0;
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!lib)) { return LDG_ERR_UNSUPPORTED; }
+
+    sym = GetProcAddress(lib, LDG_SYS_PROC_QUERY_SYM);
+    if (LDG_UNLIKELY(!sym)) { return LDG_ERR_UNSUPPORTED; }
+
+    res = ldg_mem_cpy(&query, &sym, sizeof(query));
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    if (LDG_UNLIKELY(query(handle, ProcessWow64Information, &wow, sizeof(wow), 0x0) < 0)) { return LDG_ERR_DENIED; }
+
+    if (wow)
+    {
+        res = ldg_mem_vmem_rd(proc, wow + LDG_SYS_PROC_WOW_PEB_PARAM, &param, sizeof(uint32_t), &got);
+        if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+        if (LDG_UNLIKELY(got != sizeof(uint32_t) || !param)) { return LDG_ERR_IO_RD; }
+
+        res = ldg_mem_vmem_rd(proc, param + LDG_SYS_PROC_WOW_PARAM_CWD, &cwd, sizeof(cwd), &got);
+        if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+        if (LDG_UNLIKELY(got != sizeof(cwd))) { return LDG_ERR_IO_RD; }
+
+        out->Length = cwd.len;
+        out->MaximumLength = cwd.cap;
+        out->Buffer = (WCHAR *)(uintptr_t)cwd.addr;
+        return LDG_ERR_AOK;
+    }
+
+    if (LDG_UNLIKELY(query(handle, ProcessBasicInformation, &info, sizeof(info), 0x0) < 0)) { return LDG_ERR_DENIED; }
+
+    res = ldg_mem_vmem_rd(proc, (uintptr_t)info.PebBaseAddress + offsetof(PEB, ProcessParameters), &param, sizeof(param), &got);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    if (LDG_UNLIKELY(got != sizeof(param) || !param)) { return LDG_ERR_IO_RD; }
+
+    res = ldg_mem_vmem_rd(proc, param + LDG_SYS_PROC_AMD64_PARAM_CWD, out, sizeof(*out), &got);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    return got == sizeof(*out) ? LDG_ERR_AOK : LDG_ERR_IO_RD;
+}
+
+static uint32_t proc_cwd_utf8_get(const ldg_sys_proc_t *proc, const UNICODE_STRING *cwd, char *buff, uint64_t cap)
+{
+    WCHAR wide[LDG_SYS_PROC_CWD_CHUNK] = LDG_ARR_ZERO_INIT;
+    WCHAR tail[LDG_SYS_PROC_CWD_TAIL_CUNT] = LDG_ARR_ZERO_INIT;
+    uint64_t off = 0;
+    uint64_t len = 0;
+    uint64_t got = 0;
+    uint32_t bytes = cwd->Length;
+    uint32_t want = 0;
+    uint32_t res = 0;
+    int32_t written = 0;
+
+    if (LDG_UNLIKELY(!cwd->Buffer || !cwd->Length || cwd->Length > cwd->MaximumLength || cwd->Length % sizeof(WCHAR))) { return LDG_ERR_IO_RD; }
+
+    if (bytes >= sizeof(tail))
+    {
+        res = ldg_mem_vmem_rd(proc, (uintptr_t)cwd->Buffer + bytes - sizeof(tail), tail, sizeof(tail), &got);
+        if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+        if (LDG_UNLIKELY(got != sizeof(tail))) { return LDG_ERR_IO_RD; }
+
+        if (tail[0] != L':' && tail[LDG_SYS_PROC_CWD_TAIL_CUNT - 1] == L'\\') { bytes -= sizeof(WCHAR); }
+    }
+
+    while (off < bytes)
+    {
+        want = (uint32_t)((bytes - off) / sizeof(WCHAR));
+        if (want > LDG_SYS_PROC_CWD_CHUNK) { want = LDG_SYS_PROC_CWD_CHUNK; }
+
+        res = ldg_mem_vmem_rd(proc, (uintptr_t)cwd->Buffer + off, wide, want * sizeof(WCHAR), &got);
+        if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+        if (LDG_UNLIKELY(got != want * sizeof(WCHAR))) { return LDG_ERR_IO_RD; }
+
+        if (off + got < bytes && IS_HIGH_SURROGATE(wide[want - LDG_STR_TERM_SIZE])) { want--; }
+
+        if (LDG_UNLIKELY(cap - len <= LDG_STR_TERM_SIZE)) { return LDG_ERR_STR_TRUNC; }
+
+        written = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, (int32_t)want, buff + len, (int32_t)(cap - len - LDG_STR_TERM_SIZE), 0x0, 0x0);
+        if (LDG_UNLIKELY(!written)) { return GetLastError() == ERROR_INSUFFICIENT_BUFFER ? LDG_ERR_STR_TRUNC : LDG_ERR_STR_INVALID; }
+
+        off += want * sizeof(WCHAR);
+        len += (uint32_t)written;
+    }
+    buff[len] = LDG_STR_TERM;
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t buff_size)
+{
+    UNICODE_STRING cwd = LDG_STRUCT_ZERO_INIT;
+    DWORD state = 0;
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!proc || !buff)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(buff_size == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    buff[0] = LDG_STR_TERM;
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE || !proc->handle)) { return LDG_ERR_NOT_INIT; }
+
+    state = WaitForSingleObject((HANDLE)(uintptr_t)proc->handle, 0);
+    if (state == WAIT_OBJECT_0) { return LDG_ERR_NOT_FOUND; }
+
+    if (LDG_UNLIKELY(state != WAIT_TIMEOUT)) { return LDG_ERR_DENIED; }
+
+    res = proc_cwd_desc_get(proc, &cwd);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    res = proc_cwd_utf8_get(proc, &cwd, buff, buff_size > INT32_MAX ? INT32_MAX : buff_size);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { buff[0] = LDG_STR_TERM; }
+
+    return res;
 }
 
 uint32_t ldg_sys_proc_term(ldg_sys_proc_t *proc, uint32_t exit_code)

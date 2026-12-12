@@ -15,6 +15,33 @@
 #define LDG_MATH_PHYS_COMPUTE_BATCH_BLK_SIZE (LDG_MATH_PHYS_COMPUTE_PORT_TAP_OFFSET + LDG_MATH_PHYS_COMPUTE_PORT_SLOT_CUNT * 2 * LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT * 8)
 #define LDG_MATH_PHYS_COMPUTE_TAP_PARAM_SIZE 416
 #define LDG_MATH_PHYS_COMPUTE_PORT_PARAM_SIZE 400
+#define LDG_MATH_PHYS_COMPUTE_FRAME_NONE 0
+#define LDG_MATH_PHYS_COMPUTE_BUFF_RANGE_MAX UINT32_MAX
+#define LDG_MATH_PHYS_COMPUTE_PSI_HALF_CUNT 6
+#define LDG_MATH_PHYS_COMPUTE_SHEET_GROUP_WIDTH 64
+#define LDG_MATH_PHYS_COMPUTE_SHEET_FACE_SIZE 56
+#define LDG_MATH_PHYS_COMPUTE_SHEET_FACE_CELL_OFF 40
+#define LDG_MATH_PHYS_COMPUTE_SHEET_TAN_CUNT 2
+#define LDG_MATH_PHYS_COMPUTE_SHEET_TAN_STRIDE 133
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_STRIDE 266
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_CURRENT 0
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_VOLT 64
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_E_OLD 128
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_FLOW 129
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_H_OLD 130
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_H_STAR 131
+#define LDG_MATH_PHYS_COMPUTE_SHEET_STATE_VOLT_MEAN 132
+#define LDG_MATH_PHYS_COMPUTE_SHEET_HDR_SIZE 8
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_SIZE 1552
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_ALPHA_IDX 0
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_GAMMA_IDX 64
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_BETA_IDX 128
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_BETA_TAIL_IDX 192
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_POLE_CUNT_OFF 1544
+#define LDG_MATH_PHYS_COMPUTE_SHEET_SEL_SIZE 16
+#define LDG_MATH_PHYS_COMPUTE_SHEET_SEL_CUNT 6
+#define LDG_MATH_PHYS_COMPUTE_SHEET_SIDE_CUNT 2
+#define LDG_MATH_PHYS_COMPUTE_SHEET_PARAM_SIZE (LDG_MATH_PHYS_COMPUTE_SHEET_HDR_SIZE + LDG_MATH_PHYS_SHEET_CAP * LDG_MATH_PHYS_COMPUTE_SHEET_DESC_SIZE)
 
 typedef struct ldg_math_phys_em_drive
 {
@@ -53,6 +80,7 @@ typedef struct ldg_math_phys_acoustic_compute_info
 {
     double *pressure;
     double *velocity;
+    double *velocity_hold;
     double *drive;
     double *psi;
     const uint16_t *mtl;
@@ -112,7 +140,7 @@ uint32_t ldg_math_phys_compute_cpu_pack_set(ldg_math_phys_ctx_t *ctx, uint32_t r
 uint32_t ldg_math_phys_compute_cpu_pack_get(ldg_math_phys_ctx_t *ctx, uint32_t region, double *out_vol, double *out_slice);
 
 #ifdef LDG_GPU_VULKAN
-uint32_t ldg_math_phys_compute_vk_set(ldg_math_phys_ctx_t *ctx, void *compute);
+uint32_t ldg_math_phys_compute_vk_set(ldg_math_phys_ctx_t *ctx, void *dev);
 uint32_t ldg_math_phys_compute_vk_teardown(ldg_math_phys_ctx_t *ctx);
 uint32_t ldg_math_phys_compute_vk_clear(ldg_math_phys_ctx_t *ctx);
 uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t region);
@@ -131,6 +159,10 @@ uint32_t ldg_math_phys_acoustic_compute_info_get(const ldg_math_phys_ctx_t *ctx,
 uint32_t ldg_math_phys_acoustic_body_pos_get(const ldg_math_phys_ctx_t *ctx, uint64_t body, double *out_pos, uint32_t *out_region);
 uint32_t ldg_math_phys_acoustic_compute_commit(ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t tick_cunt);
 uint32_t ldg_math_phys_compute_commit(ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t tick_cunt);
+uint32_t ldg_math_phys_compute_hold_get(ldg_math_phys_ctx_t *ctx, uint32_t region, double **out);
 uint32_t ldg_math_phys_compute_teardown(ldg_math_phys_ctx_t *ctx);
+uint32_t ldg_math_phys_compute_sheet_pack(const ldg_math_phys_ctx_t *ctx, uint32_t region, uint8_t *out_param, uint8_t *out_face, double *out_state);
+uint32_t ldg_math_phys_compute_sheet_unpack(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *state);
+uint32_t ldg_math_phys_compute_pos_map(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, double *out);
 
 #endif

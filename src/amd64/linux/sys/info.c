@@ -4,6 +4,8 @@
 #include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
+#include <systemd/sd-bus.h>
 #include <sys/wait.h>
 #include <sys/utsname.h>
 
@@ -18,14 +20,13 @@
 #define LDG_SYS_URL_SCHEME_HTTPS "https:"
 #define LDG_SYS_URL_OPEN_CMD "xdg-open"
 #define LDG_SYS_MIME_CMD "xdg-mime"
-#define LDG_SYS_NOTIFY_CMD "notify-send"
-#define LDG_SYS_NOTIFY_LEVEL_FLAG "-u"
-#define LDG_SYS_NOTIFY_LEVEL_LOW_ARG "low"
-#define LDG_SYS_NOTIFY_LEVEL_NORMAL_ARG "normal"
-#define LDG_SYS_NOTIFY_LEVEL_CRIT_ARG "critical"
-#define LDG_SYS_NOTIFY_ICON_FLAG "-i"
-#define LDG_SYS_NOTIFY_ARGV_ICON_MAX 9
-#define LDG_SYS_NOTIFY_OPT_END "--"
+#define LDG_SYS_NOTIFY_SERVICE "org.freedesktop.Notifications"
+#define LDG_SYS_NOTIFY_PATH "/org/freedesktop/Notifications"
+#define LDG_SYS_NOTIFY_APP "libdangling"
+#define LDG_SYS_NOTIFY_OWNER_CAP 256
+#define LDG_SYS_NOTIFY_EPOCH_SHIFT 32
+#define LDG_SYS_NOTIFY_HINT_CUNT 1
+#define LDG_SYS_NOTIFY_EXPIRE_DEFAULT (-1)
 #define LDG_SYS_SELF_EXE_LINK "/proc/self/exe"
 #define LDG_SYS_APPS_DIR "applications"
 #define LDG_SYS_SCHEME_MIME_PREFIX "x-scheme-handler/"
@@ -639,112 +640,17 @@ uint32_t ldg_sys_url_scheme_reg(const char *scheme, const char *exec_path, const
     return sys_detached_spawn(argv);
 }
 
-uint32_t ldg_sys_secret_set(const char *app, const char *key, const char *secret)
-{
-    if (LDG_UNLIKELY(!app || !key || !secret)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_t out_size)
-{
-    if (LDG_UNLIKELY(!app || !key || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    if (LDG_UNLIKELY(out_size == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    out[0] = LDG_STR_TERM;
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_info_get(ldg_sys_media_info_t *out)
-{
-    uint32_t ret = 0;
-
-    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    ret = ldg_mem_secure_zero(out, sizeof(ldg_sys_media_info_t));
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_play(void)
-{
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_pause(void)
-{
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_next_skip(void)
-{
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_prev_skip(void)
-{
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_list(ldg_sys_media_info_t *out, uint32_t cap, uint32_t *out_cunt)
-{
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    *out_cunt = 0;
-
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_player_play(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_player_pause(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_player_next_skip(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-uint32_t ldg_sys_media_player_prev_skip(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return LDG_ERR_UNSUPPORTED;
-}
-
-static const char* sys_notify_level_arg_get(ldg_sys_notify_level_t level)
-{
-    if (level == LDG_SYS_NOTIFY_LEVEL_LOW) { return LDG_SYS_NOTIFY_LEVEL_LOW_ARG; }
-
-    if (level == LDG_SYS_NOTIFY_LEVEL_CRIT) { return LDG_SYS_NOTIFY_LEVEL_CRIT_ARG; }
-
-    return LDG_SYS_NOTIFY_LEVEL_NORMAL_ARG;
-}
-
 typedef struct ldg_sys_notify_ctx
 {
+    pthread_mutex_t mut;
+    sd_bus *bus;
+    char owner[LDG_SYS_NOTIFY_OWNER_CAP];
     char icon[LDG_SYS_PATH_BUFF_MAX];
-    uint8_t icon_set;
-    uint8_t pudding[7];
+    uint32_t epoch;
+    uint32_t pid;
 } ldg_sys_notify_ctx_t;
 
-static ldg_sys_notify_ctx_t g_sys_notify = { .icon_set = LDG_TRUTH_FALSE };
+static ldg_sys_notify_ctx_t g_sys_notify = { .mut = PTHREAD_MUTEX_INITIALIZER };
 
 uint32_t ldg_sys_notify_icon_set(const char *path)
 {
@@ -752,12 +658,12 @@ uint32_t ldg_sys_notify_icon_set(const char *path)
 
     if (LDG_UNLIKELY(!path)) { return LDG_ERR_FUNC_ARG_NULL; }
 
+    if (LDG_UNLIKELY(pthread_mutex_lock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+
     ret = ldg_str_rbrcpy(g_sys_notify.icon, path, LDG_SYS_PATH_BUFF_MAX);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    if (LDG_UNLIKELY(pthread_mutex_unlock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
 
-    g_sys_notify.icon_set = LDG_TRUTH_TRUE;
-
-    return LDG_ERR_AOK;
+    return ret;
 }
 
 uint32_t ldg_sys_notify_tray_icon_set(const char *path)
@@ -774,47 +680,102 @@ uint32_t ldg_sys_notify_tip_set(const char *tip)
     return LDG_ERR_UNSUPPORTED;
 }
 
-uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level)
+static uint32_t sys_notify_bus_open(void)
 {
-    const char *argv[LDG_SYS_NOTIFY_ARGV_ICON_MAX] = LDG_ARR_ZERO_INIT;
-    uint32_t idx = 0;
+    uint32_t pid = (uint32_t)getpid();
+
+    if (g_sys_notify.bus && g_sys_notify.pid == pid && sd_bus_is_open(g_sys_notify.bus) > 0) { return LDG_ERR_AOK; }
+
+    g_sys_notify.bus = sd_bus_unref(g_sys_notify.bus);
+    g_sys_notify.owner[0] = LDG_STR_TERM;
+    g_sys_notify.pid = pid;
+    if (LDG_UNLIKELY(sd_bus_open_user(&g_sys_notify.bus) < 0)) { return LDG_ERR_IO_OPEN; }
+
+    return LDG_ERR_AOK;
+}
+
+static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
+{
+    sd_bus_message *reply = 0x0;
+    const char *dst = id ? g_sys_notify.owner : LDG_SYS_NOTIFY_SERVICE;
+    const char *sender = 0x0;
+    uint32_t native = 0;
+    uint32_t res = 0;
+    int32_t status = 0;
+
+    res = sys_notify_bus_open();
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    if (id && (!dst[0] || (id >> LDG_SYS_NOTIFY_EPOCH_SHIFT) != g_sys_notify.epoch)) { return LDG_ERR_NOT_FOUND; }
+
+    status = sd_bus_call_method(g_sys_notify.bus, dst, LDG_SYS_NOTIFY_PATH, LDG_SYS_NOTIFY_SERVICE, "Notify", 0x0, &reply, "susssasa{sv}i", LDG_SYS_NOTIFY_APP, (uint32_t)id, g_sys_notify.icon, title, body ? body : "", 0, LDG_SYS_NOTIFY_HINT_CUNT, "urgency", "y", (uint32_t)level, LDG_SYS_NOTIFY_EXPIRE_DEFAULT);
+    if (LDG_UNLIKELY(status < 0)) { return LDG_ERR_IO_WR; }
+
+    sender = sd_bus_message_get_sender(reply);
+    if (LDG_UNLIKELY(!sender || sd_bus_message_read(reply, "u", &native) <= 0 || !native)) { res = LDG_ERR_IO_RD; }
+    else if (id && native != (uint32_t)id)
+    {
+        status = sd_bus_call_method(g_sys_notify.bus, sender, LDG_SYS_NOTIFY_PATH, LDG_SYS_NOTIFY_SERVICE, "CloseNotification", 0x0, 0x0, "u", native);
+        res = status < 0 ? LDG_ERR_IO_WR : LDG_ERR_NOT_FOUND;
+    }
+    else if (strcmp(sender, g_sys_notify.owner) != 0)
+    {
+        res = ldg_str_rbrcpy(g_sys_notify.owner, sender, sizeof(g_sys_notify.owner));
+        if (res == LDG_ERR_AOK) { g_sys_notify.epoch++; }
+    }
+
+    if (res == LDG_ERR_AOK) { *out = ((uint64_t)g_sys_notify.epoch << LDG_SYS_NOTIFY_EPOCH_SHIFT) | native; }
+
+    reply = sd_bus_message_unref(reply);
+    return res;
+}
+
+static uint32_t sys_notify_send(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
+{
+    uint32_t res = 0;
 
     if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(title[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!title[0] || (uint32_t)level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(pthread_mutex_lock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
 
-    argv[idx] = LDG_SYS_NOTIFY_CMD;
-    idx++;
-    argv[idx] = LDG_SYS_NOTIFY_LEVEL_FLAG;
-    idx++;
-    argv[idx] = sys_notify_level_arg_get(level);
-    idx++;
+    res = sys_notify_publish(id, title, body, level, out);
+    if (LDG_UNLIKELY(pthread_mutex_unlock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
 
-    if (g_sys_notify.icon_set == LDG_TRUTH_TRUE)
-    {
-        argv[idx] = LDG_SYS_NOTIFY_ICON_FLAG;
-        idx++;
-        argv[idx] = g_sys_notify.icon;
-        idx++;
-    }
-
-    argv[idx] = LDG_SYS_NOTIFY_OPT_END;
-    idx++;
-    argv[idx] = title;
-    idx++;
-    argv[idx] = (body != 0x0) ? body : "";
-
-    return sys_detached_spawn(argv);
+    return res;
 }
 
-uint32_t ldg_sys_notify_close(void)
+uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out_id)
 {
-    g_sys_notify.icon_set = LDG_TRUTH_FALSE;
-    g_sys_notify.icon[0] = LDG_STR_TERM;
+    if (LDG_UNLIKELY(!out_id)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return LDG_ERR_AOK;
+    *out_id = 0;
+    return sys_notify_send(0, title, body, level, out_id);
+}
+
+uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level)
+{
+    uint64_t out = 0;
+
+    if (LDG_UNLIKELY(!(uint32_t)id)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    return sys_notify_send(id, title, body, level, &out);
+}
+
+uint32_t ldg_sys_notify_close(uint64_t id)
+{
+    uint32_t res = LDG_ERR_NOT_FOUND;
+
+    if (LDG_UNLIKELY(!(uint32_t)id)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(pthread_mutex_lock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+
+    if (g_sys_notify.bus && g_sys_notify.pid == (uint32_t)getpid() && g_sys_notify.owner[0] && (id >> LDG_SYS_NOTIFY_EPOCH_SHIFT) == g_sys_notify.epoch) { res = sd_bus_call_method(g_sys_notify.bus, g_sys_notify.owner, LDG_SYS_NOTIFY_PATH, LDG_SYS_NOTIFY_SERVICE, "CloseNotification", 0x0, 0x0, "u", (uint32_t)id) < 0 ? LDG_ERR_IO_WR : LDG_ERR_AOK; }
+
+    if (LDG_UNLIKELY(pthread_mutex_unlock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+
+    return res;
 }
 
 uint8_t ldg_sys_focus_is(void)

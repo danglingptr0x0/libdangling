@@ -31,14 +31,38 @@ layout(std430, binding = 0) readonly buffer param_blk
     uint view_sun_cunt;
     uint flag0;
 };
-layout(std430, binding = 1) readonly buffer sun_irradiance_blk { double sun_irradiance[]; };
-layout(std430, binding = 2) readonly buffer transmittance_blk { double transmittance[]; };
-layout(std430, binding = 3) readonly buffer delta_rayleigh_blk { double delta_rayleigh[]; };
-layout(std430, binding = 4) readonly buffer delta_mie_blk { double delta_mie[]; };
-layout(std430, binding = 5) readonly buffer delta_fog_blk { double delta_fog[]; };
-layout(std430, binding = 6) readonly buffer delta_prev_blk { double delta_prev[]; };
-layout(std430, binding = 7) buffer delta_irradiance_blk { double delta_irradiance[]; };
-layout(std430, binding = 8) readonly buffer dirs_blk { double dirs[]; };
+layout(std430, binding = 1) readonly buffer sun_irradiance_blk
+{
+    double sun_irradiance[];
+};
+layout(std430, binding = 2) readonly buffer transmittance_blk
+{
+    double transmittance[];
+};
+layout(std430, binding = 3) readonly buffer delta_rayleigh_blk
+{
+    double delta_rayleigh[];
+};
+layout(std430, binding = 4) readonly buffer delta_mie_blk
+{
+    double delta_mie[];
+};
+layout(std430, binding = 5) readonly buffer delta_fog_blk
+{
+    double delta_fog[];
+};
+layout(std430, binding = 6) readonly buffer delta_prev_blk
+{
+    double delta_prev[];
+};
+layout(std430, binding = 7) buffer delta_irradiance_blk
+{
+    double delta_irradiance[];
+};
+layout(std430, binding = 8) readonly buffer dirs_blk
+{
+    double dirs[];
+};
 
 void quad_setup(uint idx0, uint idx1, uint idx2, uint idx3, double f0, double f1, double f2, double f3, out uint cbase[16], out double cweight[16])
 {
@@ -152,6 +176,7 @@ void main()
                     }
                     incoming = corner_r * atmosphere_rayleigh_phase(nu) + corner_m * atmosphere_mie_phase(mie_anisotropy, nu) + corner_f * atmosphere_mie_phase(fog_anisotropy, nu);
                 }
+
                 delta_irradiance[base + bin] += incoming * weight;
             }
         }

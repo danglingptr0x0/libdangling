@@ -1,0 +1,119 @@
+#version 460
+#extension GL_EXT_buffer_reference : require
+
+#define electric(pos) electric_ref.val[pos]
+#define magnetic(pos) magnetic_ref.val[pos]
+
+layout(local_size_x = 64) in;
+
+struct sheet_desc
+{
+    double alpha[64];
+    double gamma[64];
+    double beta[64];
+    double beta_tail;
+    uint pole_cunt;
+    uint pudding;
+};
+
+struct face_desc
+{
+    double ca_mod;
+    double cb_mod;
+    double inv_dual;
+    double inv_lo;
+    double inv_hi;
+    uint cell;
+    uint sheet_idx;
+    uint normal_axis;
+    uint pudding;
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref electric_ref;
+    layout(offset = 8) field_ref magnetic_ref;
+};
+layout(std430, binding = 2) readonly buffer param_blk
+{
+    double inv_spacing;
+    double coeff_ca;
+    double coeff_cb;
+    double coeff_db;
+    uint nx;
+    uint ny;
+    uint nz;
+    uint pml_depth;
+    uint coeff_mode;
+    uint pudding_a;
+    uint pudding_b;
+    uint pudding_c;
+};
+layout(std430, binding = 3) readonly buffer sheet_blk
+{
+    uint face_cunt;
+    uint pudding_face;
+    sheet_desc sheet[8];
+};
+layout(std430, binding = 4) readonly buffer face_blk
+{
+    face_desc face[];
+};
+layout(std430, binding = 5) buffer face_state_blk
+{
+    double face_state[];
+};
+
+const uint AXIS_CUNT = 3;
+const uint AXIS_STEP = 1;
+const uint TAN_CUNT = 2;
+const uint TAN_STRIDE = 133;
+const uint STATE_STRIDE = 266;
+const uint STATE_CURRENT = 0;
+const uint STATE_VOLT = 64;
+const uint STATE_E_OLD = 128;
+const uint STATE_FLOW = 129;
+const uint STATE_H_OLD = 130;
+const uint STATE_H_STAR = 131;
+
+void main()
+{
+    uint face_idx = gl_GlobalInvocationID.x;
+    if (face_idx >= face_cunt) { return; }
+
+    uint cell_cunt = nx * ny * nz;
+    uint cell = face[face_idx].cell;
+    uint axis_n = face[face_idx].normal_axis;
+    uint sheet_idx = face[face_idx].sheet_idx;
+    uint stride_n = (axis_n == 0) ? AXIS_STEP : ((axis_n == 1) ? nx : nx * ny);
+    uint tan_idx = 0;
+    uint pole_idx = 0;
+    uint axis_t = 0;
+    uint axis_o = 0;
+    uint base = 0;
+    double sign_val = 0.0;
+    double htan_val = 0.0;
+    double flow_sum = 0.0;
+    for (tan_idx = 0; tan_idx < TAN_CUNT; tan_idx++)
+    {
+        axis_t = (axis_n + AXIS_STEP + tan_idx) % AXIS_CUNT;
+        axis_o = AXIS_CUNT - axis_n - axis_t;
+        base = face_idx * STATE_STRIDE + tan_idx * TAN_STRIDE;
+        sign_val = (axis_o == (axis_t + AXIS_STEP) % AXIS_CUNT) ? 1.0 : -1.0;
+        htan_val = sign_val * 0.5 * (magnetic(axis_o * cell_cunt + cell) + magnetic(axis_o * cell_cunt + cell - stride_n));
+        flow_sum = 0.0;
+        for (pole_idx = 0; pole_idx < sheet[sheet_idx].pole_cunt; pole_idx++)
+        {
+            face_state[base + STATE_VOLT + pole_idx] += sheet[sheet_idx].beta[pole_idx] * (htan_val - face_state[base + STATE_H_STAR]);
+            flow_sum += (1.0 + sheet[sheet_idx].alpha[pole_idx]) * face_state[base + STATE_CURRENT + pole_idx];
+        }
+        face_state[base + STATE_H_OLD] = htan_val;
+        face_state[base + STATE_H_STAR] = htan_val;
+        face_state[base + STATE_E_OLD] = electric(axis_t * cell_cunt + cell);
+        face_state[base + STATE_FLOW] = 0.5 * flow_sum;
+    }
+}

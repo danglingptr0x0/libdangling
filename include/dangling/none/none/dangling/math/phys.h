@@ -31,6 +31,7 @@
 #define LDG_MATH_PHYS_EM_DRIVE_CONT 0
 #define LDG_MATH_PHYS_EM_DRIVE_PULSE 1
 #define LDG_MATH_PHYS_SIG_TONE_CAP 8
+#define LDG_MATH_PHYS_SHEET_POLE_MAX 64
 
 typedef enum ldg_math_phys_sig_kind
 {
@@ -165,6 +166,10 @@ typedef struct ldg_math_phys_region_desc
 {
     double extent[LDG_MATH_PHYS_DIM];
     double spacing;
+    double fine_lo[LDG_MATH_PHYS_DIM];
+    double fine_hi[LDG_MATH_PHYS_DIM];
+    double fine_spacing[LDG_MATH_PHYS_DIM];
+    double fine_growth;
     double wave_speed;
     double damping;
     double pml_freq;
@@ -204,8 +209,9 @@ typedef struct ldg_math_phys_sheet_desc
     double sigma;
     double thickness;
     double mu_r;
-    double residue[4];
-    double pole[4];
+    double cond[LDG_MATH_PHYS_SHEET_POLE_MAX];
+    double resist[LDG_MATH_PHYS_SHEET_POLE_MAX];
+    double pole[LDG_MATH_PHYS_SHEET_POLE_MAX];
     uint32_t pole_cunt;
     uint8_t pudding[4];
 } ldg_math_phys_sheet_desc_t;
@@ -445,7 +451,6 @@ typedef struct ldg_math_phys_sweep_hit
 
 #define LDG_MATH_PHYS_MTL_VACUUM 0
 #define LDG_MATH_PHYS_MTL_CAP_DEFAULT 16
-#define LDG_MATH_PHYS_SHEET_POLE_MAX 4
 #define LDG_MATH_PHYS_SHEET_CAP 8
 #define LDG_MATH_PHYS_WALL_POLE_MAX 4
 #define LDG_MATH_PHYS_WALL_CAP 8
@@ -492,6 +497,7 @@ typedef struct ldg_math_phys_region
     ldg_math_phys_region_policy_t policy;
     ldg_math_phys_conserved_t total[LDG_MATH_PHYS_QUANTITY_CUNT];
     double accel[LDG_MATH_PHYS_DIM];
+    double extent_phys[LDG_MATH_PHYS_DIM];
     void *field;
     uint64_t body_cunt;
     uint8_t used;
@@ -637,6 +643,7 @@ LDG_EXPORT uint32_t ldg_math_phys_field_acoustic_sample_get(const ldg_math_phys_
 LDG_EXPORT uint32_t ldg_math_phys_field_acoustic_slice_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_slice_desc_t *desc, const ldg_uint128_t *time, double *out_pressure, double *out_velocity);
 LDG_EXPORT uint32_t ldg_math_phys_acoustic_monopole_add(ldg_math_phys_ctx_t *ctx, uint32_t region, uint64_t body, double amplitude, double freq, uint64_t *out);
 LDG_EXPORT uint32_t ldg_math_phys_acoustic_monopole_series_set(ldg_math_phys_ctx_t *ctx, uint32_t region, uint64_t monopole, const double *series, uint64_t cunt);
+LDG_EXPORT uint32_t ldg_math_phys_region_axis_coord_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t axis, double *out, uint64_t cap, uint64_t *out_cunt);
 LDG_EXPORT uint32_t ldg_math_phys_sheet_reg(ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_sheet_desc_t *desc, uint32_t *out);
 LDG_EXPORT uint32_t ldg_math_phys_sheet_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t normal_axis, double plane_pos, const double *vert, uint64_t vert_cunt, uint32_t sheet);
 LDG_EXPORT uint32_t ldg_math_phys_current_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, const double *current);

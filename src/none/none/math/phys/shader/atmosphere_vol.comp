@@ -34,14 +34,38 @@ layout(std430, binding = 0) readonly buffer param_blk
     uint cunt_y;
     uint cunt_z;
 };
-layout(std430, binding = 1) readonly buffer rayleigh_blk { double rayleigh[]; };
-layout(std430, binding = 2) readonly buffer delta_rayleigh_blk { double delta_rayleigh[]; };
-layout(std430, binding = 3) readonly buffer delta_mie_blk { double delta_mie[]; };
-layout(std430, binding = 4) readonly buffer delta_fog_blk { double delta_fog[]; };
-layout(std430, binding = 5) readonly buffer multi_blk { double multi[]; };
-layout(std430, binding = 6) writeonly buffer out_transmittance_blk { double out_transmittance[]; };
-layout(std430, binding = 7) writeonly buffer out_inscatter_blk { double out_inscatter[]; };
-layout(std430, binding = 8) readonly buffer ozone_blk { double ozone[]; };
+layout(std430, binding = 1) readonly buffer rayleigh_blk
+{
+    double rayleigh[];
+};
+layout(std430, binding = 2) readonly buffer delta_rayleigh_blk
+{
+    double delta_rayleigh[];
+};
+layout(std430, binding = 3) readonly buffer delta_mie_blk
+{
+    double delta_mie[];
+};
+layout(std430, binding = 4) readonly buffer delta_fog_blk
+{
+    double delta_fog[];
+};
+layout(std430, binding = 5) readonly buffer multi_blk
+{
+    double multi[];
+};
+layout(std430, binding = 6) writeonly buffer out_transmittance_blk
+{
+    double out_transmittance[];
+};
+layout(std430, binding = 7) writeonly buffer out_inscatter_blk
+{
+    double out_inscatter[];
+};
+layout(std430, binding = 8) readonly buffer ozone_blk
+{
+    double ozone[];
+};
 
 void quad_setup(uint idx0, uint idx1, uint idx2, uint idx3, double f0, double f1, double f2, double f3, out uint cbase[16], out double cweight[16])
 {

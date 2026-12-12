@@ -30,9 +30,18 @@ layout(std430, binding = 0) readonly buffer param_blk
     uint view_sun_cunt;
     uint pud;
 };
-layout(std430, binding = 1) readonly buffer rayleigh_blk { double rayleigh[]; };
-layout(std430, binding = 2) writeonly buffer transmittance_blk { double transmittance[]; };
-layout(std430, binding = 3) readonly buffer ozone_blk { double ozone[]; };
+layout(std430, binding = 1) readonly buffer rayleigh_blk
+{
+    double rayleigh[];
+};
+layout(std430, binding = 2) writeonly buffer transmittance_blk
+{
+    double transmittance[];
+};
+layout(std430, binding = 3) readonly buffer ozone_blk
+{
+    double ozone[];
+};
 
 void main()
 {

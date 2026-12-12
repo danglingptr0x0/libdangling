@@ -6,8 +6,8 @@
 #include <dangling/mem/alloc.h>
 #include <dangling/mem/secure.h>
 #include <dangling/gpu/gpu.h>
-#include <dangling/compute/compute.h>
 
+#include "../../../gpu/state.h"
 #include "compute.h"
 #include "field.h"
 #include "atmosphere.h"
@@ -46,32 +46,69 @@ extern const uint32_t ldg_math_phys_spirv_acoustic_pressure_rigid[];
 extern const uint64_t ldg_math_phys_spirv_acoustic_pressure_rigid_size;
 extern const uint32_t ldg_math_phys_spirv_em_port_tap[];
 extern const uint64_t ldg_math_phys_spirv_em_port_tap_size;
+extern const uint32_t ldg_math_phys_spirv_em_sheet_prep[];
+extern const uint64_t ldg_math_phys_spirv_em_sheet_prep_size;
+extern const uint32_t ldg_math_phys_spirv_em_sheet_commit[];
+extern const uint64_t ldg_math_phys_spirv_em_sheet_commit_size;
+extern const uint32_t ldg_math_phys_spirv_em_sheet_flux[];
+extern const uint64_t ldg_math_phys_spirv_em_sheet_flux_size;
+extern const uint32_t ldg_math_phys_spirv_em_sheet_flux_apply[];
+extern const uint64_t ldg_math_phys_spirv_em_sheet_flux_apply_size;
+
+#define LDG_MATH_PHYS_COMPUTE_PRIME_DESC_CUNT 1
+#define LDG_MATH_PHYS_COMPUTE_PACK_DESC_MAX 2
+#define LDG_MATH_PHYS_COMPUTE_GROUP_FLAT 1
+#define LDG_MATH_PHYS_COMPUTE_PORT_DESC_CUNT 1
+#define LDG_MATH_PHYS_COMPUTE_PORT_BIND_CUNT 6
+#define LDG_MATH_PHYS_COMPUTE_PORT_HOLD_BIND 5
+#define LDG_MATH_PHYS_COMPUTE_SHEET_DESC_CUNT 9
+#define LDG_MATH_PHYS_COMPUTE_SHEET_FLUX_BIND_CUNT 5
+#define LDG_MATH_PHYS_COMPUTE_EM_BIND_CUNT 8
+#define LDG_MATH_PHYS_COMPUTE_EM_CPML_BIND_CUNT 9
+#define LDG_MATH_PHYS_COMPUTE_EM_H_BIND_CUNT 7
+#define LDG_MATH_PHYS_COMPUTE_EM_H_HOLD_BIND 6
+#define LDG_MATH_PHYS_COMPUTE_PACK_HOLD_BIND 4
+#define LDG_MATH_PHYS_COMPUTE_PACK_BIND_CUNT 5
+#define LDG_MATH_PHYS_COMPUTE_EM_H_CPML_BIND_CUNT 6
+#define LDG_MATH_PHYS_COMPUTE_EM_H_CPML_HOLD_BIND 5
+#define LDG_MATH_PHYS_COMPUTE_SHEET_BIND_CUNT 6
+#define LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE 0
+#define LDG_MATH_PHYS_COMPUTE_FILL_CLEAR 0
 
 typedef struct ldg_math_phys_compute_slot
 {
     ldg_gpu_buff_t electric;
     ldg_gpu_buff_t magnetic;
+    ldg_gpu_buff_t magnetic_hold;
     ldg_gpu_buff_t param;
     ldg_gpu_buff_t cell_coeff;
     ldg_gpu_buff_t batch_blk;
     ldg_gpu_buff_t tap_param;
     ldg_gpu_buff_t mask;
     ldg_gpu_buff_t psi;
+    ldg_gpu_buff_t psi_h;
     ldg_gpu_buff_t stretch;
     ldg_gpu_buff_t pack;
     ldg_gpu_buff_t pack_param;
     ldg_gpu_buff_t pressure;
     ldg_gpu_buff_t velocity;
+    ldg_gpu_buff_t velocity_hold;
     ldg_gpu_buff_t drive;
     ldg_gpu_buff_t footprint_cell;
     ldg_gpu_buff_t footprint_weight;
     ldg_gpu_buff_t footprint_param;
     ldg_gpu_buff_t port_param;
     ldg_gpu_buff_t port_pattern;
+    ldg_gpu_buff_t sheet_param;
+    ldg_gpu_buff_t sheet_face;
+    ldg_gpu_buff_t sheet_state;
+    ldg_gpu_buff_t sheet_sel[LDG_MATH_PHYS_COMPUTE_SHEET_SEL_CUNT];
     ldg_gpu_fence_t fence;
     double *series_span;
     double *tap_span;
     double *port_span;
+    double *sheet_state_host;
+    double probe_grid[LDG_MATH_PHYS_EM_PROBE_CAP * LDG_MATH_PHYS_DIM];
     uint32_t *footprint_cell_host;
     double *footprint_weight_host;
     uint64_t pending_tick;
@@ -90,12 +127,15 @@ typedef struct ldg_math_phys_compute_slot
     uint32_t probe_cunt;
     uint32_t footprint_cunt;
     uint32_t port_pm_cunt;
+    uint32_t sheet_face_cunt;
+    uint32_t sheet_group;
+    uint32_t batch_tick_cap;
     uint8_t armed;
     uint8_t open;
     uint8_t pack_armed;
     uint8_t in_flight;
     uint8_t kind;
-    uint8_t pudding[3];
+    uint8_t pudding[7];
 } ldg_math_phys_compute_slot_t;
 
 typedef struct ldg_math_phys_compute_bridge
@@ -120,6 +160,10 @@ typedef struct ldg_math_phys_compute_bridge
     uint32_t pipeline_acoustic_vol_pack;
     uint32_t pipeline_acoustic_slice_pack;
     uint32_t pipeline_em_port_tap;
+    uint32_t pipeline_em_sheet_prep;
+    uint32_t pipeline_em_sheet_commit;
+    uint32_t pipeline_em_sheet_flux;
+    uint32_t pipeline_em_sheet_flux_apply;
     uint32_t pipeline_cunt;
 } ldg_math_phys_compute_bridge_t;
 
@@ -142,6 +186,7 @@ static uint32_t ldg_math_phys_compute_slot_release(ldg_math_phys_compute_bridge_
 {
     uint32_t ret = LDG_ERR_AOK;
     uint32_t err = 0;
+    uint32_t sel_idx = 0;
     if (!slot->armed) { return LDG_ERR_AOK; }
 
     if (slot->in_flight)
@@ -161,6 +206,9 @@ static uint32_t ldg_math_phys_compute_slot_release(ldg_math_phys_compute_bridge_
         if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
 
         err = compute_slot_buff_release(bridge->dev, &slot->velocity);
+        if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+        err = compute_slot_buff_release(bridge->dev, &slot->velocity_hold);
         if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
 
         err = compute_slot_buff_release(bridge->dev, &slot->drive);
@@ -189,9 +237,15 @@ static uint32_t ldg_math_phys_compute_slot_release(ldg_math_phys_compute_bridge_
         err = compute_slot_buff_release(bridge->dev, &slot->magnetic);
         if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
 
+        err = compute_slot_buff_release(bridge->dev, &slot->magnetic_hold);
+        if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
         if (slot->open)
         {
             err = compute_slot_buff_release(bridge->dev, &slot->psi);
+            if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+            err = compute_slot_buff_release(bridge->dev, &slot->psi_h);
             if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
 
             err = compute_slot_buff_release(bridge->dev, &slot->stretch);
@@ -207,6 +261,29 @@ static uint32_t ldg_math_phys_compute_slot_release(ldg_math_phys_compute_bridge_
             if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
 
             slot->port_pm_cunt = 0;
+        }
+
+        err = compute_slot_buff_release(bridge->dev, &slot->stretch);
+        if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+        if (slot->sheet_face_cunt > 0)
+        {
+            err = compute_slot_buff_release(bridge->dev, &slot->sheet_param);
+            if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+            err = compute_slot_buff_release(bridge->dev, &slot->sheet_face);
+            if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+            err = compute_slot_buff_release(bridge->dev, &slot->sheet_state);
+            if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+            for (sel_idx = 0; sel_idx < LDG_MATH_PHYS_COMPUTE_SHEET_SEL_CUNT; sel_idx++)
+            {
+                err = compute_slot_buff_release(bridge->dev, &slot->sheet_sel[sel_idx]);
+                if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+            }
+
+            slot->sheet_face_cunt = 0;
         }
     }
 
@@ -252,6 +329,14 @@ static uint32_t ldg_math_phys_compute_slot_release(ldg_math_phys_compute_bridge_
     {
         err = ldg_mem_dealloc(slot->port_span);
         if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+    }
+
+    if (slot->sheet_state_host != 0x0)
+    {
+        err = ldg_mem_dealloc(slot->sheet_state_host);
+        if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
+
+        slot->sheet_state_host = 0x0;
     }
 
     if (slot->footprint_cell_host != 0x0)
@@ -319,6 +404,20 @@ uint32_t ldg_math_phys_compute_vk_teardown(ldg_math_phys_ctx_t *ctx)
 
     if (bridge->pipeline_cunt >= 14) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_acoustic_slice_pack); }
 
+    if (bridge->pipeline_cunt >= 15) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_acoustic_velocity_rigid); }
+
+    if (bridge->pipeline_cunt >= 16) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_acoustic_pressure_rigid); }
+
+    if (bridge->pipeline_cunt >= 17) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_em_port_tap); }
+
+    if (bridge->pipeline_cunt >= 18) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_em_sheet_prep); }
+
+    if (bridge->pipeline_cunt >= 19) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_em_sheet_commit); }
+
+    if (bridge->pipeline_cunt >= 20) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_em_sheet_flux); }
+
+    if (bridge->pipeline_cunt >= 21) { err = ldg_gpu_pipeline_destroy(bridge->dev, bridge->pipeline_em_sheet_flux_apply); }
+
     if (err != LDG_ERR_AOK && ret == LDG_ERR_AOK) { ret = err; }
 
     err = ldg_mem_dealloc(bridge->desc);
@@ -334,17 +433,17 @@ uint32_t ldg_math_phys_compute_vk_teardown(ldg_math_phys_ctx_t *ctx)
     return ret;
 }
 
-uint32_t ldg_math_phys_compute_vk_set(ldg_math_phys_ctx_t *ctx, void *compute)
+uint32_t ldg_math_phys_compute_vk_set(ldg_math_phys_ctx_t *ctx, void *dev)
 {
+    const ldg_gpu_ctx_t *gpu = dev;
     ldg_gpu_spirv_desc_t spirv_desc = LDG_STRUCT_ZERO_INIT;
     ldg_math_phys_compute_bridge_t *bridge = 0x0;
     void *blk = 0x0;
-    void *dev = 0x0;
     uint32_t err = 0;
     uint32_t ret = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!compute)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!gpu)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(ctx->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_MATH_PHYS_NOT_INIT; }
 
@@ -352,8 +451,9 @@ uint32_t ldg_math_phys_compute_vk_set(ldg_math_phys_ctx_t *ctx, void *compute)
 
     if (LDG_UNLIKELY(ldg_mem_locked_is() == LDG_TRUTH_TRUE)) { return LDG_ERR_DENIED; }
 
-    err = ldg_compute_dev_get(compute, &dev);
-    if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+    if (LDG_UNLIKELY(gpu->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_GPU_NOT_INIT; }
+
+    if (LDG_UNLIKELY(gpu->has_buff_addr != LDG_TRUTH_TRUE)) { return LDG_ERR_UNSUPPORTED; }
 
     err = ldg_mem_alloc(sizeof(ldg_math_phys_compute_bridge_t), &blk);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -608,6 +708,54 @@ uint32_t ldg_math_phys_compute_vk_set(ldg_math_phys_ctx_t *ctx, void *compute)
     }
 
     bridge->pipeline_cunt = 17;
+    spirv_desc.code = ldg_math_phys_spirv_em_sheet_prep;
+    spirv_desc.code_size = ldg_math_phys_spirv_em_sheet_prep_size;
+    err = ldg_gpu_pipeline_create(bridge->dev, &spirv_desc, &bridge->pipeline_em_sheet_prep);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        ret = ldg_math_phys_compute_vk_teardown(ctx);
+        if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
+
+        return err;
+    }
+
+    bridge->pipeline_cunt = 18;
+    spirv_desc.code = ldg_math_phys_spirv_em_sheet_commit;
+    spirv_desc.code_size = ldg_math_phys_spirv_em_sheet_commit_size;
+    err = ldg_gpu_pipeline_create(bridge->dev, &spirv_desc, &bridge->pipeline_em_sheet_commit);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        ret = ldg_math_phys_compute_vk_teardown(ctx);
+        if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
+
+        return err;
+    }
+
+    bridge->pipeline_cunt = 19;
+    spirv_desc.code = ldg_math_phys_spirv_em_sheet_flux;
+    spirv_desc.code_size = ldg_math_phys_spirv_em_sheet_flux_size;
+    err = ldg_gpu_pipeline_create(bridge->dev, &spirv_desc, &bridge->pipeline_em_sheet_flux);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        ret = ldg_math_phys_compute_vk_teardown(ctx);
+        if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
+
+        return err;
+    }
+
+    bridge->pipeline_cunt = 20;
+    spirv_desc.code = ldg_math_phys_spirv_em_sheet_flux_apply;
+    spirv_desc.code_size = ldg_math_phys_spirv_em_sheet_flux_apply_size;
+    err = ldg_gpu_pipeline_create(bridge->dev, &spirv_desc, &bridge->pipeline_em_sheet_flux_apply);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        ret = ldg_math_phys_compute_vk_teardown(ctx);
+        if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
+
+        return err;
+    }
+
+    bridge->pipeline_cunt = 21;
     return LDG_ERR_AOK;
 }
 
@@ -656,7 +804,7 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
         } }
     if (LDG_UNLIKELY(found == 0)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
-    expect_val = row[LDG_MATH_PHYS_EM_COEFF_CB] / info.spacing;
+    expect_val = row[LDG_MATH_PHYS_EM_COEFF_CB] / (info.spacing * info.stretch[LDG_MATH_PHYS_EM_STRETCH_STRIDE * info.nx + LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * info.ny + (test_cell / info.nx) % info.ny]);
     if (LDG_UNLIKELY(!ldg_math_finite_is(expect_val) || expect_val <= 0.0)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
     if (LDG_UNLIKELY(!ldg_math_finite_is(info.dt_sub) || info.dt_sub <= 0.0)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
@@ -675,7 +823,8 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
     impulse_desc.buff_ids[4] = slot->tap_param.id;
     impulse_desc.buff_ids[5] = slot->mask.id;
     impulse_desc.buff_ids[6] = slot->cell_coeff.id;
-    impulse_desc.buff_cunt = 7;
+    impulse_desc.buff_ids[7] = slot->stretch.id;
+    impulse_desc.buff_cunt = LDG_MATH_PHYS_COMPUTE_EM_BIND_CUNT;
     err = ldg_gpu_batch_dispatch(bridge->dev, &impulse_desc, 1);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
@@ -698,14 +847,16 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
     impulse_desc.pipeline_id = bridge->pipeline_magnetic;
     impulse_desc.buff_ids[0] = slot->magnetic.id;
     impulse_desc.buff_ids[1] = slot->electric.id;
-    impulse_desc.buff_cunt = 5;
+    impulse_desc.buff_ids[5] = slot->stretch.id;
+    impulse_desc.buff_ids[LDG_MATH_PHYS_COMPUTE_EM_H_HOLD_BIND] = slot->magnetic_hold.id;
+    impulse_desc.buff_cunt = LDG_MATH_PHYS_COMPUTE_EM_H_BIND_CUNT;
     err = ldg_gpu_batch_dispatch(bridge->dev, &impulse_desc, 1);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     err = ldg_gpu_buff_rd(bridge->dev, slot->magnetic.id, &probe_val, sizeof(double), (2 * info.cell_cunt + test_cell) * sizeof(double));
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    expect_val = row[LDG_MATH_PHYS_EM_COEFF_DB] / info.spacing;
+    expect_val = row[LDG_MATH_PHYS_EM_COEFF_DB] / (info.spacing * info.stretch[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * info.nx + test_cell % info.nx]);
     if (LDG_UNLIKELY(!ldg_math_finite_is(probe_val) || ldg_math_abs_get(probe_val - expect_val) > 1.0e-9 * ldg_math_abs_get(expect_val))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
     err = ldg_gpu_buff_fill(bridge->dev, slot->electric.id, 0, 3 * info.cell_cunt * sizeof(double), 0);
@@ -746,6 +897,8 @@ static uint32_t ldg_math_phys_acoustic_region_arm(ldg_math_phys_ctx_t *ctx, uint
 
     if (LDG_UNLIKELY(info.mono_cunt > LDG_MATH_PHYS_ACOUSTIC_GPU_SRC_MAX)) { return LDG_ERR_UNSUPPORTED; }
 
+    if (LDG_UNLIKELY(LDG_MATH_PHYS_ACOUSTIC_PSI_CUNT * info.cell_cunt > UINT32_MAX)) { return LDG_ERR_UNSUPPORTED; }
+
     if (LDG_UNLIKELY(info.mtl_cunt == 0)) { return LDG_ERR_MATH_PHYS_NOT_INIT; }
 
     if (LDG_UNLIKELY(info.cell_cunt > UINT32_MAX)) { return LDG_ERR_UNSUPPORTED; }
@@ -767,6 +920,13 @@ static uint32_t ldg_math_phys_acoustic_region_arm(ldg_math_phys_ctx_t *ctx, uint
         if (ret != LDG_ERR_AOK) { LDG_ERRLOG_WARN("phys: compute slot rollback failed"); }
 
         return err;
+    }
+
+    err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->velocity_hold);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        ret = ldg_math_phys_compute_slot_release(bridge, slot);
+        return (ret != LDG_ERR_AOK) ? ret : err;
     }
 
     buff_desc.size = LDG_MATH_PHYS_ACOUSTIC_PSI_CUNT * info.cell_cunt * sizeof(double);
@@ -880,7 +1040,9 @@ static uint32_t ldg_math_phys_acoustic_region_arm(ldg_math_phys_ctx_t *ctx, uint
     }
 
     err = ldg_gpu_buff_wr(bridge->dev, slot->pressure.id, info.pressure, info.cell_cunt * sizeof(double), 0);
-    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->velocity.id, info.velocity, 3 * info.cell_cunt * sizeof(double), 0); }
+    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->velocity.id, info.velocity, LDG_MATH_PHYS_DIM * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
+    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->velocity_hold.id, info.velocity, LDG_MATH_PHYS_DIM * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
 
     if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_fill(bridge->dev, slot->psi.id, 0, LDG_MATH_PHYS_ACOUSTIC_PSI_CUNT * info.cell_cunt * sizeof(double), 0); }
 
@@ -983,6 +1145,10 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
     uint64_t pattern_cunt = 0;
     uint32_t param_word[4] = LDG_ARR_ZERO_INIT;
     uint32_t port_word[68] = LDG_ARR_ZERO_INIT;
+    uint8_t *sheet_param_host = 0x0;
+    uint8_t *sheet_face_host = 0x0;
+    uint32_t sel_word[4] = LDG_ARR_ZERO_INIT;
+    uint32_t sel_idx = 0;
     uint32_t kind = 0;
     uint32_t err = 0;
     uint32_t ret = 0;
@@ -1011,7 +1177,13 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
 
     if (LDG_UNLIKELY(info.subcycle_cunt != 1)) { return LDG_ERR_UNSUPPORTED; }
 
-    if (LDG_UNLIKELY(info.face_cunt != 0)) { return LDG_ERR_UNSUPPORTED; }
+    if (LDG_UNLIKELY(info.face_cunt > UINT32_MAX)) { return LDG_ERR_UNSUPPORTED; }
+
+    if (LDG_UNLIKELY(info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_STATE_STRIDE * sizeof(double) > LDG_MATH_PHYS_COMPUTE_BUFF_RANGE_MAX)) { return LDG_ERR_UNSUPPORTED; }
+
+    if (LDG_UNLIKELY(LDG_MATH_PHYS_DIM * info.cell_cunt > UINT32_MAX)) { return LDG_ERR_UNSUPPORTED; }
+
+    if (LDG_UNLIKELY(info.pml_depth > 0 && LDG_MATH_PHYS_COMPUTE_PSI_HALF_CUNT * info.cell_cunt > UINT32_MAX)) { return LDG_ERR_UNSUPPORTED; }
 
     if (LDG_UNLIKELY(info.plane_armed)) { return LDG_ERR_UNSUPPORTED; }
 
@@ -1039,6 +1211,14 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
     err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->magnetic);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { slot->open = 0; ret = ldg_math_phys_compute_slot_release(bridge, slot); return (ret != LDG_ERR_AOK) ? ret : err; }
 
+    err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->magnetic_hold);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        slot->open = LDG_TRUTH_FALSE;
+        ret = ldg_math_phys_compute_slot_release(bridge, slot);
+        return (ret != LDG_ERR_AOK) ? ret : err;
+    }
+
     buff_desc.size = 8 * sizeof(double);
     err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->param);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { slot->open = 0; ret = ldg_math_phys_compute_slot_release(bridge, slot); return (ret != LDG_ERR_AOK) ? ret : err; }
@@ -1061,9 +1241,20 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
 
     if (slot->open)
     {
-        buff_desc.size = 12 * info.cell_cunt * sizeof(double);
+        buff_desc.size = LDG_MATH_PHYS_COMPUTE_PSI_HALF_CUNT * info.cell_cunt * sizeof(double);
         err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->psi);
-        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { slot->open = 0; ret = ldg_math_phys_compute_slot_release(bridge, slot); return (ret != LDG_ERR_AOK) ? ret : err; }
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { slot->open = LDG_TRUTH_FALSE; ret = ldg_math_phys_compute_slot_release(bridge, slot); return (ret != LDG_ERR_AOK) ? ret : err; }
+
+        err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->psi_h);
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+        {
+            ret = compute_slot_buff_release(bridge->dev, &slot->psi);
+            if (ret != LDG_ERR_AOK) { LDG_ERRLOG_WARN("phys: compute slot rollback failed"); }
+
+            slot->open = LDG_TRUTH_FALSE;
+            ret = ldg_math_phys_compute_slot_release(bridge, slot);
+            return (ret != LDG_ERR_AOK) ? ret : err;
+        }
 
         buff_desc.size = 6 * (info.nx + info.ny + info.nz) * sizeof(double);
         err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->stretch);
@@ -1072,12 +1263,17 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
             ret = compute_slot_buff_release(bridge->dev, &slot->psi);
             if (ret != LDG_ERR_AOK) { LDG_ERRLOG_WARN("phys: compute slot rollback failed"); }
 
-            slot->open = 0;
+            ret = compute_slot_buff_release(bridge->dev, &slot->psi_h);
+            if (ret != LDG_ERR_AOK) { LDG_ERRLOG_WARN("phys: compute slot rollback failed"); }
+
+            slot->open = LDG_TRUTH_FALSE;
             ret = ldg_math_phys_compute_slot_release(bridge, slot);
             return (ret != LDG_ERR_AOK) ? ret : err;
         }
 
-        err = ldg_gpu_buff_fill(bridge->dev, slot->psi.id, 0, 12 * info.cell_cunt * sizeof(double), 0);
+        err = ldg_gpu_buff_fill(bridge->dev, slot->psi.id, LDG_MATH_PHYS_COMPUTE_FILL_CLEAR, LDG_MATH_PHYS_COMPUTE_PSI_HALF_CUNT * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE);
+        if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_fill(bridge->dev, slot->psi_h.id, LDG_MATH_PHYS_COMPUTE_FILL_CLEAR, LDG_MATH_PHYS_COMPUTE_PSI_HALF_CUNT * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
         if (LDG_UNLIKELY(err != LDG_ERR_AOK))
         {
             ret = ldg_math_phys_compute_slot_release(bridge, slot);
@@ -1087,6 +1283,21 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
         }
 
         err = ldg_gpu_buff_wr(bridge->dev, slot->stretch.id, info.stretch, 6 * (info.nx + info.ny + info.nz) * sizeof(double), 0);
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+        {
+            ret = ldg_math_phys_compute_slot_release(bridge, slot);
+            if (ret != LDG_ERR_AOK) { LDG_ERRLOG_WARN("phys: compute slot rollback failed"); }
+
+            return err;
+        }
+    }
+
+    if (!slot->open)
+    {
+        buff_desc.size = LDG_MATH_PHYS_EM_STRETCH_STRIDE * (info.nx + info.ny + info.nz) * sizeof(double);
+        err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->stretch);
+        if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->stretch.id, info.stretch, LDG_MATH_PHYS_EM_STRETCH_STRIDE * (info.nx + info.ny + info.nz) * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
         if (LDG_UNLIKELY(err != LDG_ERR_AOK))
         {
             ret = ldg_math_phys_compute_slot_release(bridge, slot);
@@ -1130,7 +1341,9 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
 
     if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->electric.id, info.electric, 3 * info.cell_cunt * sizeof(double), 0); }
 
-    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->magnetic.id, info.magnetic, 3 * info.cell_cunt * sizeof(double), 0); }
+    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->magnetic.id, info.magnetic, LDG_MATH_PHYS_DIM * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
+    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->magnetic_hold.id, info.magnetic, LDG_MATH_PHYS_DIM * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
 
     if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_fill(bridge->dev, slot->batch_blk.id, 0, LDG_MATH_PHYS_COMPUTE_BATCH_BLK_SIZE, 0); }
 
@@ -1227,8 +1440,89 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
         }
 
         slot->port_span = (double *)blk;
-        slot->tick_desc_cunt += 1;
+        slot->tick_desc_cunt += LDG_MATH_PHYS_COMPUTE_PORT_DESC_CUNT;
     }
+
+    if (info.face_cunt > 0)
+    {
+        err = ldg_mem_alloc(LDG_MATH_PHYS_COMPUTE_SHEET_PARAM_SIZE, &blk);
+        if (err == LDG_ERR_AOK)
+        {
+            sheet_param_host = (uint8_t *)blk;
+            err = ldg_mem_alloc(info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_FACE_SIZE, &blk);
+        }
+
+        if (err == LDG_ERR_AOK)
+        {
+            sheet_face_host = (uint8_t *)blk;
+            err = ldg_mem_alloc(info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_STATE_STRIDE * sizeof(double), &blk);
+        }
+
+        if (err == LDG_ERR_AOK)
+        {
+            slot->sheet_state_host = (double *)blk;
+            err = ldg_math_phys_compute_sheet_pack(ctx, region, sheet_param_host, sheet_face_host, slot->sheet_state_host);
+        }
+
+        if (err == LDG_ERR_AOK)
+        {
+            slot->sheet_face_cunt = (uint32_t)info.face_cunt;
+            buff_desc.size = LDG_MATH_PHYS_COMPUTE_SHEET_PARAM_SIZE;
+            err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->sheet_param);
+        }
+
+        if (err == LDG_ERR_AOK)
+        {
+            buff_desc.size = info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_FACE_SIZE;
+            err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->sheet_face);
+        }
+
+        if (err == LDG_ERR_AOK)
+        {
+            buff_desc.size = info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_STATE_STRIDE * sizeof(double);
+            err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->sheet_state);
+        }
+
+        if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->sheet_param.id, sheet_param_host, LDG_MATH_PHYS_COMPUTE_SHEET_PARAM_SIZE, LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
+        if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->sheet_face.id, sheet_face_host, info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_FACE_SIZE, LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
+        if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->sheet_state.id, slot->sheet_state_host, info.face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_STATE_STRIDE * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+
+        for (sel_idx = 0; err == LDG_ERR_AOK && sel_idx < LDG_MATH_PHYS_COMPUTE_SHEET_SEL_CUNT; sel_idx++)
+        {
+            buff_desc.size = LDG_MATH_PHYS_COMPUTE_SHEET_SEL_SIZE;
+            err = ldg_gpu_buff_create(bridge->dev, &buff_desc, &slot->sheet_sel[sel_idx]);
+            sel_word[0] = sel_idx / LDG_MATH_PHYS_COMPUTE_SHEET_SIDE_CUNT;
+            sel_word[1] = sel_idx % LDG_MATH_PHYS_COMPUTE_SHEET_SIDE_CUNT;
+            if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->sheet_sel[sel_idx].id, sel_word, LDG_MATH_PHYS_COMPUTE_SHEET_SEL_SIZE, LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE); }
+        }
+        if (sheet_param_host != 0x0)
+        {
+            ret = ldg_mem_dealloc(sheet_param_host);
+            if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
+        }
+
+        if (sheet_face_host != 0x0)
+        {
+            ret = ldg_mem_dealloc(sheet_face_host);
+            if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
+        }
+
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+        {
+            ret = ldg_math_phys_compute_slot_release(bridge, slot);
+            return (ret != LDG_ERR_AOK) ? ret : err;
+        }
+
+        slot->sheet_group = (uint32_t)(info.face_cunt / LDG_MATH_PHYS_COMPUTE_SHEET_GROUP_WIDTH);
+        if (info.face_cunt % LDG_MATH_PHYS_COMPUTE_SHEET_GROUP_WIDTH != 0) { slot->sheet_group++; }
+
+        slot->tick_desc_cunt += LDG_MATH_PHYS_COMPUTE_SHEET_DESC_CUNT;
+    }
+
+    slot->batch_tick_cap = (LDG_GPU_BATCH_MAX - LDG_MATH_PHYS_COMPUTE_PRIME_DESC_CUNT - LDG_MATH_PHYS_COMPUTE_PACK_DESC_MAX) / slot->tick_desc_cunt;
+    if (slot->batch_tick_cap > LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT) { slot->batch_tick_cap = LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT; }
 
     err = ldg_math_phys_compute_selftest(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK))
@@ -1475,6 +1769,22 @@ uint32_t ldg_math_phys_compute_vk_pack_get(ldg_math_phys_ctx_t *ctx, uint32_t re
     return LDG_ERR_AOK;
 }
 
+static uint32_t ldg_math_phys_compute_probe_map(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *probe_pos, uint32_t probe_cunt, double *out)
+{
+    uint32_t probe_idx = 0;
+    uint32_t ret = 0;
+    if (LDG_UNLIKELY(probe_cunt > LDG_MATH_PHYS_EM_PROBE_CAP)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(probe_cunt > 0 && probe_pos == 0x0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    for (probe_idx = 0; probe_idx < probe_cunt; probe_idx++)
+    {
+        ret = ldg_math_phys_compute_pos_map(ctx, region, probe_pos + (uint64_t)probe_idx * LDG_MATH_PHYS_DIM, out + (uint64_t)probe_idx * LDG_MATH_PHYS_DIM);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
+    return LDG_ERR_AOK;
+}
+
 static uint32_t ldg_math_phys_compute_tap_param_wr(ldg_math_phys_compute_bridge_t *bridge, ldg_math_phys_compute_slot_t *slot, const ldg_math_phys_compute_region_info_t *info, const double *probe_pos, uint32_t probe_cunt)
 {
     uint8_t tap_param_raw[LDG_MATH_PHYS_COMPUTE_TAP_PARAM_SIZE] = LDG_ARR_ZERO_INIT;
@@ -1555,6 +1865,10 @@ static uint32_t ldg_math_phys_compute_batch_build(ldg_math_phys_compute_bridge_t
     ldg_gpu_dispatch_desc_t *tick_desc = 0x0;
     uint64_t batch_tick = 0;
     uint32_t dispatch_cunt = 0;
+    uint32_t desc_pos = 0;
+    uint32_t e_pos = 0;
+    uint32_t flux_pos = 0;
+    uint32_t sel_idx = 0;
     ldg_mem_zero(&bridge->desc[0], sizeof(ldg_gpu_dispatch_desc_t));
     bridge->desc[0].pipeline_id = bridge->pipeline_prime;
     bridge->desc[0].group_cunt_x = 1;
@@ -1564,66 +1878,133 @@ static uint32_t ldg_math_phys_compute_batch_build(ldg_math_phys_compute_bridge_t
     bridge->desc[0].buff_cunt = 1;
     for (batch_tick = 0; batch_tick < span; batch_tick++)
     {
-        tick_desc = &bridge->desc[1 + (uint64_t)slot->tick_desc_cunt * batch_tick];
+        tick_desc = &bridge->desc[LDG_MATH_PHYS_COMPUTE_PRIME_DESC_CUNT + (uint64_t)slot->tick_desc_cunt * batch_tick];
         ldg_mem_zero(tick_desc, (uint64_t)slot->tick_desc_cunt * sizeof(ldg_gpu_dispatch_desc_t));
-        tick_desc[0].pipeline_id = bridge->pipeline_electric;
-        tick_desc[0].group_cunt_x = slot->group_x;
-        tick_desc[0].group_cunt_y = slot->group_y;
-        tick_desc[0].group_cunt_z = slot->group_z;
-        tick_desc[0].buff_ids[0] = slot->electric.id;
-        tick_desc[0].buff_ids[1] = slot->magnetic.id;
-        tick_desc[0].buff_ids[2] = slot->param.id;
-        tick_desc[0].buff_ids[3] = slot->batch_blk.id;
-        tick_desc[0].buff_ids[4] = slot->tap_param.id;
-        tick_desc[0].buff_ids[5] = slot->mask.id;
-        tick_desc[0].buff_ids[6] = slot->cell_coeff.id;
-        tick_desc[0].buff_cunt = 7;
-        if (slot->open)
+        desc_pos = 0;
+        if (slot->sheet_face_cunt > 0)
         {
-            tick_desc[1] = tick_desc[0];
-            tick_desc[1].pipeline_id = bridge->pipeline_electric_cpml;
-            tick_desc[1].buff_ids[6] = slot->psi.id;
-            tick_desc[1].buff_ids[7] = slot->stretch.id;
-            tick_desc[1].buff_ids[8] = slot->cell_coeff.id;
-            tick_desc[1].buff_cunt = 9;
-            tick_desc[1].concurrent = 1;
+            tick_desc[desc_pos].pipeline_id = bridge->pipeline_em_sheet_prep;
+            tick_desc[desc_pos].group_cunt_x = slot->sheet_group;
+            tick_desc[desc_pos].group_cunt_y = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].group_cunt_z = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].buff_ids[0] = slot->electric.id;
+            tick_desc[desc_pos].buff_ids[1] = slot->magnetic.id;
+            tick_desc[desc_pos].buff_ids[2] = slot->param.id;
+            tick_desc[desc_pos].buff_ids[3] = slot->sheet_param.id;
+            tick_desc[desc_pos].buff_ids[4] = slot->sheet_face.id;
+            tick_desc[desc_pos].buff_ids[5] = slot->sheet_state.id;
+            tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_SHEET_BIND_CUNT;
+            desc_pos++;
         }
 
-        tick_desc[slot->tick_desc_cunt / 2] = tick_desc[0];
-        tick_desc[slot->tick_desc_cunt / 2].pipeline_id = bridge->pipeline_magnetic;
-        tick_desc[slot->tick_desc_cunt / 2].buff_ids[0] = slot->magnetic.id;
-        tick_desc[slot->tick_desc_cunt / 2].buff_ids[1] = slot->electric.id;
-        tick_desc[slot->tick_desc_cunt / 2].buff_cunt = 5;
+        e_pos = desc_pos;
+        tick_desc[e_pos].pipeline_id = bridge->pipeline_electric;
+        tick_desc[e_pos].group_cunt_x = slot->group_x;
+        tick_desc[e_pos].group_cunt_y = slot->group_y;
+        tick_desc[e_pos].group_cunt_z = slot->group_z;
+        tick_desc[e_pos].buff_ids[0] = slot->electric.id;
+        tick_desc[e_pos].buff_ids[1] = slot->magnetic.id;
+        tick_desc[e_pos].buff_ids[2] = slot->param.id;
+        tick_desc[e_pos].buff_ids[3] = slot->batch_blk.id;
+        tick_desc[e_pos].buff_ids[4] = slot->tap_param.id;
+        tick_desc[e_pos].buff_ids[5] = slot->mask.id;
+        tick_desc[e_pos].buff_ids[6] = slot->cell_coeff.id;
+        tick_desc[e_pos].buff_ids[7] = slot->stretch.id;
+        tick_desc[e_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_EM_BIND_CUNT;
+        desc_pos++;
         if (slot->open)
         {
-            tick_desc[3].pipeline_id = bridge->pipeline_magnetic_cpml;
-            tick_desc[3].group_cunt_x = slot->group_x;
-            tick_desc[3].group_cunt_y = slot->group_y;
-            tick_desc[3].group_cunt_z = slot->group_z;
-            tick_desc[3].buff_ids[0] = slot->magnetic.id;
-            tick_desc[3].buff_ids[1] = slot->electric.id;
-            tick_desc[3].buff_ids[2] = slot->param.id;
-            tick_desc[3].buff_ids[3] = slot->psi.id;
-            tick_desc[3].buff_ids[4] = slot->stretch.id;
-            tick_desc[3].buff_cunt = 5;
-            tick_desc[3].concurrent = 1;
+            tick_desc[desc_pos] = tick_desc[e_pos];
+            tick_desc[desc_pos].pipeline_id = bridge->pipeline_electric_cpml;
+            tick_desc[desc_pos].buff_ids[6] = slot->psi.id;
+            tick_desc[desc_pos].buff_ids[7] = slot->stretch.id;
+            tick_desc[desc_pos].buff_ids[8] = slot->cell_coeff.id;
+            tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_EM_CPML_BIND_CUNT;
+            tick_desc[desc_pos].concurrent = LDG_TRUTH_TRUE;
+            desc_pos++;
+        }
+
+        if (slot->sheet_face_cunt > 0)
+        {
+            tick_desc[desc_pos].pipeline_id = bridge->pipeline_em_sheet_commit;
+            tick_desc[desc_pos].group_cunt_x = slot->sheet_group;
+            tick_desc[desc_pos].group_cunt_y = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].group_cunt_z = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].buff_ids[0] = slot->electric.id;
+            tick_desc[desc_pos].buff_ids[1] = slot->cell_coeff.id;
+            tick_desc[desc_pos].buff_ids[2] = slot->param.id;
+            tick_desc[desc_pos].buff_ids[3] = slot->sheet_param.id;
+            tick_desc[desc_pos].buff_ids[4] = slot->sheet_face.id;
+            tick_desc[desc_pos].buff_ids[5] = slot->sheet_state.id;
+            tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_SHEET_BIND_CUNT;
+            desc_pos++;
+        }
+
+        tick_desc[desc_pos] = tick_desc[e_pos];
+        tick_desc[desc_pos].pipeline_id = bridge->pipeline_magnetic;
+        tick_desc[desc_pos].buff_ids[0] = slot->magnetic.id;
+        tick_desc[desc_pos].buff_ids[1] = slot->electric.id;
+        tick_desc[desc_pos].buff_ids[5] = slot->stretch.id;
+        tick_desc[desc_pos].buff_ids[LDG_MATH_PHYS_COMPUTE_EM_H_HOLD_BIND] = slot->magnetic_hold.id;
+        tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_EM_H_BIND_CUNT;
+        desc_pos++;
+        if (slot->open)
+        {
+            tick_desc[desc_pos].pipeline_id = bridge->pipeline_magnetic_cpml;
+            tick_desc[desc_pos].group_cunt_x = slot->group_x;
+            tick_desc[desc_pos].group_cunt_y = slot->group_y;
+            tick_desc[desc_pos].group_cunt_z = slot->group_z;
+            tick_desc[desc_pos].buff_ids[0] = slot->magnetic.id;
+            tick_desc[desc_pos].buff_ids[1] = slot->electric.id;
+            tick_desc[desc_pos].buff_ids[2] = slot->param.id;
+            tick_desc[desc_pos].buff_ids[3] = slot->psi_h.id;
+            tick_desc[desc_pos].buff_ids[4] = slot->stretch.id;
+            tick_desc[desc_pos].buff_ids[LDG_MATH_PHYS_COMPUTE_EM_H_CPML_HOLD_BIND] = slot->magnetic_hold.id;
+            tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_EM_H_CPML_BIND_CUNT;
+            tick_desc[desc_pos].concurrent = LDG_TRUTH_TRUE;
+            desc_pos++;
+        }
+
+        if (slot->sheet_face_cunt > 0)
+        {
+            tick_desc[desc_pos].pipeline_id = bridge->pipeline_em_sheet_flux;
+            tick_desc[desc_pos].group_cunt_x = slot->sheet_group;
+            tick_desc[desc_pos].group_cunt_y = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].group_cunt_z = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].buff_ids[0] = slot->magnetic.id;
+            tick_desc[desc_pos].buff_ids[1] = slot->param.id;
+            tick_desc[desc_pos].buff_ids[2] = slot->sheet_param.id;
+            tick_desc[desc_pos].buff_ids[3] = slot->sheet_face.id;
+            tick_desc[desc_pos].buff_ids[4] = slot->sheet_state.id;
+            tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_SHEET_FLUX_BIND_CUNT;
+            flux_pos = desc_pos;
+            desc_pos++;
+            for (sel_idx = 0; sel_idx < LDG_MATH_PHYS_COMPUTE_SHEET_SEL_CUNT; sel_idx++)
+            {
+                tick_desc[desc_pos] = tick_desc[flux_pos];
+                tick_desc[desc_pos].pipeline_id = bridge->pipeline_em_sheet_flux_apply;
+                tick_desc[desc_pos].buff_ids[5] = slot->sheet_sel[sel_idx].id;
+                tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_SHEET_BIND_CUNT;
+                desc_pos++;
+            }
         }
 
         if (slot->port_pm_cunt > 0)
         {
-            tick_desc[slot->tick_desc_cunt - 1].pipeline_id = bridge->pipeline_em_port_tap;
-            tick_desc[slot->tick_desc_cunt - 1].group_cunt_x = slot->port_pm_cunt;
-            tick_desc[slot->tick_desc_cunt - 1].group_cunt_y = 1;
-            tick_desc[slot->tick_desc_cunt - 1].group_cunt_z = 1;
-            tick_desc[slot->tick_desc_cunt - 1].buff_ids[0] = slot->electric.id;
-            tick_desc[slot->tick_desc_cunt - 1].buff_ids[1] = slot->magnetic.id;
-            tick_desc[slot->tick_desc_cunt - 1].buff_ids[2] = slot->batch_blk.id;
-            tick_desc[slot->tick_desc_cunt - 1].buff_ids[3] = slot->port_param.id;
-            tick_desc[slot->tick_desc_cunt - 1].buff_ids[4] = slot->port_pattern.id;
-            tick_desc[slot->tick_desc_cunt - 1].buff_cunt = 5;
+            tick_desc[desc_pos].pipeline_id = bridge->pipeline_em_port_tap;
+            tick_desc[desc_pos].group_cunt_x = slot->port_pm_cunt;
+            tick_desc[desc_pos].group_cunt_y = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].group_cunt_z = LDG_MATH_PHYS_COMPUTE_GROUP_FLAT;
+            tick_desc[desc_pos].buff_ids[0] = slot->electric.id;
+            tick_desc[desc_pos].buff_ids[1] = slot->magnetic.id;
+            tick_desc[desc_pos].buff_ids[2] = slot->batch_blk.id;
+            tick_desc[desc_pos].buff_ids[3] = slot->port_param.id;
+            tick_desc[desc_pos].buff_ids[4] = slot->port_pattern.id;
+            tick_desc[desc_pos].buff_ids[LDG_MATH_PHYS_COMPUTE_PORT_HOLD_BIND] = slot->magnetic_hold.id;
+            tick_desc[desc_pos].buff_cunt = LDG_MATH_PHYS_COMPUTE_PORT_BIND_CUNT;
         }
     }
-    dispatch_cunt = 1 + slot->tick_desc_cunt * (uint32_t)span;
+    dispatch_cunt = LDG_MATH_PHYS_COMPUTE_PRIME_DESC_CUNT + slot->tick_desc_cunt * (uint32_t)span;
     if (slot->pack_armed && final_batch)
     {
         if (slot->vol_stride > 0)
@@ -1637,7 +2018,8 @@ static uint32_t ldg_math_phys_compute_batch_build(ldg_math_phys_compute_bridge_t
             bridge->desc[dispatch_cunt].buff_ids[1] = slot->magnetic.id;
             bridge->desc[dispatch_cunt].buff_ids[2] = slot->pack.id;
             bridge->desc[dispatch_cunt].buff_ids[3] = slot->pack_param.id;
-            bridge->desc[dispatch_cunt].buff_cunt = 4;
+            bridge->desc[dispatch_cunt].buff_ids[LDG_MATH_PHYS_COMPUTE_PACK_HOLD_BIND] = slot->magnetic_hold.id;
+            bridge->desc[dispatch_cunt].buff_cunt = LDG_MATH_PHYS_COMPUTE_PACK_BIND_CUNT;
             dispatch_cunt++;
         }
 
@@ -1650,7 +2032,8 @@ static uint32_t ldg_math_phys_compute_batch_build(ldg_math_phys_compute_bridge_t
         bridge->desc[dispatch_cunt].buff_ids[1] = slot->magnetic.id;
         bridge->desc[dispatch_cunt].buff_ids[2] = slot->pack.id;
         bridge->desc[dispatch_cunt].buff_ids[3] = slot->pack_param.id;
-        bridge->desc[dispatch_cunt].buff_cunt = 4;
+        bridge->desc[dispatch_cunt].buff_ids[LDG_MATH_PHYS_COMPUTE_PACK_HOLD_BIND] = slot->magnetic_hold.id;
+        bridge->desc[dispatch_cunt].buff_cunt = LDG_MATH_PHYS_COMPUTE_PACK_BIND_CUNT;
         dispatch_cunt++;
     }
 
@@ -1887,38 +2270,6 @@ static uint32_t ldg_math_phys_acoustic_batch_build(ldg_math_phys_compute_bridge_
         bridge->desc[dispatch_cunt].group_cunt_z = slot->group_z;
         if (slot->open)
         {
-            bridge->desc[dispatch_cunt].pipeline_id = bridge->pipeline_acoustic_velocity;
-            bridge->desc[dispatch_cunt].buff_ids[0] = slot->velocity.id;
-            bridge->desc[dispatch_cunt].buff_ids[1] = slot->pressure.id;
-            bridge->desc[dispatch_cunt].buff_ids[2] = slot->psi.id;
-            bridge->desc[dispatch_cunt].buff_ids[3] = slot->mask.id;
-            bridge->desc[dispatch_cunt].buff_ids[4] = slot->cell_coeff.id;
-            bridge->desc[dispatch_cunt].buff_ids[5] = slot->stretch.id;
-            bridge->desc[dispatch_cunt].buff_ids[6] = slot->param.id;
-            bridge->desc[dispatch_cunt].buff_ids[7] = slot->batch_blk.id;
-            bridge->desc[dispatch_cunt].buff_ids[8] = slot->tap_param.id;
-            bridge->desc[dispatch_cunt].buff_cunt = 9;
-        }
-        else
-        {
-            bridge->desc[dispatch_cunt].pipeline_id = bridge->pipeline_acoustic_velocity_rigid;
-            bridge->desc[dispatch_cunt].buff_ids[0] = slot->velocity.id;
-            bridge->desc[dispatch_cunt].buff_ids[1] = slot->pressure.id;
-            bridge->desc[dispatch_cunt].buff_ids[2] = slot->mask.id;
-            bridge->desc[dispatch_cunt].buff_ids[3] = slot->cell_coeff.id;
-            bridge->desc[dispatch_cunt].buff_ids[4] = slot->param.id;
-            bridge->desc[dispatch_cunt].buff_ids[5] = slot->batch_blk.id;
-            bridge->desc[dispatch_cunt].buff_ids[6] = slot->tap_param.id;
-            bridge->desc[dispatch_cunt].buff_cunt = 7;
-        }
-
-        dispatch_cunt++;
-        ldg_mem_zero(&bridge->desc[dispatch_cunt], sizeof(ldg_gpu_dispatch_desc_t));
-        bridge->desc[dispatch_cunt].group_cunt_x = slot->group_x;
-        bridge->desc[dispatch_cunt].group_cunt_y = slot->group_y;
-        bridge->desc[dispatch_cunt].group_cunt_z = slot->group_z;
-        if (slot->open)
-        {
             bridge->desc[dispatch_cunt].pipeline_id = bridge->pipeline_acoustic_pressure;
             bridge->desc[dispatch_cunt].buff_ids[0] = slot->velocity.id;
             bridge->desc[dispatch_cunt].buff_ids[1] = slot->pressure.id;
@@ -1940,6 +2291,40 @@ static uint32_t ldg_math_phys_acoustic_batch_build(ldg_math_phys_compute_bridge_
             bridge->desc[dispatch_cunt].buff_ids[4] = slot->param.id;
             bridge->desc[dispatch_cunt].buff_ids[5] = slot->drive.id;
             bridge->desc[dispatch_cunt].buff_cunt = 6;
+        }
+
+        dispatch_cunt++;
+        ldg_mem_zero(&bridge->desc[dispatch_cunt], sizeof(ldg_gpu_dispatch_desc_t));
+        bridge->desc[dispatch_cunt].group_cunt_x = slot->group_x;
+        bridge->desc[dispatch_cunt].group_cunt_y = slot->group_y;
+        bridge->desc[dispatch_cunt].group_cunt_z = slot->group_z;
+        if (slot->open)
+        {
+            bridge->desc[dispatch_cunt].pipeline_id = bridge->pipeline_acoustic_velocity;
+            bridge->desc[dispatch_cunt].buff_ids[0] = slot->velocity.id;
+            bridge->desc[dispatch_cunt].buff_ids[1] = slot->pressure.id;
+            bridge->desc[dispatch_cunt].buff_ids[2] = slot->psi.id;
+            bridge->desc[dispatch_cunt].buff_ids[3] = slot->mask.id;
+            bridge->desc[dispatch_cunt].buff_ids[4] = slot->cell_coeff.id;
+            bridge->desc[dispatch_cunt].buff_ids[5] = slot->stretch.id;
+            bridge->desc[dispatch_cunt].buff_ids[6] = slot->param.id;
+            bridge->desc[dispatch_cunt].buff_ids[7] = slot->batch_blk.id;
+            bridge->desc[dispatch_cunt].buff_ids[8] = slot->tap_param.id;
+            bridge->desc[dispatch_cunt].buff_ids[9] = slot->velocity_hold.id;
+            bridge->desc[dispatch_cunt].buff_cunt = 10;
+        }
+        else
+        {
+            bridge->desc[dispatch_cunt].pipeline_id = bridge->pipeline_acoustic_velocity_rigid;
+            bridge->desc[dispatch_cunt].buff_ids[0] = slot->velocity.id;
+            bridge->desc[dispatch_cunt].buff_ids[1] = slot->pressure.id;
+            bridge->desc[dispatch_cunt].buff_ids[2] = slot->mask.id;
+            bridge->desc[dispatch_cunt].buff_ids[3] = slot->cell_coeff.id;
+            bridge->desc[dispatch_cunt].buff_ids[4] = slot->param.id;
+            bridge->desc[dispatch_cunt].buff_ids[5] = slot->batch_blk.id;
+            bridge->desc[dispatch_cunt].buff_ids[6] = slot->tap_param.id;
+            bridge->desc[dispatch_cunt].buff_ids[7] = slot->velocity_hold.id;
+            bridge->desc[dispatch_cunt].buff_cunt = 8;
         }
 
         dispatch_cunt++;
@@ -1967,7 +2352,8 @@ static uint32_t ldg_math_phys_acoustic_batch_build(ldg_math_phys_compute_bridge_
             bridge->desc[dispatch_cunt].buff_ids[1] = slot->velocity.id;
             bridge->desc[dispatch_cunt].buff_ids[2] = slot->pack.id;
             bridge->desc[dispatch_cunt].buff_ids[3] = slot->pack_param.id;
-            bridge->desc[dispatch_cunt].buff_cunt = 4;
+            bridge->desc[dispatch_cunt].buff_ids[LDG_MATH_PHYS_COMPUTE_PACK_HOLD_BIND] = slot->velocity_hold.id;
+            bridge->desc[dispatch_cunt].buff_cunt = LDG_MATH_PHYS_COMPUTE_PACK_BIND_CUNT;
             dispatch_cunt++;
         }
 
@@ -1980,7 +2366,8 @@ static uint32_t ldg_math_phys_acoustic_batch_build(ldg_math_phys_compute_bridge_
         bridge->desc[dispatch_cunt].buff_ids[1] = slot->velocity.id;
         bridge->desc[dispatch_cunt].buff_ids[2] = slot->pack.id;
         bridge->desc[dispatch_cunt].buff_ids[3] = slot->pack_param.id;
-        bridge->desc[dispatch_cunt].buff_cunt = 4;
+        bridge->desc[dispatch_cunt].buff_ids[LDG_MATH_PHYS_COMPUTE_PACK_HOLD_BIND] = slot->velocity_hold.id;
+        bridge->desc[dispatch_cunt].buff_cunt = LDG_MATH_PHYS_COMPUTE_PACK_BIND_CUNT;
         dispatch_cunt++;
     }
 
@@ -2189,14 +2576,16 @@ uint32_t ldg_math_phys_compute_vk_burst_advance(ldg_math_phys_ctx_t *ctx, uint32
 
     if (LDG_UNLIKELY(slot->in_flight)) { return LDG_ERR_BUSY; }
 
-    err = ldg_math_phys_compute_tap_param_wr(bridge, slot, &info, probe_pos, probe_cunt);
+    err = ldg_math_phys_compute_probe_map(ctx, region, probe_pos, probe_cunt, slot->probe_grid);
+    if (err == LDG_ERR_AOK) { err = ldg_math_phys_compute_tap_param_wr(bridge, slot, &info, (probe_cunt > 0) ? slot->probe_grid : probe_pos, probe_cunt); }
+
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     tick_base = info.tick_cuntr + slot->pending_tick;
     while (done < tick_cunt)
     {
         batch_span = tick_cunt - done;
-        if (batch_span > LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT) { batch_span = LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT; }
+        if (batch_span > slot->batch_tick_cap) { batch_span = slot->batch_tick_cap; }
 
         err = ldg_math_phys_compute_series_stage(bridge, slot, &info, tick_base + done, batch_span);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -2257,14 +2646,16 @@ uint32_t ldg_math_phys_compute_vk_burst_begin(ldg_math_phys_ctx_t *ctx, uint32_t
 
     if (LDG_UNLIKELY(slot->in_flight)) { return LDG_ERR_BUSY; }
 
-    err = ldg_math_phys_compute_tap_param_wr(bridge, slot, &info, probe_pos, probe_cunt);
+    err = ldg_math_phys_compute_probe_map(ctx, region, probe_pos, probe_cunt, slot->probe_grid);
+    if (err == LDG_ERR_AOK) { err = ldg_math_phys_compute_tap_param_wr(bridge, slot, &info, (probe_cunt > 0) ? slot->probe_grid : probe_pos, probe_cunt); }
+
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     slot->burst_total = tick_cunt;
     slot->burst_done = 0;
     slot->probe_cunt = probe_cunt;
     batch_span = tick_cunt;
-    if (batch_span > LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT) { batch_span = LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT; }
+    if (batch_span > slot->batch_tick_cap) { batch_span = slot->batch_tick_cap; }
 
     err = ldg_math_phys_compute_series_stage(bridge, slot, &info, info.tick_cuntr + slot->pending_tick, batch_span);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -2378,7 +2769,7 @@ uint32_t ldg_math_phys_compute_vk_burst_await(ldg_math_phys_ctx_t *ctx, uint32_t
     }
 
     batch_span = slot->burst_total - slot->burst_done;
-    if (batch_span > LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT) { batch_span = LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT; }
+    if (batch_span > slot->batch_tick_cap) { batch_span = slot->batch_tick_cap; }
 
     err = ldg_math_phys_compute_series_stage(bridge, slot, &info, info.tick_cuntr + slot->pending_tick, batch_span);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK))
@@ -2420,7 +2811,10 @@ static uint32_t ldg_math_phys_acoustic_sync(ldg_math_phys_ctx_t *ctx, uint32_t r
     err = ldg_gpu_buff_rd(bridge->dev, slot->pressure.id, info.pressure, info.cell_cunt * sizeof(double), 0);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    err = ldg_gpu_buff_rd(bridge->dev, slot->velocity.id, info.velocity, 3 * info.cell_cunt * sizeof(double), 0);
+    err = ldg_gpu_buff_rd(bridge->dev, slot->velocity.id, info.velocity, LDG_MATH_PHYS_DIM * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+
+    err = ldg_gpu_buff_rd(bridge->dev, slot->velocity_hold.id, info.velocity_hold, LDG_MATH_PHYS_DIM * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     if (LDG_UNLIKELY(!ldg_math_finite_is(info.pressure[info.cell_cunt / 2]))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
@@ -2440,6 +2834,7 @@ uint32_t ldg_math_phys_compute_vk_sync(ldg_math_phys_ctx_t *ctx, uint32_t region
     ldg_math_phys_compute_region_info_t info = LDG_STRUCT_ZERO_INIT;
     ldg_math_phys_compute_bridge_t *bridge = 0x0;
     ldg_math_phys_compute_slot_t *slot = 0x0;
+    double *hold_host = 0x0;
     uint64_t pending = 0;
     uint32_t err = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -2464,10 +2859,25 @@ uint32_t ldg_math_phys_compute_vk_sync(ldg_math_phys_ctx_t *ctx, uint32_t region
     err = ldg_gpu_buff_rd(bridge->dev, slot->electric.id, info.electric, 3 * info.cell_cunt * sizeof(double), 0);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    err = ldg_gpu_buff_rd(bridge->dev, slot->magnetic.id, info.magnetic, 3 * info.cell_cunt * sizeof(double), 0);
+    err = ldg_gpu_buff_rd(bridge->dev, slot->magnetic.id, info.magnetic, 3 * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+
+    err = ldg_math_phys_compute_hold_get(ctx, region, &hold_host);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+
+    err = ldg_gpu_buff_rd(bridge->dev, slot->magnetic_hold.id, hold_host, 3 * info.cell_cunt * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     if (LDG_UNLIKELY(!ldg_math_finite_is(info.electric[info.cell_cunt / 2]) || !ldg_math_finite_is(info.magnetic[info.cell_cunt / 2]))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
+
+    if (slot->sheet_face_cunt > 0)
+    {
+        err = ldg_gpu_buff_rd(bridge->dev, slot->sheet_state.id, slot->sheet_state_host, (uint64_t)slot->sheet_face_cunt * LDG_MATH_PHYS_COMPUTE_SHEET_STATE_STRIDE * sizeof(double), LDG_MATH_PHYS_COMPUTE_BUFF_OFF_BASE);
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+
+        err = ldg_math_phys_compute_sheet_unpack(ctx, region, slot->sheet_state_host);
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
+    }
 
     pending = slot->pending_tick;
     if (pending > UINT32_MAX) { pending = UINT32_MAX; }

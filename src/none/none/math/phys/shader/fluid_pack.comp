@@ -2,10 +2,22 @@
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std430, binding = 0) readonly buffer particle_blk { double particle[]; };
-layout(std430, binding = 1) readonly buffer bin_cunt_blk { uint bin_cunt[]; };
-layout(std430, binding = 2) writeonly buffer fraction_blk { float fraction[]; };
-layout(std430, binding = 3) writeonly buffer sub_blk { float sub_pos[]; };
+layout(std430, binding = 0) readonly buffer particle_blk
+{
+    double particle[];
+};
+layout(std430, binding = 1) readonly buffer bin_cunt_blk
+{
+    uint bin_cunt[];
+};
+layout(std430, binding = 2) writeonly buffer fraction_blk
+{
+    float fraction[];
+};
+layout(std430, binding = 3) writeonly buffer sub_blk
+{
+    float sub_pos[];
+};
 layout(std430, binding = 4) readonly buffer param_blk
 {
     double dt;

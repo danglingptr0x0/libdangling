@@ -31,13 +31,21 @@ typedef struct portmode_mesh
     uint64_t dof_edge_cunt;
     uint64_t dof_cunt;
     double spacing;
+    const double *edge_a;
+    const double *edge_b;
 } portmode_mesh_t;
+
+#define LDG_MATH_PHYS_PORTMODE_EDGE_STEP 1
 
 static void portmode_mesh_fill(portmode_mesh_t *mesh, const uint8_t *pec)
 {
     double spacing = mesh->spacing;
     double base_x = 0.0;
     double base_y = 0.0;
+    double size_x = 0.0;
+    double size_y = 0.0;
+    uint64_t edge_nxt_a = 0;
+    uint64_t edge_nxt_b = 0;
     double vert_x[3] = LDG_ARR_ZERO_INIT;
     double vert_y[3] = LDG_ARR_ZERO_INIT;
     double area_sig = 0.0;
@@ -56,6 +64,22 @@ static void portmode_mesh_fill(portmode_mesh_t *mesh, const uint8_t *pec)
         {
             base_x = (double)cell_a * spacing;
             base_y = (double)cell_b * spacing;
+            size_x = spacing;
+            size_y = spacing;
+            edge_nxt_a = cell_a + LDG_MATH_PHYS_PORTMODE_EDGE_STEP;
+            edge_nxt_b = cell_b + LDG_MATH_PHYS_PORTMODE_EDGE_STEP;
+            if (mesh->edge_a != 0x0)
+            {
+                base_x = mesh->edge_a[cell_a];
+                size_x = mesh->edge_a[edge_nxt_a] - base_x;
+            }
+
+            if (mesh->edge_b != 0x0)
+            {
+                base_y = mesh->edge_b[cell_b];
+                size_y = mesh->edge_b[edge_nxt_b] - base_y;
+            }
+
             for (half = 0; half < 2; half++)
             {
                 tri = (cell_b * ga + cell_a) * 2 + half;
@@ -73,10 +97,10 @@ static void portmode_mesh_fill(portmode_mesh_t *mesh, const uint8_t *pec)
                     mesh->tri_edge[tri * 6 + 5] = 0 * 3 + 2;
                     vert_x[0] = base_x;
                     vert_y[0] = base_y;
-                    vert_x[1] = base_x + spacing;
+                    vert_x[1] = base_x + size_x;
                     vert_y[1] = base_y;
                     vert_x[2] = base_x;
-                    vert_y[2] = base_y + spacing;
+                    vert_y[2] = base_y + size_y;
                 }
                 else
                 {
@@ -89,12 +113,12 @@ static void portmode_mesh_fill(portmode_mesh_t *mesh, const uint8_t *pec)
                     mesh->tri_edge[tri * 6 + 3] = 2 * 3 + 1;
                     mesh->tri_edge[tri * 6 + 4] = ga * (gb + 1) + na * gb + cell_b * ga + cell_a;
                     mesh->tri_edge[tri * 6 + 5] = 0 * 3 + 2;
-                    vert_x[0] = base_x + spacing;
+                    vert_x[0] = base_x + size_x;
                     vert_y[0] = base_y;
-                    vert_x[1] = base_x + spacing;
-                    vert_y[1] = base_y + spacing;
+                    vert_x[1] = base_x + size_x;
+                    vert_y[1] = base_y + size_y;
                     vert_x[2] = base_x;
-                    vert_y[2] = base_y + spacing;
+                    vert_y[2] = base_y + size_y;
                 }
 
                 area_sig = 0.5 * ((vert_x[1] - vert_x[0]) * (vert_y[2] - vert_y[0]) - (vert_x[2] - vert_x[0]) * (vert_y[1] - vert_y[0]));
@@ -384,7 +408,7 @@ static uint32_t portmode_first_fault_keep(uint32_t ret, uint32_t step)
     return step;
 }
 
-uint32_t ldg_math_phys_em_portmode_solve(const double *eps_r, const double *mu_r, const uint8_t *pec, uint64_t grid_a, uint64_t grid_b, double spacing, double k0, uint32_t mode_idx, double *out_e, double *out_h, double *out_beta)
+uint32_t ldg_math_phys_portmode_solve(const double *eps_r, const double *mu_r, const uint8_t *pec, uint64_t grid_a, uint64_t grid_b, double spacing, const double *edge_a, const double *edge_b, double k0, uint32_t mode_idx, double *out_e, double *out_h, double *out_beta)
 {
     portmode_mesh_t mesh = LDG_STRUCT_ZERO_INIT;
     ldg_math_eigen_schur_ctx_t *schur = 0x0;
@@ -429,6 +453,8 @@ uint32_t ldg_math_phys_em_portmode_solve(const double *eps_r, const double *mu_r
     mesh.grid_a = grid_a;
     mesh.grid_b = grid_b;
     mesh.spacing = spacing;
+    mesh.edge_a = edge_a;
+    mesh.edge_b = edge_b;
     mesh.edge_cunt = grid_a * (grid_b + 1) + (grid_a + 1) * grid_b + face_cunt;
     mesh.node_cunt = (grid_a + 1) * (grid_b + 1);
     mesh.tri_cunt = face_cunt * 2;

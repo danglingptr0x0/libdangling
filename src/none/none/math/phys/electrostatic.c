@@ -11,10 +11,67 @@ typedef struct ldg_math_phys_electrostatic_medium
     const uint16_t *conductor;
     const uint16_t *mtl;
     const double *coeff;
+    const double *metric;
+    uint64_t nx;
+    uint64_t ny;
+    uint64_t nz;
     uint32_t coeff_sel;
     uint8_t vacuum_is;
     uint8_t pudding[3];
 } ldg_math_phys_electrostatic_medium_t;
+
+#define LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP 1
+
+static double ldg_math_phys_electrostatic_weight_get(const ldg_math_phys_electrostatic_medium_t *medium, uint64_t cell_a, uint64_t cell_b)
+{
+    const double *inv_cell = medium->metric;
+    const double *dual = 0x0;
+    uint64_t node_lo = (cell_a < cell_b) ? cell_a : cell_b;
+    uint64_t gap = (cell_a < cell_b) ? cell_b - cell_a : cell_a - cell_b;
+    uint64_t idx_x = 0;
+    uint64_t idx_y = 0;
+    uint64_t idx_z = 0;
+    if (!medium->metric) { return 1.0; }
+
+    dual = inv_cell + medium->nx + medium->ny + medium->nz;
+    idx_x = node_lo % medium->nx;
+    idx_y = (node_lo / medium->nx) % medium->ny;
+    idx_z = node_lo / (medium->nx * medium->ny);
+    if (gap == LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP) { return inv_cell[idx_x] * dual[medium->nx + idx_y] * dual[medium->nx + medium->ny + idx_z]; }
+
+    if (gap == medium->nx) { return inv_cell[medium->nx + idx_y] * dual[idx_x] * dual[medium->nx + medium->ny + idx_z]; }
+
+    return inv_cell[medium->nx + medium->ny + idx_z] * dual[idx_x] * dual[medium->nx + idx_y];
+}
+
+static double ldg_math_phys_electrostatic_face_get(const ldg_math_phys_electrostatic_medium_t *medium, uint64_t cell_a, uint64_t cell_b)
+{
+    const double *dual = 0x0;
+    uint64_t gap = (cell_a < cell_b) ? cell_b - cell_a : cell_a - cell_b;
+    uint64_t idx_x = 0;
+    uint64_t idx_y = 0;
+    uint64_t idx_z = 0;
+    if (!medium->metric) { return 1.0; }
+
+    dual = medium->metric + medium->nx + medium->ny + medium->nz;
+    idx_x = cell_a % medium->nx;
+    idx_y = (cell_a / medium->nx) % medium->ny;
+    idx_z = cell_a / (medium->nx * medium->ny);
+    if (gap == LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP) { return dual[medium->nx + idx_y] * dual[medium->nx + medium->ny + idx_z]; }
+
+    if (gap == medium->nx) { return dual[idx_x] * dual[medium->nx + medium->ny + idx_z]; }
+
+    return dual[idx_x] * dual[medium->nx + idx_y];
+}
+
+static double ldg_math_phys_electrostatic_area_get(const ldg_math_phys_electrostatic_medium_t *medium, uint64_t cell)
+{
+    const double *dual = 0x0;
+    if (!medium->metric) { return 1.0; }
+
+    dual = medium->metric + medium->nx + medium->ny + medium->nz;
+    return dual[cell % medium->nx] * dual[medium->nx + (cell / medium->nx) % medium->ny];
+}
 
 static double ldg_math_phys_em_electrostatic_eps_get(const ldg_math_phys_electrostatic_medium_t *medium, uint64_t cell)
 {
@@ -27,13 +84,14 @@ static double ldg_math_phys_em_electrostatic_face_eps_get(const ldg_math_phys_el
 {
     double eps_a = ldg_math_phys_em_electrostatic_eps_get(medium, cell_a);
     double eps_b = ldg_math_phys_em_electrostatic_eps_get(medium, cell_b);
-    if (medium->conductor[cell_b] != LDG_MATH_PHYS_ELECTROSTATIC_FREE) { return eps_a; }
+    double weight = ldg_math_phys_electrostatic_weight_get(medium, cell_a, cell_b);
+    if (medium->conductor[cell_b] != LDG_MATH_PHYS_ELECTROSTATIC_FREE) { return eps_a * weight; }
 
-    if (medium->conductor[cell_a] != LDG_MATH_PHYS_ELECTROSTATIC_FREE) { return eps_b; }
+    if (medium->conductor[cell_a] != LDG_MATH_PHYS_ELECTROSTATIC_FREE) { return eps_b * weight; }
 
     if (eps_a + eps_b <= 0.0) { return 0.0; }
 
-    return 2.0 * eps_a * eps_b / (eps_a + eps_b);
+    return 2.0 * eps_a * eps_b / (eps_a + eps_b) * weight;
 }
 
 static double ldg_math_phys_em_electrostatic_op_face_get(const double *in_vec, const ldg_math_phys_electrostatic_medium_t *medium, uint64_t center, uint64_t near_cell)
@@ -97,7 +155,7 @@ static void ldg_math_phys_em_electrostatic_op_apply(double *out_vec, const doubl
     }
 }
 
-uint32_t ldg_math_phys_em_electrostatic_solve(double *potential, double *resid, double *dir, double *a_dir, const uint16_t *conductor, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint32_t excited, uint32_t coeff_sel, uint8_t vacuum_is, double tol, uint64_t iter_max)
+uint32_t ldg_math_phys_electrostatic_solve(double *potential, double *resid, double *dir, double *a_dir, const uint16_t *conductor, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, uint32_t excited, uint32_t coeff_sel, uint8_t vacuum_is, double tol, uint64_t iter_max)
 {
     ldg_math_phys_electrostatic_medium_t medium = LDG_STRUCT_ZERO_INIT;
     double resid_dot = 0.0;
@@ -140,6 +198,10 @@ uint32_t ldg_math_phys_em_electrostatic_solve(double *potential, double *resid, 
     medium.coeff = coeff;
     medium.coeff_sel = coeff_sel;
     medium.vacuum_is = vacuum_is;
+    medium.metric = metric;
+    medium.nx = nx;
+    medium.ny = ny;
+    medium.nz = nz;
     plane = nx * ny;
     cell_cunt = plane * nz;
     for (center = 0; center < cell_cunt; center++)
@@ -209,7 +271,7 @@ uint32_t ldg_math_phys_em_electrostatic_solve(double *potential, double *resid, 
     return LDG_ERR_TIMEOUT;
 }
 
-uint32_t ldg_math_phys_em_electrostatic_charge_get(const double *potential, const uint16_t *conductor, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint32_t tgt, uint32_t coeff_sel, uint8_t vacuum_is, double *out)
+uint32_t ldg_math_phys_electrostatic_charge_get(const double *potential, const uint16_t *conductor, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, uint32_t tgt, uint32_t coeff_sel, uint8_t vacuum_is, double *out)
 {
     ldg_math_phys_electrostatic_medium_t medium = LDG_STRUCT_ZERO_INIT;
     double face_factor = 0.0;
@@ -239,6 +301,10 @@ uint32_t ldg_math_phys_em_electrostatic_charge_get(const double *potential, cons
     medium.coeff = coeff;
     medium.coeff_sel = coeff_sel;
     medium.vacuum_is = vacuum_is;
+    medium.metric = metric;
+    medium.nx = nx;
+    medium.ny = ny;
+    medium.nz = nz;
     plane = nx * ny;
     face_factor = (nz == 1) ? 1.0 : spacing;
     for (idx_z = 0; idx_z < nz; idx_z++)
@@ -268,11 +334,13 @@ uint32_t ldg_math_phys_em_electrostatic_charge_get(const double *potential, cons
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_em_electrostatic_perimeter_get(const uint16_t *conductor, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint32_t tgt, double *out_perimeter, uint64_t *out_cell_cunt)
+uint32_t ldg_math_phys_electrostatic_perimeter_get(const uint16_t *conductor, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, uint32_t tgt, double *out_perimeter, double *out_area, uint64_t *out_cell_cunt)
 {
+    ldg_math_phys_electrostatic_medium_t medium = LDG_STRUCT_ZERO_INIT;
     double face_factor = 0.0;
+    double face_sum = 0.0;
+    double area_sum = 0.0;
     uint64_t plane = 0;
-    uint64_t face_cunt = 0;
     uint64_t hit_cunt = 0;
     uint64_t center = 0;
     uint64_t idx_x = 0;
@@ -284,6 +352,14 @@ uint32_t ldg_math_phys_em_electrostatic_perimeter_get(const uint16_t *conductor,
 
     if (LDG_UNLIKELY(!out_cell_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
+    if (LDG_UNLIKELY(!out_area)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out_area = 0.0;
+    medium.conductor = conductor;
+    medium.metric = metric;
+    medium.nx = nx;
+    medium.ny = ny;
+    medium.nz = nz;
     *out_perimeter = 0.0;
     *out_cell_cunt = 0;
     if (LDG_UNLIKELY(nx < 3 || ny < 3 || nz == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
@@ -302,21 +378,23 @@ uint32_t ldg_math_phys_em_electrostatic_perimeter_get(const uint16_t *conductor,
                 if (conductor[center] != tgt) { continue; }
 
                 hit_cunt++;
-                if (idx_x > 0 && conductor[center - 1] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_cunt++; }
+                area_sum += ldg_math_phys_electrostatic_area_get(&medium, center);
+                if (idx_x > 0 && conductor[center - LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_sum += ldg_math_phys_electrostatic_face_get(&medium, center, center - LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP); }
 
-                if (idx_x + 1 < nx && conductor[center + 1] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_cunt++; }
+                if (idx_x + LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP < nx && conductor[center + LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_sum += ldg_math_phys_electrostatic_face_get(&medium, center, center + LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP); }
 
-                if (idx_y > 0 && conductor[center - nx] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_cunt++; }
+                if (idx_y > 0 && conductor[center - nx] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_sum += ldg_math_phys_electrostatic_face_get(&medium, center, center - nx); }
 
-                if (idx_y + 1 < ny && conductor[center + nx] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_cunt++; }
+                if (idx_y + LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP < ny && conductor[center + nx] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_sum += ldg_math_phys_electrostatic_face_get(&medium, center, center + nx); }
 
-                if (idx_z > 0 && conductor[center - plane] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_cunt++; }
+                if (idx_z > 0 && conductor[center - plane] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_sum += ldg_math_phys_electrostatic_face_get(&medium, center, center - plane); }
 
-                if (idx_z + 1 < nz && conductor[center + plane] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_cunt++; }
+                if (idx_z + LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP < nz && conductor[center + plane] == LDG_MATH_PHYS_ELECTROSTATIC_FREE) { face_sum += ldg_math_phys_electrostatic_face_get(&medium, center, center + plane); }
             }
         }
     }
-    *out_perimeter = (double)face_cunt * face_factor;
+    *out_area = area_sum * spacing * spacing;
+    *out_perimeter = face_sum * face_factor;
     *out_cell_cunt = hit_cunt;
     return LDG_ERR_AOK;
 }

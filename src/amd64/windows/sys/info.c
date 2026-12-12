@@ -37,6 +37,7 @@
 #define LDG_SYS_NOTIFY_BODY_MAX 256
 #define LDG_SYS_NOTIFY_TIP_MAX 128
 #define LDG_SYS_NOTIFY_ICON_ID 1
+#define LDG_SYS_NOTIFY_MSG (WM_APP + 1)
 #define LDG_SYS_NOTIFY_CLASS L"ldg_notify_wnd"
 #define LDG_SYS_NOTIFY_NONE 0
 #define LDG_SYS_NOTIFY_ICON_APP 32512
@@ -513,17 +514,41 @@ uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_
 
 typedef struct ldg_sys_notify_ctx
 {
+    SRWLOCK mut;
     HWND wnd;
     NOTIFYICONDATAW icon;
     HICON tray_icon;
     HICON balloon_icon;
     WCHAR tip[LDG_SYS_NOTIFY_TIP_MAX];
+    uint32_t last_id;
     uint8_t tip_set;
     uint8_t is_open;
-    uint8_t pudding[6];
+    uint8_t pudding[2];
 } ldg_sys_notify_ctx_t;
 
-static ldg_sys_notify_ctx_t g_sys_notify = { .is_open = LDG_TRUTH_FALSE };
+static ldg_sys_notify_ctx_t g_sys_notify = { .mut = SRWLOCK_INIT, .last_id = LDG_SYS_NOTIFY_ICON_ID };
+
+static LRESULT CALLBACK sys_notify_msg_cb(HWND wnd, UINT msg, WPARAM wparam, LPARAM lparam)
+{
+    NOTIFYICONDATAW icon = LDG_STRUCT_ZERO_INIT;
+
+    if (msg == WM_DESTROY)
+    {
+        PostQuitMessage(0);
+        return 0;
+    }
+
+    if (msg == LDG_SYS_NOTIFY_MSG && wparam > LDG_SYS_NOTIFY_ICON_ID) { if (lparam == NIN_BALLOONTIMEOUT || lparam == NIN_BALLOONUSERCLICK || lparam == NIN_BALLOONHIDE)
+        {
+            icon.cbSize = sizeof(icon);
+            icon.hWnd = wnd;
+            icon.uID = (UINT)wparam;
+            return Shell_NotifyIconW(NIM_DELETE, &icon);
+        }
+    }
+
+    return DefWindowProcW(wnd, msg, wparam, lparam);
+}
 
 static uint32_t sys_icon_ld(const char *path, HICON *out)
 {
@@ -537,25 +562,58 @@ static uint32_t sys_icon_ld(const char *path, HICON *out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_notify_arm(void)
+static DWORD WINAPI sys_notify_thread_cb(void *event)
 {
     WNDCLASSEXW cls = LDG_STRUCT_ZERO_INIT;
+    MSG msg = LDG_STRUCT_ZERO_INIT;
     HMODULE inst = 0x0;
+    HWND wnd = 0x0;
 
-    if (g_sys_notify.is_open == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
-
-    inst = GetModuleHandleW(0x0);
-    if (LDG_UNLIKELY(!inst)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)(const void *)&g_sys_notify, &inst))) { return LDG_ERR_NOT_INIT; }
 
     cls.cbSize = sizeof(WNDCLASSEXW);
-    cls.lpfnWndProc = DefWindowProcW;
+    cls.lpfnWndProc = sys_notify_msg_cb;
     cls.hInstance = inst;
     cls.lpszClassName = LDG_SYS_NOTIFY_CLASS;
+    if (RegisterClassExW(&cls) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) { wnd = CreateWindowExW(0, LDG_SYS_NOTIFY_CLASS, LDG_SYS_NOTIFY_CLASS, 0, 0, 0, 0, 0, HWND_MESSAGE, 0x0, inst, 0x0); }
 
-    if (RegisterClassExW(&cls) == 0) { if (LDG_UNLIKELY(GetLastError() != ERROR_CLASS_ALREADY_EXISTS)) { return LDG_ERR_NOT_INIT; } }
+    if (wnd)
+    {
+        g_sys_notify.wnd = wnd;
+        if (SetEvent(event)) { while (GetMessageW(&msg, 0x0, 0, 0) > 0) { DispatchMessageW(&msg); } }
 
-    g_sys_notify.wnd = CreateWindowExW(LDG_SYS_NOTIFY_NONE, LDG_SYS_NOTIFY_CLASS, LDG_SYS_NOTIFY_CLASS, LDG_SYS_NOTIFY_NONE, LDG_SYS_NOTIFY_NONE, LDG_SYS_NOTIFY_NONE, LDG_SYS_NOTIFY_NONE, LDG_SYS_NOTIFY_NONE, HWND_MESSAGE, 0x0, inst, 0x0);
-    if (LDG_UNLIKELY(!g_sys_notify.wnd)) { return LDG_ERR_NOT_INIT; }
+        if (IsWindow(wnd)) { DestroyWindow(wnd); }
+    }
+
+    UnregisterClassW(LDG_SYS_NOTIFY_CLASS, inst);
+    FreeLibraryAndExitThread(inst, 0);
+}
+
+static uint32_t sys_notify_arm(void)
+{
+    HANDLE handle[2] = LDG_ARR_ZERO_INIT;
+    DWORD state = 0;
+    uint32_t res = LDG_ERR_AOK;
+
+    if (g_sys_notify.is_open && IsWindow(g_sys_notify.wnd)) { return LDG_ERR_AOK; }
+
+    g_sys_notify.is_open = LDG_TRUTH_FALSE;
+    handle[0] = CreateEventW(0x0, FALSE, FALSE, 0x0);
+    if (LDG_UNLIKELY(!handle[0])) { return LDG_ERR_NOT_INIT; }
+
+    handle[1] = CreateThread(0x0, 0, sys_notify_thread_cb, handle[0], 0, 0x0);
+    if (handle[1])
+    {
+        state = WaitForMultipleObjects(sizeof(handle) / sizeof(handle[0]), handle, FALSE, INFINITE);
+        if (state != WAIT_OBJECT_0) { res = LDG_ERR_NOT_INIT; }
+
+        if (LDG_UNLIKELY(!CloseHandle(handle[1]))) { res = LDG_ERR_IO_CLOSE; }
+    }
+    else { res = LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(!CloseHandle(handle[0]))) { res = LDG_ERR_IO_CLOSE; }
+
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     g_sys_notify.icon.cbSize = sizeof(NOTIFYICONDATAW);
     g_sys_notify.icon.hWnd = g_sys_notify.wnd;
@@ -567,7 +625,7 @@ static uint32_t sys_notify_arm(void)
 
     if (g_sys_notify.tip_set == LDG_TRUTH_TRUE) { if (LDG_UNLIKELY(!lstrcpynW(g_sys_notify.icon.szTip, g_sys_notify.tip, LDG_SYS_NOTIFY_TIP_MAX)))
         {
-            DestroyWindow(g_sys_notify.wnd);
+            SendMessageW(g_sys_notify.wnd, WM_CLOSE, 0, 0);
             g_sys_notify.wnd = 0x0;
             return LDG_ERR_MEM_STR_TRUNC;
         }
@@ -575,7 +633,7 @@ static uint32_t sys_notify_arm(void)
 
     if (LDG_UNLIKELY(!Shell_NotifyIconW(NIM_ADD, &g_sys_notify.icon)))
     {
-        DestroyWindow(g_sys_notify.wnd);
+        SendMessageW(g_sys_notify.wnd, WM_CLOSE, 0, 0);
         g_sys_notify.wnd = 0x0;
         return LDG_ERR_NOT_INIT;
     }
@@ -594,35 +652,74 @@ static DWORD sys_notify_flag_get(ldg_sys_notify_level_t level)
     return NIIF_WARNING;
 }
 
-uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level)
+static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
 {
+    NOTIFYICONDATAW icon = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!title[0] || (uint32_t)level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(title[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(id && (id <= LDG_SYS_NOTIFY_ICON_ID || id > g_sys_notify.last_id))) { return LDG_ERR_NOT_FOUND; }
 
-    if (LDG_UNLIKELY(level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!id && g_sys_notify.last_id == UINT32_MAX)) { return LDG_ERR_FULL; }
+
+    if (LDG_UNLIKELY(MultiByteToWideChar(CP_UTF8, LDG_SYS_MB_NO_FLAG, title, LDG_SYS_MB_NULL_TERM, icon.szInfoTitle, LDG_SYS_NOTIFY_TITLE_MAX) <= 0)) { return LDG_ERR_MEM_STR_TRUNC; }
+
+    if (LDG_UNLIKELY(MultiByteToWideChar(CP_UTF8, LDG_SYS_MB_NO_FLAG, body ? body : "", LDG_SYS_MB_NULL_TERM, icon.szInfo, LDG_SYS_NOTIFY_BODY_MAX) <= 0)) { return LDG_ERR_MEM_STR_TRUNC; }
+
+    if (icon.szInfo[0] == 0) { icon.szInfo[0] = L' '; }
 
     ret = sys_notify_arm();
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(MultiByteToWideChar(CP_UTF8, LDG_SYS_MB_NO_FLAG, title, LDG_SYS_MB_NULL_TERM, g_sys_notify.icon.szInfoTitle, LDG_SYS_NOTIFY_TITLE_MAX) <= 0)) { return LDG_ERR_MEM_STR_TRUNC; }
-
-    if (LDG_UNLIKELY(MultiByteToWideChar(CP_UTF8, LDG_SYS_MB_NO_FLAG, (body != 0x0) ? body : "", LDG_SYS_MB_NULL_TERM, g_sys_notify.icon.szInfo, LDG_SYS_NOTIFY_BODY_MAX) <= 0)) { return LDG_ERR_MEM_STR_TRUNC; }
-
-    g_sys_notify.icon.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
+    icon.cbSize = sizeof(icon);
+    icon.hWnd = g_sys_notify.wnd;
+    icon.uID = id ? (UINT)id : ++g_sys_notify.last_id;
+    icon.uFlags = NIF_INFO | NIF_MESSAGE | NIF_ICON;
+    icon.hIcon = g_sys_notify.icon.hIcon;
+    icon.uCallbackMessage = LDG_SYS_NOTIFY_MSG;
 
     if (g_sys_notify.balloon_icon != 0x0)
     {
-        g_sys_notify.icon.hBalloonIcon = g_sys_notify.balloon_icon;
-        g_sys_notify.icon.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
+        icon.hBalloonIcon = g_sys_notify.balloon_icon;
+        icon.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
     }
-    else { g_sys_notify.icon.dwInfoFlags = sys_notify_flag_get(level); }
+    else { icon.dwInfoFlags = sys_notify_flag_get(level); }
 
-    if (LDG_UNLIKELY(!Shell_NotifyIconW(NIM_MODIFY, &g_sys_notify.icon))) { return LDG_ERR_IO_WR; }
+    if (LDG_UNLIKELY(!Shell_NotifyIconW(id ? NIM_MODIFY : NIM_ADD, &icon))) { return id ? LDG_ERR_NOT_FOUND : LDG_ERR_IO_WR; }
 
+    *out = icon.uID;
     return LDG_ERR_AOK;
+}
+
+uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out_id)
+{
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!out_id)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out_id = 0;
+    if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    AcquireSRWLockExclusive(&g_sys_notify.mut);
+    res = sys_notify_publish(0, title, body, level, out_id);
+    ReleaseSRWLockExclusive(&g_sys_notify.mut);
+    return res;
+}
+
+uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level)
+{
+    uint64_t out = 0;
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(!id)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    AcquireSRWLockExclusive(&g_sys_notify.mut);
+    res = sys_notify_publish(id, title, body, level, &out);
+    ReleaseSRWLockExclusive(&g_sys_notify.mut);
+    return res;
 }
 
 uint8_t ldg_sys_focus_is(void)
@@ -643,6 +740,7 @@ uint8_t ldg_sys_focus_is(void)
 uint32_t ldg_sys_notify_tray_icon_set(const char *path)
 {
     HICON fresh = 0x0;
+    HICON old = 0x0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!path)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -650,22 +748,36 @@ uint32_t ldg_sys_notify_tray_icon_set(const char *path)
     ret = sys_icon_ld(path, &fresh);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_sys_notify.tray_icon != 0x0) { DestroyIcon(g_sys_notify.tray_icon); }
+    AcquireSRWLockExclusive(&g_sys_notify.mut);
+    if (g_sys_notify.is_open)
+    {
+        old = g_sys_notify.icon.hIcon;
+        g_sys_notify.icon.uFlags = NIF_ICON;
+        g_sys_notify.icon.hIcon = fresh;
+        if (LDG_UNLIKELY(!Shell_NotifyIconW(NIM_MODIFY, &g_sys_notify.icon)))
+        {
+            g_sys_notify.icon.hIcon = old;
+            ret = LDG_ERR_IO_WR;
+        }
+    }
 
-    g_sys_notify.tray_icon = fresh;
+    if (ret == LDG_ERR_AOK)
+    {
+        old = g_sys_notify.tray_icon;
+        g_sys_notify.tray_icon = fresh;
+    }
+    else { old = fresh; }
 
-    if (g_sys_notify.is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    ReleaseSRWLockExclusive(&g_sys_notify.mut);
+    if (old && !DestroyIcon(old) && ret == LDG_ERR_AOK) { return LDG_ERR_IO_CLOSE; }
 
-    g_sys_notify.icon.uFlags = NIF_ICON;
-    g_sys_notify.icon.hIcon = fresh;
-    if (LDG_UNLIKELY(!Shell_NotifyIconW(NIM_MODIFY, &g_sys_notify.icon))) { return LDG_ERR_IO_WR; }
-
-    return LDG_ERR_AOK;
+    return ret;
 }
 
 uint32_t ldg_sys_notify_icon_set(const char *path)
 {
     HICON fresh = 0x0;
+    HICON old = 0x0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!path)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -673,57 +785,56 @@ uint32_t ldg_sys_notify_icon_set(const char *path)
     ret = sys_icon_ld(path, &fresh);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (g_sys_notify.balloon_icon != 0x0) { DestroyIcon(g_sys_notify.balloon_icon); }
-
+    AcquireSRWLockExclusive(&g_sys_notify.mut);
+    old = g_sys_notify.balloon_icon;
     g_sys_notify.balloon_icon = fresh;
+    ReleaseSRWLockExclusive(&g_sys_notify.mut);
+    if (old && !DestroyIcon(old)) { return LDG_ERR_IO_CLOSE; }
 
     return LDG_ERR_AOK;
 }
 
 uint32_t ldg_sys_notify_tip_set(const char *tip)
 {
+    WCHAR wide[LDG_SYS_NOTIFY_TIP_MAX] = LDG_ARR_ZERO_INIT;
+    uint32_t res = LDG_ERR_AOK;
+
     if (LDG_UNLIKELY(!tip)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(MultiByteToWideChar(CP_UTF8, LDG_SYS_MB_NO_FLAG, tip, LDG_SYS_MB_NULL_TERM, g_sys_notify.tip, LDG_SYS_NOTIFY_TIP_MAX) <= 0)) { return LDG_ERR_MEM_STR_TRUNC; }
+    if (LDG_UNLIKELY(MultiByteToWideChar(CP_UTF8, LDG_SYS_MB_NO_FLAG, tip, LDG_SYS_MB_NULL_TERM, wide, LDG_SYS_NOTIFY_TIP_MAX) <= 0)) { return LDG_ERR_MEM_STR_TRUNC; }
 
-    g_sys_notify.tip_set = LDG_TRUTH_TRUE;
+    AcquireSRWLockExclusive(&g_sys_notify.mut);
+    if (g_sys_notify.is_open)
+    {
+        res = ldg_mem_cpy(g_sys_notify.icon.szTip, wide, sizeof(wide));
+        g_sys_notify.icon.uFlags = NIF_TIP;
+        if (res == LDG_ERR_AOK && !Shell_NotifyIconW(NIM_MODIFY, &g_sys_notify.icon)) { res = LDG_ERR_IO_WR; }
+    }
 
-    if (g_sys_notify.is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    if (res == LDG_ERR_AOK) { res = ldg_mem_cpy(g_sys_notify.tip, wide, sizeof(wide)); }
 
-    if (LDG_UNLIKELY(!lstrcpynW(g_sys_notify.icon.szTip, g_sys_notify.tip, LDG_SYS_NOTIFY_TIP_MAX))) { return LDG_ERR_MEM_STR_TRUNC; }
+    if (res == LDG_ERR_AOK) { g_sys_notify.tip_set = LDG_TRUTH_TRUE; }
 
-    g_sys_notify.icon.uFlags = NIF_TIP;
-    if (LDG_UNLIKELY(!Shell_NotifyIconW(NIM_MODIFY, &g_sys_notify.icon))) { return LDG_ERR_IO_WR; }
-
-    return LDG_ERR_AOK;
+    ReleaseSRWLockExclusive(&g_sys_notify.mut);
+    return res;
 }
 
-uint32_t ldg_sys_notify_close(void)
+uint32_t ldg_sys_notify_close(uint64_t id)
 {
-    if (g_sys_notify.is_open != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    NOTIFYICONDATAW icon = LDG_STRUCT_ZERO_INIT;
+    uint32_t res = LDG_ERR_NOT_FOUND;
 
-    if (LDG_UNLIKELY(!Shell_NotifyIconW(NIM_DELETE, &g_sys_notify.icon))) { LDG_ERRLOG_WARN("sys: notify icon delete failed"); }
+    if (LDG_UNLIKELY(!id)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (g_sys_notify.wnd != 0x0)
+    AcquireSRWLockExclusive(&g_sys_notify.mut);
+    if (g_sys_notify.is_open && id > LDG_SYS_NOTIFY_ICON_ID && id <= g_sys_notify.last_id)
     {
-        DestroyWindow(g_sys_notify.wnd);
-        g_sys_notify.wnd = 0x0;
+        icon.cbSize = sizeof(icon);
+        icon.hWnd = g_sys_notify.wnd;
+        icon.uID = (UINT)id;
+        if (Shell_NotifyIconW(NIM_DELETE, &icon)) { res = LDG_ERR_AOK; }
     }
 
-    if (g_sys_notify.tray_icon != 0x0)
-    {
-        DestroyIcon(g_sys_notify.tray_icon);
-        g_sys_notify.tray_icon = 0x0;
-    }
-
-    if (g_sys_notify.balloon_icon != 0x0)
-    {
-        DestroyIcon(g_sys_notify.balloon_icon);
-        g_sys_notify.balloon_icon = 0x0;
-    }
-
-    g_sys_notify.tip_set = LDG_TRUTH_FALSE;
-    g_sys_notify.is_open = LDG_TRUTH_FALSE;
-
-    return LDG_ERR_AOK;
+    ReleaseSRWLockExclusive(&g_sys_notify.mut);
+    return res;
 }

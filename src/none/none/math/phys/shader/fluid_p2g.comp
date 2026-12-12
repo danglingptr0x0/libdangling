@@ -2,15 +2,42 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) readonly buffer particle_blk { double particle[]; };
-layout(std430, binding = 1) readonly buffer bin_cunt_blk { uint bin_cunt[]; };
-layout(std430, binding = 2) readonly buffer bin_slot_blk { uint bin_slot[]; };
-layout(std430, binding = 3) writeonly buffer vel_x_blk { double vel_x[]; };
-layout(std430, binding = 4) writeonly buffer vel_y_blk { double vel_y[]; };
-layout(std430, binding = 5) writeonly buffer vel_z_blk { double vel_z[]; };
-layout(std430, binding = 6) writeonly buffer vel_x_old_blk { double vel_x_old[]; };
-layout(std430, binding = 7) writeonly buffer vel_y_old_blk { double vel_y_old[]; };
-layout(std430, binding = 8) writeonly buffer vel_z_old_blk { double vel_z_old[]; };
+layout(std430, binding = 0) readonly buffer particle_blk
+{
+    double particle[];
+};
+layout(std430, binding = 1) readonly buffer bin_cunt_blk
+{
+    uint bin_cunt[];
+};
+layout(std430, binding = 2) readonly buffer bin_slot_blk
+{
+    uint bin_slot[];
+};
+layout(std430, binding = 3) writeonly buffer vel_x_blk
+{
+    double vel_x[];
+};
+layout(std430, binding = 4) writeonly buffer vel_y_blk
+{
+    double vel_y[];
+};
+layout(std430, binding = 5) writeonly buffer vel_z_blk
+{
+    double vel_z[];
+};
+layout(std430, binding = 6) writeonly buffer vel_x_old_blk
+{
+    double vel_x_old[];
+};
+layout(std430, binding = 7) writeonly buffer vel_y_old_blk
+{
+    double vel_y_old[];
+};
+layout(std430, binding = 8) writeonly buffer vel_z_old_blk
+{
+    double vel_z_old[];
+};
 layout(std430, binding = 9) readonly buffer param_blk
 {
     double dt;
@@ -60,6 +87,7 @@ double face_gather(uint comp, double face_x, double face_y, double face_z, out d
                     if (comp == 0u) { py -= 0.5; pz -= 0.5; }
                     else if (comp == 1u) { px -= 0.5; pz -= 0.5; }
                     else { px -= 0.5; py -= 0.5; }
+
                     double wx = 1.0 - abs(px - face_x);
                     double wy = 1.0 - abs(py - face_y);
                     double wz = 1.0 - abs(pz - face_z);

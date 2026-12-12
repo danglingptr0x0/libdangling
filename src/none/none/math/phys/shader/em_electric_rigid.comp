@@ -1,9 +1,22 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define electric(pos) electric_ref.val[pos]
+#define magnetic(pos) magnetic_ref.val[pos]
+#define cell_coeff(pos) cell_coeff_ref.val[pos]
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) buffer electric_blk { double electric[]; };
-layout(std430, binding = 1) readonly buffer magnetic_blk { double magnetic[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref electric_ref;
+    layout(offset = 8) field_ref magnetic_ref;
+    layout(offset = 48) field_ref cell_coeff_ref;
+};
 layout(std430, binding = 2) readonly buffer param_blk
 {
     double inv_spacing;
@@ -43,8 +56,17 @@ layout(std430, binding = 4) readonly buffer tap_param_blk
     uint src_cunt;
     uint pudding_src[3];
 };
-layout(std430, binding = 5) readonly buffer mask_blk { uint pec_mask[]; };
-layout(std430, binding = 6) readonly buffer cell_coeff_blk { double cell_coeff[]; };
+layout(std430, binding = 5) readonly buffer mask_blk
+{
+    uint pec_mask[];
+};
+layout(std430, binding = 7) readonly buffer stretch_blk
+{
+    double stretch[];
+};
+
+const uint STRETCH_KAPPA_INT = 0;
+const uint STRETCH_STRIDE = 6;
 
 void main()
 {
@@ -64,10 +86,13 @@ void main()
     if (((pec_mask[center >> 5u] >> (center & 31u)) & 1u) == 1u) { return; }
 
     uint src_idx = 0u;
-    double ca_val = (coeff_mode == 1u) ? cell_coeff[center] : coeff_ca;
-    double cb_val = (coeff_mode == 1u) ? cell_coeff[cell_cunt + center] : coeff_cb;
+    double ca_val = (coeff_mode == 1u) ? cell_coeff(center) : coeff_ca;
+    double cb_val = (coeff_mode == 1u) ? cell_coeff(cell_cunt + center) : coeff_cb;
     double diff_a = 0.0;
     double diff_b = 0.0;
+    double kappa_x = stretch[STRETCH_KAPPA_INT * nx + idx_x];
+    double kappa_y = stretch[STRETCH_STRIDE * nx + STRETCH_KAPPA_INT * ny + idx_y];
+    double kappa_z = stretch[STRETCH_STRIDE * (nx + ny) + STRETCH_KAPPA_INT * nz + idx_z];
     double drive_x = 0.0;
     double drive_y = 0.0;
     double drive_z = 0.0;
@@ -83,22 +108,22 @@ void main()
     }
     if (idx_y >= 1u && idx_z >= 1u)
     {
-        diff_a = (magnetic[2u * cell_cunt + center] - magnetic[2u * cell_cunt + center - nx]) * inv_spacing;
-        diff_b = (magnetic[cell_cunt + center] - magnetic[cell_cunt + center - plane]) * inv_spacing;
-        electric[center] = ca_val * electric[center] + cb_val * (diff_a - diff_b - drive_x);
+        diff_a = (magnetic(2 * cell_cunt + center) - magnetic(2 * cell_cunt + center - nx)) * inv_spacing;
+        diff_b = (magnetic(cell_cunt + center) - magnetic(cell_cunt + center - plane)) * inv_spacing;
+        electric(center) = ca_val * electric(center) + cb_val * (diff_a / kappa_y - diff_b / kappa_z - drive_x);
     }
 
     if (idx_x >= 1u && idx_z >= 1u)
     {
-        diff_a = (magnetic[center] - magnetic[center - plane]) * inv_spacing;
-        diff_b = (magnetic[2u * cell_cunt + center] - magnetic[2u * cell_cunt + center - 1u]) * inv_spacing;
-        electric[cell_cunt + center] = ca_val * electric[cell_cunt + center] + cb_val * (diff_a - diff_b - drive_y);
+        diff_a = (magnetic(center) - magnetic(center - plane)) * inv_spacing;
+        diff_b = (magnetic(2 * cell_cunt + center) - magnetic(2 * cell_cunt + center - 1)) * inv_spacing;
+        electric(cell_cunt + center) = ca_val * electric(cell_cunt + center) + cb_val * (diff_a / kappa_z - diff_b / kappa_x - drive_y);
     }
 
     if (idx_x >= 1u && idx_y >= 1u)
     {
-        diff_a = (magnetic[cell_cunt + center] - magnetic[cell_cunt + center - 1u]) * inv_spacing;
-        diff_b = (magnetic[center] - magnetic[center - nx]) * inv_spacing;
-        electric[2u * cell_cunt + center] = ca_val * electric[2u * cell_cunt + center] + cb_val * (diff_a - diff_b - drive_z);
+        diff_a = (magnetic(cell_cunt + center) - magnetic(cell_cunt + center - 1)) * inv_spacing;
+        diff_b = (magnetic(center) - magnetic(center - nx)) * inv_spacing;
+        electric(2 * cell_cunt + center) = ca_val * electric(2 * cell_cunt + center) + cb_val * (diff_a / kappa_x - diff_b / kappa_y - drive_z);
     }
 }

@@ -266,6 +266,7 @@ uint32_t ldg_gpu_slab_alloc(ldg_gpu_ctx_t *ctx, uint8_t want_dev_local, uint64_t
 uint32_t ldg_gpu_spill_slab_create(ldg_gpu_ctx_t *ctx, uint64_t min_size, uint32_t mem_type_bits)
 {
     VkMemoryAllocateInfo alloc_info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+    VkMemoryAllocateFlagsInfo flag_info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO };
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkDevice dev = (VkDevice)ctx->dev;
     uint64_t slab_size = 0;
@@ -281,6 +282,11 @@ uint32_t ldg_gpu_spill_slab_create(ldg_gpu_ctx_t *ctx, uint64_t min_size, uint32
     slab_size = min_size < LDG_GPU_DEFAULT_SLAB_SIZE ? LDG_GPU_DEFAULT_SLAB_SIZE : min_size;
     alloc_info.allocationSize = (VkDeviceSize)slab_size;
     alloc_info.memoryTypeIndex = ctx->host_visible_type_idx;
+    if (ctx->has_buff_addr == LDG_TRUTH_TRUE)
+    {
+        flag_info.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+        alloc_info.pNext = &flag_info;
+    }
 
     if (LDG_UNLIKELY(vkAllocateMemory(dev, &alloc_info, 0x0, &mem) != VK_SUCCESS)) { return LDG_ERR_GPU_MEM_ALLOC; }
 
@@ -300,6 +306,7 @@ uint32_t ldg_gpu_spill_slab_create(ldg_gpu_ctx_t *ctx, uint64_t min_size, uint32
 static uint32_t gpu_dev_slab_create(ldg_gpu_ctx_t *ctx, uint64_t min_size, uint32_t mem_type_bits)
 {
     VkMemoryAllocateInfo alloc_info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+    VkMemoryAllocateFlagsInfo flag_info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO };
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkDevice dev = (VkDevice)ctx->dev;
     uint64_t slab_size = 0;
@@ -316,6 +323,11 @@ static uint32_t gpu_dev_slab_create(ldg_gpu_ctx_t *ctx, uint64_t min_size, uint3
     slab_size = min_size < LDG_GPU_DEFAULT_SLAB_SIZE ? LDG_GPU_DEFAULT_SLAB_SIZE : min_size;
     alloc_info.allocationSize = (VkDeviceSize)slab_size;
     alloc_info.memoryTypeIndex = ctx->dev_local_type_idx;
+    if (ctx->has_buff_addr == LDG_TRUTH_TRUE)
+    {
+        flag_info.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+        alloc_info.pNext = &flag_info;
+    }
 
     if (LDG_UNLIKELY(vkAllocateMemory(dev, &alloc_info, 0x0, &mem) != VK_SUCCESS)) { return LDG_ERR_GPU_MEM_ALLOC; }
 
@@ -453,6 +465,8 @@ static uint32_t gpu_dispatch_prepare(ldg_gpu_ctx_t *ctx, const ldg_gpu_dispatch_
     VkDescriptorSet ds = VK_NULL_HANDLE;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     VkDevice dev = (VkDevice)ctx->dev;
+    uint64_t addr_blk[LDG_GPU_BIND_MAX] = LDG_ARR_ZERO_INIT;
+    uint32_t bind_idx = 0;
     uint32_t pid = 0;
     uint32_t i = 0;
 
@@ -484,6 +498,12 @@ static uint32_t gpu_dispatch_prepare(ldg_gpu_ctx_t *ctx, const ldg_gpu_dispatch_
         wr[i].descriptorCount = 1;
         wr[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         wr[i].pBufferInfo = &buff_info[i];
+    }
+
+    for (bind_idx = 0; bind_idx < desc->buff_cunt; bind_idx++)
+    {
+        addr_blk[bind_idx] = ctx->buffs[desc->buff_ids[bind_idx]].addr;
+        if (ctx->buffs[desc->buff_ids[bind_idx]].size > ctx->storage_range_max) { buff_info[bind_idx].range = (VkDeviceSize)ctx->storage_range_max; }
     }
 
     vkUpdateDescriptorSets(dev, desc->buff_cunt, wr, 0, 0x0);
@@ -508,6 +528,7 @@ static uint32_t gpu_dispatch_prepare(ldg_gpu_ctx_t *ctx, const ldg_gpu_dispatch_
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, (VkPipeline)ctx->pipelines[pid].pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, (VkPipelineLayout)ctx->pipelines[pid].layout, 0, 1, &ds, 0, 0x0);
+    vkCmdPushConstants(cmd, (VkPipelineLayout)ctx->pipelines[pid].layout, VK_SHADER_STAGE_COMPUTE_BIT, LDG_GPU_PUSH_CONST_OFF_BASE, sizeof(addr_blk), addr_blk);
     vkCmdDispatch(cmd, desc->group_cunt_x, desc->group_cunt_y, desc->group_cunt_z);
 
     if (LDG_UNLIKELY(vkEndCommandBuffer(cmd) != VK_SUCCESS))
@@ -530,6 +551,8 @@ static uint32_t gpu_dispatch_record(ldg_gpu_ctx_t *ctx, const ldg_gpu_dispatch_d
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorSet ds = VK_NULL_HANDLE;
     VkDevice dev = (VkDevice)ctx->dev;
+    uint64_t addr_blk[LDG_GPU_BIND_MAX] = LDG_ARR_ZERO_INIT;
+    uint32_t bind_idx = 0;
     uint32_t pid = 0;
     uint32_t i = 0;
 
@@ -563,10 +586,17 @@ static uint32_t gpu_dispatch_record(ldg_gpu_ctx_t *ctx, const ldg_gpu_dispatch_d
         wr[i].pBufferInfo = &buff_info[i];
     }
 
+    for (bind_idx = 0; bind_idx < desc->buff_cunt; bind_idx++)
+    {
+        addr_blk[bind_idx] = ctx->buffs[desc->buff_ids[bind_idx]].addr;
+        if (ctx->buffs[desc->buff_ids[bind_idx]].size > ctx->storage_range_max) { buff_info[bind_idx].range = (VkDeviceSize)ctx->storage_range_max; }
+    }
+
     vkUpdateDescriptorSets(dev, desc->buff_cunt, wr, 0, 0x0);
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, (VkPipeline)ctx->pipelines[pid].pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, (VkPipelineLayout)ctx->pipelines[pid].layout, 0, 1, &ds, 0, 0x0);
+    vkCmdPushConstants(cmd, (VkPipelineLayout)ctx->pipelines[pid].layout, VK_SHADER_STAGE_COMPUTE_BIT, LDG_GPU_PUSH_CONST_OFF_BASE, sizeof(addr_blk), addr_blk);
     vkCmdDispatch(cmd, desc->group_cunt_x, desc->group_cunt_y, desc->group_cunt_z);
 
     *out_ds = ds;
@@ -698,6 +728,8 @@ LDG_EXPORT uint32_t ldg_gpu_init(const ldg_gpu_init_desc_t *desc, void **out)
     VkDescriptorPoolSize dp_size = { .type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER };
     VkDescriptorPoolCreateInfo dp_info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     VkMemoryAllocateInfo slab_alloc = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+    VkMemoryAllocateFlagsInfo slab_flag_info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO };
+    VkPhysicalDeviceFeatures2 *feat_query = 0x0;
     VkBufferCreateInfo staging_buff_info = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
     VkMemoryRequirements staging_reqs = { 0 };
     VkMemoryAllocateInfo staging_alloc = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
@@ -789,6 +821,13 @@ LDG_EXPORT uint32_t ldg_gpu_init(const ldg_gpu_init_desc_t *desc, void **out)
     }
 
     err = ldg_mem_pool_alloc(scratch, sizeof(VkPhysicalDeviceVulkan12Features), (void **)&vk12_feat);
+    if (LDG_UNLIKELY(err != LDG_ERR_AOK))
+    {
+        ldg_mem_pool_destroy(&scratch);
+        return err;
+    }
+
+    err = ldg_mem_pool_alloc(scratch, sizeof(VkPhysicalDeviceFeatures2), (void **)&feat_query);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK))
     {
         ldg_mem_pool_destroy(&scratch);
@@ -960,6 +999,8 @@ LDG_EXPORT uint32_t ldg_gpu_init(const ldg_gpu_init_desc_t *desc, void **out)
     ctx->min_storage_buff_offset_align = (uint64_t)dev_props->limits.minStorageBufferOffsetAlignment;
     if (ctx->min_storage_buff_offset_align == 0) { ctx->min_storage_buff_offset_align = 256; }
 
+    ctx->storage_range_max = (uint64_t)dev_props->limits.maxStorageBufferRange;
+
     *mem_props = (VkPhysicalDeviceMemoryProperties)LDG_STRUCT_ZERO_INIT;
 
     vkGetPhysicalDeviceMemoryProperties(phys_devs[selected_idx], mem_props);
@@ -1035,7 +1076,13 @@ LDG_EXPORT uint32_t ldg_gpu_init(const ldg_gpu_init_desc_t *desc, void **out)
     queue_info.queueCount = 1;
     queue_info.pQueuePriorities = &queue_priority;
 
+    *feat_query = (VkPhysicalDeviceFeatures2) { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
+    feat_query->pNext = vk12_feat;
+    vkGetPhysicalDeviceFeatures2(phys_devs[selected_idx], feat_query);
+    ctx->has_buff_addr = (vk12_feat->bufferDeviceAddress == VK_TRUE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+    *vk12_feat = (VkPhysicalDeviceVulkan12Features) { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
     vk12_feat->descriptorBindingPartiallyBound = VK_TRUE;
+    if (ctx->has_buff_addr == LDG_TRUTH_TRUE) { vk12_feat->bufferDeviceAddress = VK_TRUE; }
 
     *dev_feat = (VkPhysicalDeviceFeatures)LDG_STRUCT_ZERO_INIT;
 
@@ -1162,6 +1209,11 @@ LDG_EXPORT uint32_t ldg_gpu_init(const ldg_gpu_init_desc_t *desc, void **out)
         slab_mem = VK_NULL_HANDLE;
         slab_alloc.allocationSize = (VkDeviceSize)slab_size;
         slab_alloc.memoryTypeIndex = ctx->dev_local_type_idx;
+        if (ctx->has_buff_addr == LDG_TRUTH_TRUE)
+        {
+            slab_flag_info.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+            slab_alloc.pNext = &slab_flag_info;
+        }
 
         if (LDG_UNLIKELY(vkAllocateMemory(dev, &slab_alloc, 0x0, &slab_mem) != VK_SUCCESS))
         {
@@ -1265,6 +1317,7 @@ LDG_EXPORT uint32_t ldg_gpu_buff_create(void *vk, const ldg_gpu_buff_desc_t *des
 {
     ldg_gpu_ctx_t *ctx = (ldg_gpu_ctx_t *)vk;
     VkBufferCreateInfo buff_info = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+    VkBufferDeviceAddressInfo addr_info = { .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO };
     VkMemoryRequirements mem_reqs = { 0 };
     VkBuffer vk_buff = VK_NULL_HANDLE;
     VkDevice dev = VK_NULL_HANDLE;
@@ -1308,6 +1361,7 @@ LDG_EXPORT uint32_t ldg_gpu_buff_create(void *vk, const ldg_gpu_buff_desc_t *des
     buff_info.size = (VkDeviceSize)desc->size;
     buff_info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     buff_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (ctx->has_buff_addr == LDG_TRUTH_TRUE) { buff_info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT; }
 
     if (LDG_UNLIKELY(vkCreateBuffer(dev, &buff_info, 0x0, &vk_buff) != VK_SUCCESS))
     {
@@ -1372,6 +1426,11 @@ LDG_EXPORT uint32_t ldg_gpu_buff_create(void *vk, const ldg_gpu_buff_desc_t *des
     ctx->buffs[slot].in_use = 1;
     ctx->buffs[slot].spilled = spilled;
     ctx->buffs[slot].is_host_visible = ctx->slabs[slab_idx].is_host_visible;
+    if (ctx->has_buff_addr == LDG_TRUTH_TRUE)
+    {
+        addr_info.buffer = vk_buff;
+        ctx->buffs[slot].addr = (uint64_t)vkGetBufferDeviceAddress(dev, &addr_info);
+    }
 
     out->id = slot;
     out->mem_flags = desc->mem_flags;
@@ -1583,6 +1642,7 @@ LDG_EXPORT uint32_t ldg_gpu_pipeline_create(void *vk, const ldg_gpu_spirv_desc_t
     ldg_gpu_ctx_t *ctx = (ldg_gpu_ctx_t *)vk;
     VkShaderModuleCreateInfo sm_info = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     VkPipelineLayoutCreateInfo pl_info = { .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+    VkPushConstantRange addr_range = LDG_STRUCT_ZERO_INIT;
     VkComputePipelineCreateInfo cp_info = { .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
     VkShaderModule shader_module = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -1637,6 +1697,11 @@ LDG_EXPORT uint32_t ldg_gpu_pipeline_create(void *vk, const ldg_gpu_spirv_desc_t
     dsl = (VkDescriptorSetLayout)ctx->desc_set_layout;
     pl_info.setLayoutCount = 1;
     pl_info.pSetLayouts = &dsl;
+    addr_range.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    addr_range.offset = LDG_GPU_PUSH_CONST_OFF_BASE;
+    addr_range.size = LDG_GPU_PUSH_CONST_SIZE;
+    pl_info.pushConstantRangeCount = LDG_GPU_PUSH_RANGE_CUNT;
+    pl_info.pPushConstantRanges = &addr_range;
 
     if (LDG_UNLIKELY(vkCreatePipelineLayout(dev, &pl_info, 0x0, &layout) != VK_SUCCESS))
     {

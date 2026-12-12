@@ -63,6 +63,7 @@ LDG_EXPORT uint32_t ldg_sys_proc_self_affinity_get(uint64_t *out);
 LDG_EXPORT uint32_t ldg_sys_proc_path_find(const char *name, char *buff, uint64_t buff_size);
 LDG_EXPORT uint32_t ldg_sys_proc_open(uint32_t pid, ldg_sys_proc_t *out);
 LDG_EXPORT uint32_t ldg_sys_proc_img_path_get(const ldg_sys_proc_t *proc, char *buff, uint64_t buff_size);
+LDG_EXPORT uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t buff_size);
 LDG_EXPORT uint32_t ldg_sys_proc_term(ldg_sys_proc_t *proc, uint32_t exit_code);
 
 #endif

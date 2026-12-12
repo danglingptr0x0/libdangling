@@ -1,8 +1,18 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define drive(pos) drive_ref.val[pos]
 
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
-layout(std430, binding = 0) writeonly buffer drive_blk { double drive[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref drive_ref;
+};
 layout(std430, binding = 1) readonly buffer param_blk
 {
     double spacing;
@@ -17,5 +27,5 @@ void main()
     uint cell = gl_GlobalInvocationID.x;
     if (cell >= nx * ny * nz) { return; }
 
-    drive[cell] = 0.0lf;
+    drive(cell) = double(0.0);
 }

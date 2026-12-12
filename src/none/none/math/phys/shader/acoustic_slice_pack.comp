@@ -1,10 +1,26 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define pressure(pos) pressure_ref.val[pos]
+#define velocity(pos) velocity_ref.val[pos]
+#define hold(pos) hold_ref.val[pos]
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-layout(std430, binding = 0) readonly buffer pressure_blk { double pressure[]; };
-layout(std430, binding = 1) readonly buffer velocity_blk { double velocity[]; };
-layout(std430, binding = 2) writeonly buffer pack_blk { double pack_out[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref pressure_ref;
+    layout(offset = 8) field_ref velocity_ref;
+    layout(offset = 32) field_ref hold_ref;
+};
+layout(std430, binding = 2) writeonly buffer pack_blk
+{
+    double pack_out[];
+};
 layout(std430, binding = 3) readonly buffer pack_param_blk
 {
     uint nx;
@@ -28,8 +44,8 @@ void main()
     uint plane = nx * ny;
     uint cell = (slice_z * ny + idx_y) * nx + idx_x;
     uint pcell = idx_y * nx + idx_x;
-    pack_out[4u * vol_cunt + 0u * plane + pcell] = pressure[cell];
-    pack_out[4u * vol_cunt + 1u * plane + pcell] = velocity[cell];
-    pack_out[4u * vol_cunt + 2u * plane + pcell] = velocity[cell_cunt + cell];
-    pack_out[4u * vol_cunt + 3u * plane + pcell] = velocity[2u * cell_cunt + cell];
+    pack_out[4 * vol_cunt + pcell] = pressure(cell);
+    pack_out[4 * vol_cunt + plane + pcell] = 0.5 * (velocity(cell) + hold(cell));
+    pack_out[4 * vol_cunt + 2 * plane + pcell] = 0.5 * (velocity(cell_cunt + cell) + hold(cell_cunt + cell));
+    pack_out[4 * vol_cunt + 3 * plane + pcell] = 0.5 * (velocity(2 * cell_cunt + cell) + hold(2 * cell_cunt + cell));
 }

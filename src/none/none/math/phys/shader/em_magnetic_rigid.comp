@@ -1,9 +1,22 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define magnetic(pos) magnetic_ref.val[pos]
+#define electric(pos) electric_ref.val[pos]
+#define hold(pos) hold_ref.val[pos]
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) buffer magnetic_blk { double magnetic[]; };
-layout(std430, binding = 1) readonly buffer electric_blk { double electric[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref magnetic_ref;
+    layout(offset = 8) field_ref electric_ref;
+    layout(offset = 48) field_ref hold_ref;
+};
 layout(std430, binding = 2) readonly buffer param_blk
 {
     double inv_spacing;
@@ -39,6 +52,13 @@ layout(std430, binding = 4) readonly buffer tap_param_blk
     uint src_cunt;
     uint pudding_src[3];
 };
+layout(std430, binding = 5) readonly buffer stretch_blk
+{
+    double stretch[];
+};
+
+const uint STRETCH_KAPPA_HALF = 3;
+const uint STRETCH_STRIDE = 6;
 
 void main()
 {
@@ -52,6 +72,16 @@ void main()
     uint center = (idx_z * ny + idx_y) * nx + idx_x;
     double diff_a = 0.0;
     double diff_b = 0.0;
+    if (pml_depth == 0 || (idx_x >= pml_depth && idx_x + pml_depth + 1 < nx && idx_y >= pml_depth && idx_y + pml_depth + 1 < ny && idx_z >= pml_depth && idx_z + pml_depth + 1 < nz))
+    {
+        hold(center) = magnetic(center);
+        hold(cell_cunt + center) = magnetic(cell_cunt + center);
+        hold(2 * cell_cunt + center) = magnetic(2 * cell_cunt + center);
+    }
+
+    double kappa_x = stretch[STRETCH_KAPPA_HALF * nx + idx_x];
+    double kappa_y = stretch[STRETCH_STRIDE * nx + STRETCH_KAPPA_HALF * ny + idx_y];
+    double kappa_z = stretch[STRETCH_STRIDE * (nx + ny) + STRETCH_KAPPA_HALF * nz + idx_z];
     if (idx_x == 0u && idx_y == 0u && idx_z == 0u)
     {
         uint tick = seq;
@@ -62,11 +92,11 @@ void main()
             double hi_val = 0.0;
             double front = 0.0;
             double back = 0.0;
-            lo_val = electric[probe] + (electric[probe + 1u] - electric[probe]) * frac_x[probe_idx];
-            hi_val = electric[probe + stride_y] + (electric[probe + stride_y + 1u] - electric[probe + stride_y]) * frac_x[probe_idx];
+            lo_val = electric(probe) + (electric(probe + 1) - electric(probe)) * frac_x[probe_idx];
+            hi_val = electric(probe + stride_y) + (electric(probe + stride_y + 1) - electric(probe + stride_y)) * frac_x[probe_idx];
             front = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
-            lo_val = electric[probe + stride_z] + (electric[probe + stride_z + 1u] - electric[probe + stride_z]) * frac_x[probe_idx];
-            hi_val = electric[probe + stride_z + stride_y] + (electric[probe + stride_z + stride_y + 1u] - electric[probe + stride_z + stride_y]) * frac_x[probe_idx];
+            lo_val = electric(probe + stride_z) + (electric(probe + stride_z + 1) - electric(probe + stride_z)) * frac_x[probe_idx];
+            hi_val = electric(probe + stride_z + stride_y) + (electric(probe + stride_z + stride_y + 1) - electric(probe + stride_z + stride_y)) * frac_x[probe_idx];
             back = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
             tap_ring[tick * 8u + probe_idx] = front + (back - front) * frac_z[probe_idx];
         }
@@ -80,22 +110,22 @@ void main()
 
     if (idx_y + 1u < ny && idx_z + 1u < nz)
     {
-        diff_a = (electric[2u * cell_cunt + center + nx] - electric[2u * cell_cunt + center]) * inv_spacing;
-        diff_b = (electric[cell_cunt + center + plane] - electric[cell_cunt + center]) * inv_spacing;
-        magnetic[center] -= coeff_db * (diff_a - diff_b);
+        diff_a = (electric(2 * cell_cunt + center + nx) - electric(2 * cell_cunt + center)) * inv_spacing;
+        diff_b = (electric(cell_cunt + center + plane) - electric(cell_cunt + center)) * inv_spacing;
+        magnetic(center) -= coeff_db * (diff_a / kappa_y - diff_b / kappa_z);
     }
 
     if (idx_x + 1u < nx && idx_z + 1u < nz)
     {
-        diff_a = (electric[center + plane] - electric[center]) * inv_spacing;
-        diff_b = (electric[2u * cell_cunt + center + 1u] - electric[2u * cell_cunt + center]) * inv_spacing;
-        magnetic[cell_cunt + center] -= coeff_db * (diff_a - diff_b);
+        diff_a = (electric(center + plane) - electric(center)) * inv_spacing;
+        diff_b = (electric(2 * cell_cunt + center + 1) - electric(2 * cell_cunt + center)) * inv_spacing;
+        magnetic(cell_cunt + center) -= coeff_db * (diff_a / kappa_z - diff_b / kappa_x);
     }
 
     if (idx_x + 1u < nx && idx_y + 1u < ny)
     {
-        diff_a = (electric[cell_cunt + center + 1u] - electric[cell_cunt + center]) * inv_spacing;
-        diff_b = (electric[center + nx] - electric[center]) * inv_spacing;
-        magnetic[2u * cell_cunt + center] -= coeff_db * (diff_a - diff_b);
+        diff_a = (electric(cell_cunt + center + 1) - electric(cell_cunt + center)) * inv_spacing;
+        diff_b = (electric(center + nx) - electric(center)) * inv_spacing;
+        magnetic(2 * cell_cunt + center) -= coeff_db * (diff_a / kappa_x - diff_b / kappa_y);
     }
 }

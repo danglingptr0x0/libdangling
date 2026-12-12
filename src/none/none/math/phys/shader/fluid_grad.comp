@@ -2,11 +2,26 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) buffer vel_x_blk { double vel_x[]; };
-layout(std430, binding = 1) buffer vel_y_blk { double vel_y[]; };
-layout(std430, binding = 2) buffer vel_z_blk { double vel_z[]; };
-layout(std430, binding = 3) readonly buffer pressure_blk { double pressure[]; };
-layout(std430, binding = 4) readonly buffer mask_blk { uint mask[]; };
+layout(std430, binding = 0) buffer vel_x_blk
+{
+    double vel_x[];
+};
+layout(std430, binding = 1) buffer vel_y_blk
+{
+    double vel_y[];
+};
+layout(std430, binding = 2) buffer vel_z_blk
+{
+    double vel_z[];
+};
+layout(std430, binding = 3) readonly buffer pressure_blk
+{
+    double pressure[];
+};
+layout(std430, binding = 4) readonly buffer mask_blk
+{
+    uint mask[];
+};
 layout(std430, binding = 5) readonly buffer param_blk
 {
     double dt;

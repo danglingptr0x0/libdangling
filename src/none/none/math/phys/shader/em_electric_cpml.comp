@@ -1,9 +1,24 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define electric(pos) electric_ref.val[pos]
+#define magnetic(pos) magnetic_ref.val[pos]
+#define psi(pos) psi_ref.val[pos]
+#define cell_coeff(pos) cell_coeff_ref.val[pos]
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) buffer electric_blk { double electric[]; };
-layout(std430, binding = 1) readonly buffer magnetic_blk { double magnetic[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref electric_ref;
+    layout(offset = 8) field_ref magnetic_ref;
+    layout(offset = 48) field_ref psi_ref;
+    layout(offset = 64) field_ref cell_coeff_ref;
+};
 layout(std430, binding = 2) readonly buffer param_blk
 {
     double inv_spacing;
@@ -43,10 +58,14 @@ layout(std430, binding = 4) readonly buffer tap_param_blk
     uint src_cunt;
     uint pudding_src[3];
 };
-layout(std430, binding = 5) readonly buffer mask_blk { uint pec_mask[]; };
-layout(std430, binding = 6) buffer psi_blk { double psi[]; };
-layout(std430, binding = 7) readonly buffer stretch_blk { double stretch[]; };
-layout(std430, binding = 8) readonly buffer cell_coeff_blk { double cell_coeff[]; };
+layout(std430, binding = 5) readonly buffer mask_blk
+{
+    uint pec_mask[];
+};
+layout(std430, binding = 7) readonly buffer stretch_blk
+{
+    double stretch[];
+};
 
 const uint STRETCH_KAPPA_INT = 0u;
 const uint STRETCH_B_INT = 1u;
@@ -71,8 +90,8 @@ void main()
     uint stretch_y_off = STRETCH_STRIDE * nx;
     uint stretch_z_off = STRETCH_STRIDE * (nx + ny);
     uint src_idx = 0u;
-    double ca_val = (coeff_mode == 1u) ? cell_coeff[center] : coeff_ca;
-    double cb_val = (coeff_mode == 1u) ? cell_coeff[cell_cunt + center] : coeff_cb;
+    double ca_val = (coeff_mode == 1u) ? cell_coeff(center) : coeff_ca;
+    double cb_val = (coeff_mode == 1u) ? cell_coeff(cell_cunt + center) : coeff_cb;
     double diff_a = 0.0;
     double diff_b = 0.0;
     double term_a = 0.0;
@@ -93,40 +112,40 @@ void main()
     }
     if (idx_y >= 1u && idx_z >= 1u)
     {
-        diff_a = (magnetic[2u * cell_cunt + center] - magnetic[2u * cell_cunt + center - nx]) * inv_spacing;
-        psi_val = stretch[stretch_y_off + STRETCH_B_INT * ny + idx_y] * psi[0u * cell_cunt + center] + stretch[stretch_y_off + STRETCH_C_INT * ny + idx_y] * diff_a;
-        psi[0u * cell_cunt + center] = psi_val;
+        diff_a = (magnetic(2 * cell_cunt + center) - magnetic(2 * cell_cunt + center - nx)) * inv_spacing;
+        psi_val = stretch[stretch_y_off + STRETCH_B_INT * ny + idx_y] * psi(center) + stretch[stretch_y_off + STRETCH_C_INT * ny + idx_y] * diff_a;
+        psi(center) = psi_val;
         term_a = diff_a / stretch[stretch_y_off + STRETCH_KAPPA_INT * ny + idx_y] + psi_val;
-        diff_b = (magnetic[cell_cunt + center] - magnetic[cell_cunt + center - plane]) * inv_spacing;
-        psi_val = stretch[stretch_z_off + STRETCH_B_INT * nz + idx_z] * psi[1u * cell_cunt + center] + stretch[stretch_z_off + STRETCH_C_INT * nz + idx_z] * diff_b;
-        psi[1u * cell_cunt + center] = psi_val;
+        diff_b = (magnetic(cell_cunt + center) - magnetic(cell_cunt + center - plane)) * inv_spacing;
+        psi_val = stretch[stretch_z_off + STRETCH_B_INT * nz + idx_z] * psi(cell_cunt + center) + stretch[stretch_z_off + STRETCH_C_INT * nz + idx_z] * diff_b;
+        psi(cell_cunt + center) = psi_val;
         term_b = diff_b / stretch[stretch_z_off + STRETCH_KAPPA_INT * nz + idx_z] + psi_val;
-        electric[center] = ca_val * electric[center] + cb_val * (term_a - term_b - drive_x);
+        electric(center) = ca_val * electric(center) + cb_val * (term_a - term_b - drive_x);
     }
 
     if (idx_x >= 1u && idx_z >= 1u)
     {
-        diff_a = (magnetic[center] - magnetic[center - plane]) * inv_spacing;
-        psi_val = stretch[stretch_z_off + STRETCH_B_INT * nz + idx_z] * psi[2u * cell_cunt + center] + stretch[stretch_z_off + STRETCH_C_INT * nz + idx_z] * diff_a;
-        psi[2u * cell_cunt + center] = psi_val;
+        diff_a = (magnetic(center) - magnetic(center - plane)) * inv_spacing;
+        psi_val = stretch[stretch_z_off + STRETCH_B_INT * nz + idx_z] * psi(2 * cell_cunt + center) + stretch[stretch_z_off + STRETCH_C_INT * nz + idx_z] * diff_a;
+        psi(2 * cell_cunt + center) = psi_val;
         term_a = diff_a / stretch[stretch_z_off + STRETCH_KAPPA_INT * nz + idx_z] + psi_val;
-        diff_b = (magnetic[2u * cell_cunt + center] - magnetic[2u * cell_cunt + center - 1u]) * inv_spacing;
-        psi_val = stretch[stretch_x_off + STRETCH_B_INT * nx + idx_x] * psi[3u * cell_cunt + center] + stretch[stretch_x_off + STRETCH_C_INT * nx + idx_x] * diff_b;
-        psi[3u * cell_cunt + center] = psi_val;
+        diff_b = (magnetic(2 * cell_cunt + center) - magnetic(2 * cell_cunt + center - 1)) * inv_spacing;
+        psi_val = stretch[stretch_x_off + STRETCH_B_INT * nx + idx_x] * psi(3 * cell_cunt + center) + stretch[stretch_x_off + STRETCH_C_INT * nx + idx_x] * diff_b;
+        psi(3 * cell_cunt + center) = psi_val;
         term_b = diff_b / stretch[stretch_x_off + STRETCH_KAPPA_INT * nx + idx_x] + psi_val;
-        electric[cell_cunt + center] = ca_val * electric[cell_cunt + center] + cb_val * (term_a - term_b - drive_y);
+        electric(cell_cunt + center) = ca_val * electric(cell_cunt + center) + cb_val * (term_a - term_b - drive_y);
     }
 
     if (idx_x >= 1u && idx_y >= 1u)
     {
-        diff_a = (magnetic[cell_cunt + center] - magnetic[cell_cunt + center - 1u]) * inv_spacing;
-        psi_val = stretch[stretch_x_off + STRETCH_B_INT * nx + idx_x] * psi[4u * cell_cunt + center] + stretch[stretch_x_off + STRETCH_C_INT * nx + idx_x] * diff_a;
-        psi[4u * cell_cunt + center] = psi_val;
+        diff_a = (magnetic(cell_cunt + center) - magnetic(cell_cunt + center - 1)) * inv_spacing;
+        psi_val = stretch[stretch_x_off + STRETCH_B_INT * nx + idx_x] * psi(4 * cell_cunt + center) + stretch[stretch_x_off + STRETCH_C_INT * nx + idx_x] * diff_a;
+        psi(4 * cell_cunt + center) = psi_val;
         term_a = diff_a / stretch[stretch_x_off + STRETCH_KAPPA_INT * nx + idx_x] + psi_val;
-        diff_b = (magnetic[center] - magnetic[center - nx]) * inv_spacing;
-        psi_val = stretch[stretch_y_off + STRETCH_B_INT * ny + idx_y] * psi[5u * cell_cunt + center] + stretch[stretch_y_off + STRETCH_C_INT * ny + idx_y] * diff_b;
-        psi[5u * cell_cunt + center] = psi_val;
+        diff_b = (magnetic(center) - magnetic(center - nx)) * inv_spacing;
+        psi_val = stretch[stretch_y_off + STRETCH_B_INT * ny + idx_y] * psi(5 * cell_cunt + center) + stretch[stretch_y_off + STRETCH_C_INT * ny + idx_y] * diff_b;
+        psi(5 * cell_cunt + center) = psi_val;
         term_b = diff_b / stretch[stretch_y_off + STRETCH_KAPPA_INT * ny + idx_y] + psi_val;
-        electric[2u * cell_cunt + center] = ca_val * electric[2u * cell_cunt + center] + cb_val * (term_a - term_b - drive_z);
+        electric(2 * cell_cunt + center) = ca_val * electric(2 * cell_cunt + center) + cb_val * (term_a - term_b - drive_z);
     }
 }

@@ -484,7 +484,7 @@ uint32_t ldg_math_phys_field_em_magnetic_2d_advance(double *magnetic, const doub
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_em_energy_get(const double *electric, const double *magnetic, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double *out)
+uint32_t ldg_math_phys_field_em_energy_get(const double *electric, const double *magnetic, const double *held, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double *out)
 {
     const double *row = 0x0;
     double electric_sum = 0.0;
@@ -494,6 +494,8 @@ uint32_t ldg_math_phys_field_em_energy_get(const double *electric, const double 
     if (LDG_UNLIKELY(!electric)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!magnetic)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(!held)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!mtl)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -511,7 +513,7 @@ uint32_t ldg_math_phys_field_em_energy_get(const double *electric, const double 
     {
         row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
         electric_sum += 0.5 * row[LDG_MATH_PHYS_EM_COEFF_EPSILON] * (electric[center] * electric[center] + electric[cell_cunt + center] * electric[cell_cunt + center] + electric[2 * cell_cunt + center] * electric[2 * cell_cunt + center]);
-        magnetic_sum += 0.5 * row[LDG_MATH_PHYS_EM_COEFF_MU] * (magnetic[center] * magnetic[center] + magnetic[cell_cunt + center] * magnetic[cell_cunt + center] + magnetic[2 * cell_cunt + center] * magnetic[2 * cell_cunt + center]);
+        magnetic_sum += 0.5 * row[LDG_MATH_PHYS_EM_COEFF_MU] * (magnetic[center] * held[center] + magnetic[cell_cunt + center] * held[cell_cunt + center] + magnetic[2 * cell_cunt + center] * held[2 * cell_cunt + center]);
     }
     *out = (electric_sum + magnetic_sum) * ((nz == 1) ? (spacing * spacing) : (spacing * spacing * spacing));
     return LDG_ERR_AOK;
@@ -829,7 +831,7 @@ uint32_t ldg_math_phys_field_acoustic_pressure_2d_advance(double *pressure, cons
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_acoustic_energy_get(const double *pressure, const double *velocity, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double *out)
+uint32_t ldg_math_phys_field_acoustic_energy_get(const double *pressure, const double *velocity, const double *held, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double *out)
 {
     const double *row = 0x0;
     double pressure_sum = 0.0;
@@ -840,6 +842,8 @@ uint32_t ldg_math_phys_field_acoustic_energy_get(const double *pressure, const d
     if (LDG_UNLIKELY(!pressure)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!velocity)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(!held)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!mtl)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -858,10 +862,151 @@ uint32_t ldg_math_phys_field_acoustic_energy_get(const double *pressure, const d
         row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
         speed_val = row[LDG_MATH_PHYS_ACOUSTIC_COEFF_SPEED];
         pressure_sum += 0.5 * pressure[center] * pressure[center] / (row[LDG_MATH_PHYS_ACOUSTIC_COEFF_DENSITY] * speed_val * speed_val);
-        velocity_sum += 0.5 * row[LDG_MATH_PHYS_ACOUSTIC_COEFF_DENSITY] * (velocity[center] * velocity[center] + velocity[cell_cunt + center] * velocity[cell_cunt + center] + velocity[2 * cell_cunt + center] * velocity[2 * cell_cunt + center]);
+        velocity_sum += 0.5 * row[LDG_MATH_PHYS_ACOUSTIC_COEFF_DENSITY] * (velocity[center] * held[center] + velocity[cell_cunt + center] * held[cell_cunt + center] + velocity[2 * cell_cunt + center] * held[2 * cell_cunt + center]);
     }
     *out = (pressure_sum + velocity_sum) * ((nz == 1) ? (spacing * spacing) : (spacing * spacing * spacing));
     return LDG_ERR_AOK;
+}
+
+#define LDG_MATH_PHYS_FIELD_NODE_STEP 1
+#define LDG_MATH_PHYS_FIELD_AXIS_X 0
+#define LDG_MATH_PHYS_FIELD_AXIS_Y 1
+#define LDG_MATH_PHYS_FIELD_AXIS_Z 2
+#define LDG_MATH_PHYS_FIELD_ORD_Y 1
+#define LDG_MATH_PHYS_FIELD_ORD_Z 2
+
+static void ldg_math_phys_field_grid_set(ldg_math_phys_field_grid_t *grid, const double *metric, double spacing, uint64_t nx, uint64_t ny, uint64_t nz)
+{
+    grid->metric = metric;
+    grid->spacing = spacing;
+    grid->nx = nx;
+    grid->ny = ny;
+    grid->nz = nz;
+}
+
+static uint32_t ldg_math_phys_field_grid_axis_get(const ldg_math_phys_field_grid_t *grid, uint64_t cell_a, uint64_t cell_b)
+{
+    uint64_t gap = (cell_a < cell_b) ? cell_b - cell_a : cell_a - cell_b;
+    if (gap == LDG_MATH_PHYS_FIELD_NODE_STEP) { return LDG_MATH_PHYS_FIELD_AXIS_X; }
+
+    if (gap == grid->nx) { return LDG_MATH_PHYS_FIELD_AXIS_Y; }
+
+    return LDG_MATH_PHYS_FIELD_AXIS_Z;
+}
+
+double ldg_math_phys_field_grid_width_get(const ldg_math_phys_field_grid_t *grid, uint32_t axis, uint64_t cell)
+{
+    if (!grid->metric) { return 1.0; }
+
+    if (axis == LDG_MATH_PHYS_FIELD_AXIS_X) { return 1.0 / grid->metric[cell % grid->nx]; }
+
+    if (axis == LDG_MATH_PHYS_FIELD_AXIS_Y) { return 1.0 / grid->metric[grid->nx + (cell / grid->nx) % grid->ny]; }
+
+    return 1.0 / grid->metric[grid->nx + grid->ny + cell / (grid->nx * grid->ny)];
+}
+
+double ldg_math_phys_field_grid_dist_get(const ldg_math_phys_field_grid_t *grid, uint64_t cell_a, uint64_t cell_b)
+{
+    uint32_t axis = 0;
+    if (!grid->metric) { return grid->spacing; }
+
+    axis = ldg_math_phys_field_grid_axis_get(grid, cell_a, cell_b);
+    return grid->spacing * 0.5 * (ldg_math_phys_field_grid_width_get(grid, axis, cell_a) + ldg_math_phys_field_grid_width_get(grid, axis, cell_b));
+}
+
+double ldg_math_phys_field_grid_face_get(const ldg_math_phys_field_grid_t *grid, uint64_t cell_a, uint64_t cell_b)
+{
+    uint32_t axis = 0;
+    if (!grid->metric) { return 1.0; }
+
+    axis = ldg_math_phys_field_grid_axis_get(grid, cell_a, cell_b);
+    if (axis == LDG_MATH_PHYS_FIELD_AXIS_X) { return ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_Y, cell_a) * ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_Z, cell_a); }
+
+    if (axis == LDG_MATH_PHYS_FIELD_AXIS_Y) { return ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_X, cell_a) * ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_Z, cell_a); }
+
+    return ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_X, cell_a) * ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_Y, cell_a);
+}
+
+double ldg_math_phys_field_grid_vol_get(const ldg_math_phys_field_grid_t *grid, uint64_t cell)
+{
+    if (!grid->metric) { return 1.0; }
+
+    return ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_X, cell) * ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_Y, cell) * ldg_math_phys_field_grid_width_get(grid, LDG_MATH_PHYS_FIELD_AXIS_Z, cell);
+}
+
+static double ldg_math_phys_field_phase_candidate_get(const double *phase, const ldg_math_phys_field_grid_t *grid, uint64_t center, double refract)
+{
+    double val[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double gap[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double swap_val = 0.0;
+    double weight = 0.0;
+    double inv_sum = 0.0;
+    double lin_sum = 0.0;
+    double sq_sum = 0.0;
+    double disc = 0.0;
+    double candidate = LDG_MATH_PHYS_EM_PHASE_FAR;
+    uint64_t stride[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t pos[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint32_t axis = 0;
+    uint32_t rank = 0;
+    uint32_t sweep = 0;
+    stride[LDG_MATH_PHYS_FIELD_AXIS_X] = LDG_MATH_PHYS_FIELD_NODE_STEP;
+    stride[LDG_MATH_PHYS_FIELD_AXIS_Y] = grid->nx;
+    stride[LDG_MATH_PHYS_FIELD_AXIS_Z] = grid->nx * grid->ny;
+    dim[LDG_MATH_PHYS_FIELD_AXIS_X] = grid->nx;
+    dim[LDG_MATH_PHYS_FIELD_AXIS_Y] = grid->ny;
+    dim[LDG_MATH_PHYS_FIELD_AXIS_Z] = grid->nz;
+    pos[LDG_MATH_PHYS_FIELD_AXIS_X] = center % grid->nx;
+    pos[LDG_MATH_PHYS_FIELD_AXIS_Y] = (center / grid->nx) % grid->ny;
+    pos[LDG_MATH_PHYS_FIELD_AXIS_Z] = center / (grid->nx * grid->ny);
+    for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
+    {
+        val[axis] = LDG_MATH_PHYS_EM_PHASE_FAR;
+        gap[axis] = grid->spacing;
+        if (pos[axis] > 0 && phase[center - stride[axis]] < val[axis])
+        {
+            val[axis] = phase[center - stride[axis]];
+            gap[axis] = ldg_math_phys_field_grid_dist_get(grid, center, center - stride[axis]);
+        }
+
+        if (pos[axis] + LDG_MATH_PHYS_FIELD_NODE_STEP < dim[axis] && phase[center + stride[axis]] < val[axis])
+        {
+            val[axis] = phase[center + stride[axis]];
+            gap[axis] = ldg_math_phys_field_grid_dist_get(grid, center, center + stride[axis]);
+        }
+    }
+    for (sweep = 0; sweep < LDG_MATH_PHYS_DIM; sweep++)
+    {
+        for (axis = 0; axis + LDG_MATH_PHYS_FIELD_NODE_STEP < LDG_MATH_PHYS_DIM; axis++)
+        {
+            rank = axis + LDG_MATH_PHYS_FIELD_NODE_STEP;
+            if (val[axis] <= val[rank]) { continue; }
+
+            swap_val = val[axis];
+            val[axis] = val[rank];
+            val[rank] = swap_val;
+            swap_val = gap[axis];
+            gap[axis] = gap[rank];
+            gap[rank] = swap_val;
+        }
+    }
+    for (rank = 0; rank < LDG_MATH_PHYS_DIM; rank++)
+    {
+        if (val[rank] >= LDG_MATH_PHYS_EM_PHASE_FAR) { break; }
+
+        if (rank > 0 && candidate <= val[rank]) { break; }
+
+        weight = 1.0 / (gap[rank] * gap[rank]);
+        inv_sum += weight;
+        lin_sum += weight * val[rank];
+        sq_sum += weight * val[rank] * val[rank];
+        disc = lin_sum * lin_sum - inv_sum * (sq_sum - refract * refract);
+        if (!(disc >= 0.0)) { break; }
+
+        candidate = (lin_sum + ldg_math_sqrt_get(disc)) / inv_sum;
+    }
+    return candidate;
 }
 
 static void ldg_math_phys_field_refract_get(const uint16_t *mtl, const double *coeff, uint64_t center, double vacuum_norm, double *out)
@@ -870,27 +1015,29 @@ static void ldg_math_phys_field_refract_get(const uint16_t *mtl, const double *c
     *out = ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_EPSILON] * row[LDG_MATH_PHYS_EM_COEFF_MU] / vacuum_norm);
 }
 
-static void ldg_math_phys_field_face_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, double spacing, double refract_center, double refract_nb, double *influx, double *denom, uint8_t *has_upwind)
+static void ldg_math_phys_field_face_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, const ldg_math_phys_field_grid_t *grid, double refract_center, double refract_nb, double *influx, double *denom, uint8_t *has_upwind)
 {
     double refract_face = 0.5 * (refract_center + refract_nb);
     double mismatch = (refract_nb - refract_center) / (refract_nb + refract_center);
     double slope = 0.0;
+    double face = 0.0;
     if (phase[nb] >= LDG_MATH_PHYS_EM_PHASE_FAR) { return; }
 
-    slope = (phase[nb] - phase[center]) / (spacing * refract_face);
+    slope = (phase[nb] - phase[center]) / (ldg_math_phys_field_grid_dist_get(grid, center, nb) * refract_face);
     if (slope > 1.0) { slope = 1.0; }
 
     if (slope < 0.0 - 1.0) { slope = 0.0 - 1.0; }
 
+    face = ldg_math_phys_field_grid_face_get(grid, center, nb);
     if (phase[nb] < phase[center])
     {
-        *influx += (1.0 - mismatch * mismatch) * intensity[nb] * (0.0 - slope);
+        *influx += (1.0 - mismatch * mismatch) * intensity[nb] * (0.0 - slope) * face;
         *has_upwind = LDG_TRUTH_TRUE;
     }
-    else { *denom += slope; }
+    else { *denom += slope * face; }
 }
 
-static void ldg_math_phys_field_reflect_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, double spacing, double refract_center, double refract_nb, double face_area, double *reflect)
+static void ldg_math_phys_field_reflect_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, const ldg_math_phys_field_grid_t *grid, double refract_center, double refract_nb, double face_area, double *reflect)
 {
     double refract_face = 0.5 * (refract_center + refract_nb);
     double mismatch = (refract_nb - refract_center) / (refract_nb + refract_center);
@@ -899,24 +1046,25 @@ static void ldg_math_phys_field_reflect_cum(const double *intensity, const doubl
 
     if (phase[nb] >= phase[center]) { return; }
 
-    slope = (phase[center] - phase[nb]) / (spacing * refract_face);
+    slope = (phase[center] - phase[nb]) / (ldg_math_phys_field_grid_dist_get(grid, center, nb) * refract_face);
     if (slope > 1.0) { slope = 1.0; }
 
-    reflect[nb] += mismatch * mismatch * intensity[nb] * slope * face_area;
+    reflect[nb] += mismatch * mismatch * intensity[nb] * slope * face_area* ldg_math_phys_field_grid_face_get(grid, center, nb);
 }
 
-static void ldg_math_phys_field_edge_cum(const double *phase, uint64_t center, uint64_t opp, double spacing, double refract_center, double *denom)
+static void ldg_math_phys_field_edge_cum(const double *phase, uint64_t center, uint64_t opp, const ldg_math_phys_field_grid_t *grid, double refract_center, double *denom)
 {
-    double slope = (phase[center] - phase[opp]) / (spacing * refract_center);
+    double slope = (phase[center] - phase[opp]) / (ldg_math_phys_field_grid_dist_get(grid, center, opp) * refract_center);
     if (slope > 1.0) { slope = 1.0; }
 
     if (slope < 0.0) { slope = 0.0; }
 
-    *denom += slope;
+    *denom += slope * ldg_math_phys_field_grid_face_get(grid, center, opp);
 }
 
-uint32_t ldg_math_phys_field_em_phase_solve(double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double tol, uint64_t pass_max, uint64_t *out)
+uint32_t ldg_math_phys_field_em_phase_solve(double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double tol, uint64_t pass_max, uint64_t *out)
 {
+    ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
     const double *row = 0x0;
     double vacuum_norm = 0.0;
     double refract = 0.0;
@@ -965,6 +1113,7 @@ uint32_t ldg_math_phys_field_em_phase_solve(double *phase, const uint16_t *mtl, 
 
     vacuum_norm = LDG_MATH_PHYS_VACUUM_PERMITTIVITY * LDG_MATH_PHYS_VACUUM_PERMEABILITY;
     plane = nx * ny;
+    ldg_math_phys_field_grid_set(&grid, metric, spacing, nx, ny, nz);
     for (pass_idx = 0; pass_idx < pass_max; pass_idx++)
     {
         delta_max = 0.0;
@@ -1042,6 +1191,8 @@ uint32_t ldg_math_phys_field_em_phase_solve(double *phase, const uint16_t *mtl, 
                             if (disc > 0.0) { candidate = (sum_three + ldg_math_sqrt_get(disc)) / 3.0; }
                         }
 
+                        if (grid.metric) { candidate = ldg_math_phys_field_phase_candidate_get(phase, &grid, center, refract); }
+
                         if (candidate < phase[center])
                         {
                             diff = phase[center] - candidate;
@@ -1058,8 +1209,9 @@ uint32_t ldg_math_phys_field_em_phase_solve(double *phase, const uint16_t *mtl, 
     return LDG_ERR_TIMEOUT;
 }
 
-uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *reflect, const double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double tol, uint64_t pass_max, uint64_t *out)
+uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *reflect, const double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double tol, uint64_t pass_max, uint64_t *out)
 {
+    ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
     const double *row = 0x0;
     double vacuum_norm = 0.0;
     double refract_center = 0.0;
@@ -1110,6 +1262,7 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
     vacuum_norm = LDG_MATH_PHYS_VACUUM_PERMITTIVITY * LDG_MATH_PHYS_VACUUM_PERMEABILITY;
     plane = nx * ny;
     face_area = (nz == 1) ? spacing : (spacing * spacing);
+    ldg_math_phys_field_grid_set(&grid, metric, spacing, nx, ny, nz);
     for (center = 0; center < nx * ny * nz; center++) { reflect[center] = 0.0; }
     for (pass_idx = 0; pass_idx < pass_max; pass_idx++)
     {
@@ -1144,51 +1297,51 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
                         if (pos_x > 0)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center - 1, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center - 1, spacing, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center - 1, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center + 1, spacing, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center + 1, &grid, refract_center, &denom); }
 
                         if (pos_x + 1 < nx)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center + 1, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center + 1, spacing, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center + 1, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center - 1, spacing, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center - 1, &grid, refract_center, &denom); }
 
                         if (pos_y > 0)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center - nx, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center - nx, spacing, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center - nx, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center + nx, spacing, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center + nx, &grid, refract_center, &denom); }
 
                         if (pos_y + 1 < ny)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center + nx, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center + nx, spacing, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center + nx, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center - nx, spacing, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center - nx, &grid, refract_center, &denom); }
 
                         if (nz > 1)
                         {
                             if (pos_z > 0)
                             {
                                 ldg_math_phys_field_refract_get(mtl, coeff, center - plane, vacuum_norm, &refract_nb);
-                                ldg_math_phys_field_face_cum(intensity, phase, center, center - plane, spacing, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                                ldg_math_phys_field_face_cum(intensity, phase, center, center - plane, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
                             }
-                            else { ldg_math_phys_field_edge_cum(phase, center, center + plane, spacing, refract_center, &denom); }
+                            else { ldg_math_phys_field_edge_cum(phase, center, center + plane, &grid, refract_center, &denom); }
 
                             if (pos_z + 1 < nz)
                             {
                                 ldg_math_phys_field_refract_get(mtl, coeff, center + plane, vacuum_norm, &refract_nb);
-                                ldg_math_phys_field_face_cum(intensity, phase, center, center + plane, spacing, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                                ldg_math_phys_field_face_cum(intensity, phase, center, center + plane, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
                             }
-                            else { ldg_math_phys_field_edge_cum(phase, center, center - plane, spacing, refract_center, &denom); }
+                            else { ldg_math_phys_field_edge_cum(phase, center, center - plane, &grid, refract_center, &denom); }
                         }
 
                         if (has_upwind != LDG_TRUTH_TRUE) { continue; }
 
-                        denom += alpha * spacing;
+                        denom += alpha * spacing * ldg_math_phys_field_grid_vol_get(&grid, center);
                         if (denom <= 0.0) { continue; }
 
                         candidate = influx / denom;
@@ -1221,25 +1374,25 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
                 if (idx_x > 0)
                 {
                     ldg_math_phys_field_refract_get(mtl, coeff, center - 1, vacuum_norm, &refract_nb);
-                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center - 1, spacing, refract_center, refract_nb, face_area, reflect);
+                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center - 1, &grid, refract_center, refract_nb, face_area, reflect);
                 }
 
                 if (idx_x + 1 < nx)
                 {
                     ldg_math_phys_field_refract_get(mtl, coeff, center + 1, vacuum_norm, &refract_nb);
-                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center + 1, spacing, refract_center, refract_nb, face_area, reflect);
+                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center + 1, &grid, refract_center, refract_nb, face_area, reflect);
                 }
 
                 if (idx_y > 0)
                 {
                     ldg_math_phys_field_refract_get(mtl, coeff, center - nx, vacuum_norm, &refract_nb);
-                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center - nx, spacing, refract_center, refract_nb, face_area, reflect);
+                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center - nx, &grid, refract_center, refract_nb, face_area, reflect);
                 }
 
                 if (idx_y + 1 < ny)
                 {
                     ldg_math_phys_field_refract_get(mtl, coeff, center + nx, vacuum_norm, &refract_nb);
-                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center + nx, spacing, refract_center, refract_nb, face_area, reflect);
+                    ldg_math_phys_field_reflect_cum(intensity, phase, center, center + nx, &grid, refract_center, refract_nb, face_area, reflect);
                 }
 
                 if (nz > 1)
@@ -1247,13 +1400,13 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
                     if (idx_z > 0)
                     {
                         ldg_math_phys_field_refract_get(mtl, coeff, center - plane, vacuum_norm, &refract_nb);
-                        ldg_math_phys_field_reflect_cum(intensity, phase, center, center - plane, spacing, refract_center, refract_nb, face_area, reflect);
+                        ldg_math_phys_field_reflect_cum(intensity, phase, center, center - plane, &grid, refract_center, refract_nb, face_area, reflect);
                     }
 
                     if (idx_z + 1 < nz)
                     {
                         ldg_math_phys_field_refract_get(mtl, coeff, center + plane, vacuum_norm, &refract_nb);
-                        ldg_math_phys_field_reflect_cum(intensity, phase, center, center + plane, spacing, refract_center, refract_nb, face_area, reflect);
+                        ldg_math_phys_field_reflect_cum(intensity, phase, center, center + plane, &grid, refract_center, refract_nb, face_area, reflect);
                     }
                 }
             }
@@ -1262,8 +1415,9 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, const double *emission, const uint16_t *mtl, const double *coeff, const double *scatter, const double *ordinate, uint64_t ordinate_cunt, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double tol, uint64_t pass_max, uint64_t *out)
+uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, const double *emission, const uint16_t *mtl, const double *coeff, const double *scatter, const double *ordinate, uint64_t ordinate_cunt, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double tol, uint64_t pass_max, uint64_t *out)
 {
+    ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
     const double *row = 0x0;
     double *slab = 0x0;
     double dir_x = 0.0;
@@ -1319,6 +1473,7 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
 
     cell_cunt = nx * ny * nz;
     plane = nx * ny;
+    ldg_math_phys_field_grid_set(&grid, metric, spacing, nx, ny, nz);
     for (center = 0; center < cell_cunt; center++) { flux[center] = 0.0; }
     for (pass_idx = 0; pass_idx < pass_max; pass_idx++)
     {
@@ -1344,6 +1499,9 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
                         row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
                         alpha = row[LDG_MATH_PHYS_EM_COEFF_SIGMA] * ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_MU] / row[LDG_MATH_PHYS_EM_COEFF_EPSILON]);
                         beta = scatter[mtl[center]];
+                        abs_x = ldg_math_abs_get(dir_x) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_X, center));
+                        abs_y = ldg_math_abs_get(dir_y) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Y, center));
+                        abs_z = ldg_math_abs_get(dir_z) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Z, center));
                         numer = emission[center] + beta * flux[center] / (4.0 * LDG_MATH_PI);
                         denom = alpha + beta;
                         if (abs_x > 0.0)
@@ -1392,9 +1550,10 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
     return LDG_ERR_TIMEOUT;
 }
 
-uint32_t ldg_math_phys_field_em_radiance_conserved_get(const double *radiance, const double *emission, const uint16_t *mtl, const double *coeff, const double *ordinate, uint64_t ordinate_cunt, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double *out_absorbed, double *out_escaped, double *out_emitted)
+uint32_t ldg_math_phys_field_em_radiance_conserved_get(const double *radiance, const double *emission, const uint16_t *mtl, const double *coeff, const double *ordinate, uint64_t ordinate_cunt, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double *out_absorbed, double *out_escaped, double *out_emitted)
 {
     const double *row = 0x0;
+    ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
     double alpha = 0.0;
     double flux_val = 0.0;
     double dir_val = 0.0;
@@ -1433,6 +1592,7 @@ uint32_t ldg_math_phys_field_em_radiance_conserved_get(const double *radiance, c
     if (LDG_UNLIKELY(!ldg_math_finite_is(spacing) || spacing <= 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     cell_cunt = nx * ny * nz;
+    ldg_math_phys_field_grid_set(&grid, metric, spacing, nx, ny, nz);
     cell_vol = (nz == 1) ? (spacing * spacing) : (spacing * spacing * spacing);
     face_area = (nz == 1) ? spacing : (spacing * spacing);
     for (idx_z = 0; idx_z < nz; idx_z++)
@@ -1446,24 +1606,24 @@ uint32_t ldg_math_phys_field_em_radiance_conserved_get(const double *radiance, c
                 alpha = row[LDG_MATH_PHYS_EM_COEFF_SIGMA] * ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_MU] / row[LDG_MATH_PHYS_EM_COEFF_EPSILON]);
                 flux_val = 0.0;
                 for (ord_idx = 0; ord_idx < ordinate_cunt; ord_idx++) { flux_val += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center]; }
-                *out_absorbed += alpha * flux_val * cell_vol;
-                *out_emitted += emission[center] * 4.0 * LDG_MATH_PI * cell_vol;
+                *out_absorbed += alpha * flux_val * cell_vol * ldg_math_phys_field_grid_vol_get(&grid, center);
+                *out_emitted += emission[center] * 4.0 * LDG_MATH_PI * cell_vol * ldg_math_phys_field_grid_vol_get(&grid, center);
                 edge_sum = 0.0;
                 for (ord_idx = 0; ord_idx < ordinate_cunt; ord_idx++)
                 {
-                    dir_val = ordinate[ord_idx * 4];
+                    dir_val = ordinate[ord_idx * 4] * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Y, center) * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Z, center);
                     if (idx_x == 0 && dir_val < 0.0) { edge_sum += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center] * (0.0 - dir_val); }
 
                     if (idx_x + 1 == nx && dir_val > 0.0) { edge_sum += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center] * dir_val; }
 
-                    dir_val = ordinate[ord_idx * 4 + 1];
+                    dir_val = ordinate[ord_idx * 4 + LDG_MATH_PHYS_FIELD_ORD_Y] * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_X, center) * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Z, center);
                     if (idx_y == 0 && dir_val < 0.0) { edge_sum += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center] * (0.0 - dir_val); }
 
                     if (idx_y + 1 == ny && dir_val > 0.0) { edge_sum += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center] * dir_val; }
 
                     if (nz > 1)
                     {
-                        dir_val = ordinate[ord_idx * 4 + 2];
+                        dir_val = ordinate[ord_idx * 4 + LDG_MATH_PHYS_FIELD_ORD_Z] * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_X, center) * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Y, center);
                         if (idx_z == 0 && dir_val < 0.0) { edge_sum += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center] * (0.0 - dir_val); }
 
                         if (idx_z + 1 == nz && dir_val > 0.0) { edge_sum += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center] * dir_val; }
@@ -1476,10 +1636,11 @@ uint32_t ldg_math_phys_field_em_radiance_conserved_get(const double *radiance, c
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_em_intensity_conserved_get(const double *intensity, const double *reflect, const double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double *out_absorbed, double *out_escaped, double *out_reflected)
+uint32_t ldg_math_phys_field_em_intensity_conserved_get(const double *intensity, const double *reflect, const double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double *out_absorbed, double *out_escaped, double *out_reflected)
 {
     const double *row = 0x0;
     double vacuum_norm = 0.0;
+    ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
     double refract_center = 0.0;
     double alpha = 0.0;
     double edge_sum = 0.0;
@@ -1515,6 +1676,7 @@ uint32_t ldg_math_phys_field_em_intensity_conserved_get(const double *intensity,
 
     vacuum_norm = LDG_MATH_PHYS_VACUUM_PERMITTIVITY * LDG_MATH_PHYS_VACUUM_PERMEABILITY;
     plane = nx * ny;
+    ldg_math_phys_field_grid_set(&grid, metric, spacing, nx, ny, nz);
     cell_vol = (nz == 1) ? (spacing * spacing) : (spacing * spacing * spacing);
     face_area = (nz == 1) ? spacing : (spacing * spacing);
     for (idx_z = 0; idx_z < nz; idx_z++)
@@ -1530,21 +1692,21 @@ uint32_t ldg_math_phys_field_em_intensity_conserved_get(const double *intensity,
                 ldg_math_phys_field_refract_get(mtl, coeff, center, vacuum_norm, &refract_center);
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
                 alpha = row[LDG_MATH_PHYS_EM_COEFF_SIGMA] * ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_MU] / row[LDG_MATH_PHYS_EM_COEFF_EPSILON]);
-                *out_absorbed += alpha * intensity[center] * cell_vol;
+                *out_absorbed += alpha * intensity[center] * cell_vol* ldg_math_phys_field_grid_vol_get(&grid, center);
                 edge_sum = 0.0;
-                if (idx_x == 0) { ldg_math_phys_field_edge_cum(phase, center, center + 1, spacing, refract_center, &edge_sum); }
+                if (idx_x == 0) { ldg_math_phys_field_edge_cum(phase, center, center + 1, &grid, refract_center, &edge_sum); }
 
-                if (idx_x + 1 == nx) { ldg_math_phys_field_edge_cum(phase, center, center - 1, spacing, refract_center, &edge_sum); }
+                if (idx_x + 1 == nx) { ldg_math_phys_field_edge_cum(phase, center, center - 1, &grid, refract_center, &edge_sum); }
 
-                if (idx_y == 0) { ldg_math_phys_field_edge_cum(phase, center, center + nx, spacing, refract_center, &edge_sum); }
+                if (idx_y == 0) { ldg_math_phys_field_edge_cum(phase, center, center + nx, &grid, refract_center, &edge_sum); }
 
-                if (idx_y + 1 == ny) { ldg_math_phys_field_edge_cum(phase, center, center - nx, spacing, refract_center, &edge_sum); }
+                if (idx_y + 1 == ny) { ldg_math_phys_field_edge_cum(phase, center, center - nx, &grid, refract_center, &edge_sum); }
 
                 if (nz > 1)
                 {
-                    if (idx_z == 0) { ldg_math_phys_field_edge_cum(phase, center, center + plane, spacing, refract_center, &edge_sum); }
+                    if (idx_z == 0) { ldg_math_phys_field_edge_cum(phase, center, center + plane, &grid, refract_center, &edge_sum); }
 
-                    if (idx_z + 1 == nz) { ldg_math_phys_field_edge_cum(phase, center, center - plane, spacing, refract_center, &edge_sum); }
+                    if (idx_z + 1 == nz) { ldg_math_phys_field_edge_cum(phase, center, center - plane, &grid, refract_center, &edge_sum); }
                 }
 
                 *out_escaped += intensity[center] * edge_sum * face_area;
@@ -1554,11 +1716,12 @@ uint32_t ldg_math_phys_field_em_intensity_conserved_get(const double *intensity,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_em_bounce_solve(double *phase_next, double *intensity_next, double *reflect_next, const double *reflect, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double tol, uint64_t pass_max, uint64_t *out)
+uint32_t ldg_math_phys_field_em_bounce_solve(double *phase_next, double *intensity_next, double *reflect_next, const double *reflect, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double tol, uint64_t pass_max, uint64_t *out)
 {
     double vacuum_norm = 0.0;
     double refract_center = 0.0;
     double refract_nb = 0.0;
+    ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
     double refract_face = 0.0;
     double slope = 0.0;
     double weight_sum = 0.0;
@@ -1595,7 +1758,8 @@ uint32_t ldg_math_phys_field_em_bounce_solve(double *phase_next, double *intensi
 
     cell_cunt = nx * ny * nz;
     plane = nx * ny;
-    face_area = (nz == 1) ? spacing : (spacing * spacing);
+    ldg_math_phys_field_grid_set(&grid, metric, spacing, nx, ny, nz);
+    face_area = (nz > LDG_MATH_PHYS_FIELD_NODE_STEP) ? (spacing * spacing) : spacing;
     vacuum_norm = LDG_MATH_PHYS_VACUUM_PERMITTIVITY * LDG_MATH_PHYS_VACUUM_PERMEABILITY;
     for (center = 0; center < cell_cunt; center++)
     {
@@ -1609,7 +1773,7 @@ uint32_t ldg_math_phys_field_em_bounce_solve(double *phase_next, double *intensi
     }
     if (src_cunt == 0) { return LDG_ERR_EMPTY; }
 
-    err = ldg_math_phys_field_em_phase_solve(phase_next, mtl, coeff, nx, ny, nz, spacing, tol, pass_max, out);
+    err = ldg_math_phys_field_em_phase_solve(phase_next, mtl, coeff, nx, ny, nz, spacing, metric, tol, pass_max, out);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     for (idx_z = 0; idx_z < nz; idx_z++)
@@ -1668,16 +1832,16 @@ uint32_t ldg_math_phys_field_em_bounce_solve(double *phase_next, double *intensi
 
                     ldg_math_phys_field_refract_get(mtl, coeff, nb, vacuum_norm, &refract_nb);
                     refract_face = 0.5 * (refract_center + refract_nb);
-                    slope = (phase_next[nb] - phase_next[center]) / (spacing * refract_face);
+                    slope = (phase_next[nb] - phase_next[center]) / (ldg_math_phys_field_grid_dist_get(&grid, center, nb) * refract_face);
                     if (slope > 1.0) { slope = 1.0; }
 
-                    weight_sum += slope;
+                    weight_sum += slope * ldg_math_phys_field_grid_face_get(&grid, center, nb);
                 }
                 if (weight_sum > 0.0) { intensity_next[center] = reflect[center] / (weight_sum * face_area); }
             }
         }
     }
-    err = ldg_math_phys_field_em_intensity_solve(intensity_next, reflect_next, phase_next, mtl, coeff, nx, ny, nz, spacing, tol, pass_max, out);
+    err = ldg_math_phys_field_em_intensity_solve(intensity_next, reflect_next, phase_next, mtl, coeff, nx, ny, nz, spacing, metric, tol, pass_max, out);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     for (center = 0; center < cell_cunt; center++) { if (reflect[center] > 0.0 && intensity_next[center] < LDG_MATH_EPSILON) { reflect_next[center] += reflect[center]; } }

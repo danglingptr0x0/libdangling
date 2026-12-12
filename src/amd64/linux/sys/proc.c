@@ -54,6 +54,7 @@
 #define LDG_SYS_PROC_PROBE_REGION_CUNT 8
 #define LDG_SYS_PROC_PROBE_BASE 0
 #define LDG_SYS_PROC_FMT_EXE "/proc/%u32/exe"
+#define LDG_SYS_PROC_FMT_CWD "/proc/%u32/cwd"
 
 #include <dangling/sys/proc.h>
 #include <dangling/io/path.h>
@@ -961,6 +962,43 @@ uint32_t ldg_sys_proc_img_path_get(const ldg_sys_proc_t *proc, char *buff, uint6
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_io_link_rd(link, buff, buff_size, &len);
+}
+
+uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t buff_size)
+{
+    char link[LDG_SYS_PROC_PATH_CAP] = LDG_ARR_ZERO_INIT;
+    uint64_t link_len = 0;
+    int64_t len = 0;
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!proc || !buff)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(buff_size == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    buff[0] = LDG_STR_TERM;
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE || !proc->pid)) { return LDG_ERR_NOT_INIT; }
+
+    res = ldg_str_fmt(link, sizeof(link), &link_len, LDG_SYS_PROC_FMT_CWD, proc->pid);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    len = readlink(link, buff, buff_size);
+    if (LDG_UNLIKELY(len < 0))
+    {
+        if (errno == ENOENT || errno == ESRCH) { return LDG_ERR_NOT_FOUND; }
+
+        if (errno == EACCES || errno == EPERM) { return LDG_ERR_DENIED; }
+
+        return LDG_ERR_IO_RD;
+    }
+
+    if (LDG_UNLIKELY((uint64_t)len == buff_size))
+    {
+        buff[0] = LDG_STR_TERM;
+        return LDG_ERR_STR_TRUNC;
+    }
+
+    buff[len] = LDG_STR_TERM;
+    return LDG_ERR_AOK;
 }
 
 uint32_t ldg_sys_proc_term(ldg_sys_proc_t *proc, uint32_t exit_code)

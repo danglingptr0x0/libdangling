@@ -21,10 +21,14 @@
 
 #include <dangling/proto/emiru.h>
 #include <dangling/proto/emiemi.h>
+#include <dangling/proto/kb.h>
 
 #include <dangling/io/file.h>
 #include <dangling/io/dir.h>
 #include <dangling/io/path.h>
+
+#include <dangling/store/table.h>
+#include <dangling/store/journal.h>
 
 #include <dangling/sys/uuid.h>
 #include <dangling/sys/entropy.h>

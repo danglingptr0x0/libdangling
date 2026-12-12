@@ -84,7 +84,7 @@ LDG_EXPORT uint32_t ldg_math_phys_compute_set(ldg_math_phys_ctx_t *ctx, void *co
     if (dev != 0x0)
     {
 #ifdef LDG_GPU_VULKAN
-        return ldg_math_phys_compute_vk_set(ctx, compute);
+        return ldg_math_phys_compute_vk_set(ctx, dev);
 #else
         return LDG_ERR_UNSUPPORTED;
 #endif

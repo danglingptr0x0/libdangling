@@ -2,11 +2,26 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) readonly buffer intensity_in_blk { double intensity_in[]; };
-layout(std430, binding = 1) writeonly buffer intensity_out_blk { double intensity_out[]; };
-layout(std430, binding = 2) readonly buffer phase_blk { double phase[]; };
-layout(std430, binding = 3) readonly buffer refract_blk { double refract[]; };
-layout(std430, binding = 4) readonly buffer alpha_blk { double alpha_cell[]; };
+layout(std430, binding = 0) readonly buffer intensity_in_blk
+{
+    double intensity_in[];
+};
+layout(std430, binding = 1) writeonly buffer intensity_out_blk
+{
+    double intensity_out[];
+};
+layout(std430, binding = 2) readonly buffer phase_blk
+{
+    double phase[];
+};
+layout(std430, binding = 3) readonly buffer refract_blk
+{
+    double refract[];
+};
+layout(std430, binding = 4) readonly buffer alpha_blk
+{
+    double alpha_cell[];
+};
 layout(std430, binding = 5) readonly buffer param_blk
 {
     double spacing;
@@ -16,7 +31,10 @@ layout(std430, binding = 5) readonly buffer param_blk
     uint nz;
     uint pudding_a;
 };
-layout(std430, binding = 6) buffer flag_blk { uint flag; };
+layout(std430, binding = 6) buffer flag_blk
+{
+    uint flag;
+};
 
 const double PHASE_FAR = 1.0e300;
 

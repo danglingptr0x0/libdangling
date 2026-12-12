@@ -30,13 +30,34 @@ layout(std430, binding = 0) readonly buffer param_blk
     uint view_sun_cunt;
     uint pud;
 };
-layout(std430, binding = 1) readonly buffer rayleigh_blk { double rayleigh[]; };
-layout(std430, binding = 2) readonly buffer sun_irradiance_blk { double sun_irradiance[]; };
-layout(std430, binding = 3) readonly buffer transmittance_blk { double transmittance[]; };
-layout(std430, binding = 4) buffer delta_rayleigh_blk { double delta_rayleigh[]; };
-layout(std430, binding = 5) buffer delta_mie_blk { double delta_mie[]; };
-layout(std430, binding = 6) buffer delta_fog_blk { double delta_fog[]; };
-layout(std430, binding = 7) readonly buffer ozone_blk { double ozone[]; };
+layout(std430, binding = 1) readonly buffer rayleigh_blk
+{
+    double rayleigh[];
+};
+layout(std430, binding = 2) readonly buffer sun_irradiance_blk
+{
+    double sun_irradiance[];
+};
+layout(std430, binding = 3) readonly buffer transmittance_blk
+{
+    double transmittance[];
+};
+layout(std430, binding = 4) buffer delta_rayleigh_blk
+{
+    double delta_rayleigh[];
+};
+layout(std430, binding = 5) buffer delta_mie_blk
+{
+    double delta_mie[];
+};
+layout(std430, binding = 6) buffer delta_fog_blk
+{
+    double delta_fog[];
+};
+layout(std430, binding = 7) readonly buffer ozone_blk
+{
+    double ozone[];
+};
 
 double sun_transmittance_corner(uint idx_a, double frac_a, uint idx_v, double frac_v, uint bin)
 {
@@ -174,6 +195,7 @@ void main()
                 altitude_prev = altitude_next;
             }
         }
+
         fog_step = fog_span_len / double(ATMOSPHERE_SCATTER_STEP_CUNT);
         radius_dist = sqrt(radius * radius + fog_start * fog_start + 2.0lf * radius * fog_start * mu);
         altitude_prev = radius_dist - planet_radius;
@@ -218,6 +240,7 @@ void main()
             }
         }
     }
+
     for (bin = 0u; bin < bin_cunt; bin++)
     {
         delta_rayleigh[base + bin] *= sun_irradiance[bin] * rayleigh[bin];

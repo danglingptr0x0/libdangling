@@ -1,8 +1,18 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define pressure(pos) pressure_ref.val[pos]
 
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 
-layout(std430, binding = 0) readonly buffer pressure_blk { double pressure[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref pressure_ref;
+};
 layout(std430, binding = 1) buffer batch_blk
 {
     uint seq;
@@ -36,11 +46,11 @@ void main()
     for (probe_idx = 0u; probe_idx < probe_cunt; probe_idx++)
     {
         uint base = corner[probe_idx];
-        double lo_val = pressure[base] + (pressure[base + 1u] - pressure[base]) * frac_x[probe_idx];
-        double hi_val = pressure[base + stride_y] + (pressure[base + stride_y + 1u] - pressure[base + stride_y]) * frac_x[probe_idx];
+        double lo_val = pressure(base) + (pressure(base + 1) - pressure(base)) * frac_x[probe_idx];
+        double hi_val = pressure(base + stride_y) + (pressure(base + stride_y + 1) - pressure(base + stride_y)) * frac_x[probe_idx];
         double front = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
-        lo_val = pressure[base + stride_z] + (pressure[base + stride_z + 1u] - pressure[base + stride_z]) * frac_x[probe_idx];
-        hi_val = pressure[base + stride_z + stride_y] + (pressure[base + stride_z + stride_y + 1u] - pressure[base + stride_z + stride_y]) * frac_x[probe_idx];
+        lo_val = pressure(base + stride_z) + (pressure(base + stride_z + 1) - pressure(base + stride_z)) * frac_x[probe_idx];
+        hi_val = pressure(base + stride_z + stride_y) + (pressure(base + stride_z + stride_y + 1) - pressure(base + stride_z + stride_y)) * frac_x[probe_idx];
         double back = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
         tap_ring[(seq - 1u) * 8u + probe_idx] = front + (back - front) * frac_z[probe_idx];
     }

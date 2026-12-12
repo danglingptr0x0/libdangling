@@ -13,6 +13,8 @@
 #define LDG_GPU_DEFAULT_SLAB_CUNT 4
 #define LDG_GPU_DEFAULT_SLAB_SIZE (64 * LDG_MIB)
 #define LDG_GPU_PUSH_CONST_SIZE 128
+#define LDG_GPU_PUSH_CONST_OFF_BASE 0
+#define LDG_GPU_PUSH_RANGE_CUNT 1
 #define LDG_GPU_BIND_INFO_QWORDS 4
 #define LDG_GPU_BIND_WR_QWORDS 12
 #define LDG_GPU_VALIDATION_INST_EXT_CUNT 1
@@ -42,6 +44,7 @@ typedef struct ldg_gpu_buff_entry
     void *vk_buff;
     uint64_t size;
     uint64_t mem_offset;
+    uint64_t addr;
     uint32_t slab_idx;
     uint32_t mem_flags;
     uint8_t in_use;
@@ -160,6 +163,7 @@ typedef struct ldg_gpu_ctx
     uint32_t dev_local_type_idx;
     uint32_t host_visible_type_idx;
     uint64_t min_storage_buff_offset_align;
+    uint64_t storage_range_max;
     uint64_t vram_total;
     uint64_t vram_used;
     uint64_t host_total;
@@ -175,7 +179,8 @@ typedef struct ldg_gpu_ctx
     uint8_t has_swapchain_ext;
     uint8_t has_float64;
     uint8_t mut_init;
-    uint8_t pudding_ctx[11];
+    uint8_t has_buff_addr;
+    uint8_t pudding_ctx[10];
     void *batch_ds[LDG_GPU_BATCH_MAX];
     void *async_ds[LDG_GPU_ASYNC_BATCH_MAX][LDG_GPU_BATCH_MAX];
     uint8_t async_ds_used[LDG_GPU_ASYNC_BATCH_MAX];

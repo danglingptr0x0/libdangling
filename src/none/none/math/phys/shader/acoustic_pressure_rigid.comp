@@ -1,11 +1,30 @@
 #version 460
+#extension GL_EXT_buffer_reference : require
+
+#define velocity(pos) velocity_ref.val[pos]
+#define pressure(pos) pressure_ref.val[pos]
+#define drive(pos) drive_ref.val[pos]
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) readonly buffer velocity_blk { double velocity[]; };
-layout(std430, binding = 1) buffer pressure_blk { double pressure[]; };
-layout(std430, binding = 2) readonly buffer mtl_blk { uint mtl_packed[]; };
-layout(std430, binding = 3) readonly buffer coeff_blk { double coeff[]; };
+layout(buffer_reference, std430, buffer_reference_align = 8) buffer field_ref
+{
+    double val[];
+};
+layout(push_constant, std430) uniform addr_blk
+{
+    layout(offset = 0) field_ref velocity_ref;
+    layout(offset = 8) field_ref pressure_ref;
+    layout(offset = 40) field_ref drive_ref;
+};
+layout(std430, binding = 2) readonly buffer mtl_blk
+{
+    uint mtl_packed[];
+};
+layout(std430, binding = 3) readonly buffer coeff_blk
+{
+    double coeff[];
+};
 layout(std430, binding = 4) readonly buffer param_blk
 {
     double spacing;
@@ -14,7 +33,6 @@ layout(std430, binding = 4) readonly buffer param_blk
     uint nz;
     uint pudding;
 };
-layout(std430, binding = 5) readonly buffer drive_blk { double drive[]; };
 
 const uint COEFF_STRIDE = 6u;
 const uint COEFF_CA = 3u;
@@ -40,8 +58,8 @@ void main()
     uint center = (idx_z * ny + idx_y) * nx + idx_x;
     uint row = mtl_get(center) * COEFF_STRIDE;
     double div_sum = 0.0;
-    div_sum = (velocity[center] - velocity[center - 1u]) / spacing;
-    div_sum += (velocity[cell_cunt + center] - velocity[cell_cunt + center - nx]) / spacing;
-    div_sum += (velocity[2u * cell_cunt + center] - velocity[2u * cell_cunt + center - plane]) / spacing;
-    pressure[center] = coeff[row + COEFF_CA] * pressure[center] + coeff[row + COEFF_CB] * (drive[center] - div_sum);
+    div_sum = (velocity(center) - velocity(center - 1)) / spacing;
+    div_sum += (velocity(cell_cunt + center) - velocity(cell_cunt + center - nx)) / spacing;
+    div_sum += (velocity(2 * cell_cunt + center) - velocity(2 * cell_cunt + center - plane)) / spacing;
+    pressure(center) = coeff[row + COEFF_CA] * pressure(center) + coeff[row + COEFF_CB] * (drive(center) - div_sum);
 }

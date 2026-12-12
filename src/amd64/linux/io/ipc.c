@@ -84,14 +84,23 @@ static uint32_t io_ipc_fd_flags_set(int32_t fd)
     return LDG_ERR_AOK;
 }
 
+static uint32_t io_ipc_peer_get(int32_t fd, ldg_io_ipc_peer_t *peer)
+{
+    socklen_t len = sizeof(ldg_io_ipc_peer_t);
+
+    if (LDG_UNLIKELY(getsockopt(fd, SOL_SOCKET, LDG_IO_IPC_OPT_PEER_CRED, peer, &len) != 0)) { return LDG_ERR_DENIED; }
+
+    if (LDG_UNLIKELY(len != sizeof(*peer))) { return LDG_ERR_DENIED; }
+
+    return LDG_ERR_AOK;
+}
+
 static uint32_t io_ipc_peer_ck(int32_t fd)
 {
     ldg_io_ipc_peer_t peer = LDG_STRUCT_ZERO_INIT;
-    socklen_t len = sizeof(ldg_io_ipc_peer_t);
+    uint32_t res = io_ipc_peer_get(fd, &peer);
 
-    if (LDG_UNLIKELY(getsockopt(fd, SOL_SOCKET, LDG_IO_IPC_OPT_PEER_CRED, &peer, &len) != 0)) { return LDG_ERR_DENIED; }
-
-    if (LDG_UNLIKELY(len != sizeof(ldg_io_ipc_peer_t))) { return LDG_ERR_DENIED; }
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     if (LDG_UNLIKELY(peer.uid != (uint32_t)geteuid() && peer.uid != LDG_IO_IPC_UID_ROOT)) { return LDG_ERR_DENIED; }
 
@@ -116,6 +125,64 @@ static uint32_t io_ipc_wait(int32_t fd, uint64_t timeout_ms)
     if (ready == 0 || errno == EINTR) { return LDG_ERR_TIMEOUT; }
 
     return LDG_ERR_IO_RD;
+}
+
+uint32_t ldg_io_ipc_proc_info_get(const ldg_io_ipc_t *ipc, ldg_io_ipc_proc_info_t *out)
+{
+    ldg_io_ipc_peer_t peer = LDG_STRUCT_ZERO_INIT;
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!ipc || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out = (ldg_io_ipc_proc_info_t)LDG_STRUCT_ZERO_INIT;
+    if (LDG_UNLIKELY(!ipc->live || ipc->listening || ipc->handle == LDG_IO_IPC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    res = io_ipc_peer_get((int32_t)ipc->handle, &peer);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    out->uid = peer.uid;
+    out->gid = peer.gid;
+    out->pid = peer.pid;
+    return LDG_ERR_AOK;
+}
+
+uint8_t ldg_io_ipc_uid_eq_is(const ldg_io_ipc_t *ipc)
+{
+    ldg_io_ipc_proc_info_t info = LDG_STRUCT_ZERO_INIT;
+    uint32_t res = ldg_io_ipc_proc_info_get(ipc, &info);
+
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return (uint8_t)res; }
+
+    return info.uid == (uint32_t)geteuid();
+}
+
+uint32_t ldg_io_ipc_poll(const ldg_io_ipc_t *ipc, uint32_t cunt, uint64_t timeout, uint8_t *ready)
+{
+    struct pollfd watch[LDG_IO_IPC_POLL_MAX] = LDG_ARR_ZERO_INIT;
+    uint32_t idx = 0;
+    int32_t got = 0;
+
+    if (LDG_UNLIKELY(!ipc || !ready)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(cunt == 0 || cunt > LDG_IO_IPC_POLL_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    for (idx = 0; idx < cunt; idx++) { ready[idx] = LDG_TRUTH_FALSE; }
+    for (idx = 0; idx < cunt; idx++)
+    {
+        if (LDG_UNLIKELY(!ipc[idx].live || ipc[idx].handle == LDG_IO_IPC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+        watch[idx].fd = (int32_t)ipc[idx].handle;
+        watch[idx].events = POLLIN;
+    }
+
+    got = poll(watch, cunt, (int32_t)(timeout > INT32_MAX ? INT32_MAX : timeout));
+    if (got == 0) { return LDG_ERR_TIMEOUT; }
+
+    if (LDG_UNLIKELY(got < 0)) { return errno == EINTR ? LDG_ERR_INTERRUPTED : LDG_ERR_IO_RD; }
+
+    for (idx = 0; idx < cunt; idx++) { if (LDG_UNLIKELY(watch[idx].revents & POLLNVAL)) { return LDG_ERR_NOT_INIT; } }
+    for (idx = 0; idx < cunt; idx++) { ready[idx] = (watch[idx].revents & (POLLIN | POLLHUP | POLLERR)) != 0; }
+    return LDG_ERR_AOK;
 }
 
 static void io_ipc_list_ln_take(const char *ln, uint64_t len, const char *prefix, uint64_t prefix_len, ldg_io_ipc_name_t *out, uint64_t cap, uint64_t *cunt)

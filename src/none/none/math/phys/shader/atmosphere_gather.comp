@@ -31,16 +31,46 @@ layout(std430, binding = 0) readonly buffer param_blk
     uint view_sun_cunt;
     uint flag0;
 };
-layout(std430, binding = 1) readonly buffer rayleigh_blk { double rayleigh[]; };
-layout(std430, binding = 2) readonly buffer albedo_blk { double albedo[]; };
-layout(std430, binding = 3) readonly buffer transmittance_blk { double transmittance[]; };
-layout(std430, binding = 4) readonly buffer delta_rayleigh_blk { double delta_rayleigh[]; };
-layout(std430, binding = 5) readonly buffer delta_mie_blk { double delta_mie[]; };
-layout(std430, binding = 6) readonly buffer delta_fog_blk { double delta_fog[]; };
-layout(std430, binding = 7) readonly buffer delta_prev_blk { double delta_prev[]; };
-layout(std430, binding = 8) readonly buffer delta_irradiance_blk { double delta_irradiance[]; };
-layout(std430, binding = 9) buffer gather_blk { double gather[]; };
-layout(std430, binding = 10) readonly buffer dirs_blk { double dirs[]; };
+layout(std430, binding = 1) readonly buffer rayleigh_blk
+{
+    double rayleigh[];
+};
+layout(std430, binding = 2) readonly buffer albedo_blk
+{
+    double albedo[];
+};
+layout(std430, binding = 3) readonly buffer transmittance_blk
+{
+    double transmittance[];
+};
+layout(std430, binding = 4) readonly buffer delta_rayleigh_blk
+{
+    double delta_rayleigh[];
+};
+layout(std430, binding = 5) readonly buffer delta_mie_blk
+{
+    double delta_mie[];
+};
+layout(std430, binding = 6) readonly buffer delta_fog_blk
+{
+    double delta_fog[];
+};
+layout(std430, binding = 7) readonly buffer delta_prev_blk
+{
+    double delta_prev[];
+};
+layout(std430, binding = 8) readonly buffer delta_irradiance_blk
+{
+    double delta_irradiance[];
+};
+layout(std430, binding = 9) buffer gather_blk
+{
+    double gather[];
+};
+layout(std430, binding = 10) readonly buffer dirs_blk
+{
+    double dirs[];
+};
 
 void quad_setup(uint idx0, uint idx1, uint idx2, uint idx3, double f0, double f1, double f2, double f3, out uint cbase[16], out double cweight[16])
 {
@@ -109,6 +139,7 @@ void main()
     sun_lim = sqrt(sun_lim);
     if (sin_view < LDG_ATMOSPHERE_EPS) { sun_x = sun_lim; }
     else { sun_x = (nu - mu * mu_s) / sin_view; }
+
     if (sun_x > sun_lim) { sun_x = sun_lim; }
 
     if (sun_x < 0.0lf - sun_lim) { sun_x = 0.0lf - sun_lim; }
@@ -192,6 +223,7 @@ void main()
                 atmosphere_axis(altitude, 0.0lf, thickness, altitude_cunt, trans_idx_a, trans_frac_a);
                 atmosphere_axis(cos_polar, 0.0lf - 1.0lf, 2.0lf, view_cunt, trans_idx_v, trans_frac_v);
             }
+
             phase_rayleigh = atmosphere_rayleigh_phase(nu_view);
             phase_mie = atmosphere_mie_phase(mie_anisotropy, nu_view);
             phase_fog = atmosphere_mie_phase(fog_anisotropy, nu_view);
@@ -216,6 +248,7 @@ void main()
                     }
                     incoming = corner_r * atmosphere_rayleigh_phase(nu_sun) + corner_m * atmosphere_mie_phase(mie_anisotropy, nu_sun) + corner_f * atmosphere_mie_phase(fog_anisotropy, nu_sun);
                 }
+
                 if (ground_hit != 0u) { incoming += trans_corner(trans_idx_a, trans_frac_a, trans_idx_v, trans_frac_v, bin) * (albedo[bin] / LDG_ATMOSPHERE_PI) * ground_irr(mu_s_ground, bin); }
 
                 gather[base + bin] += (rayleigh[bin] * density_rayleigh * phase_rayleigh + mie_scatter * density_mie * phase_mie + fog_scatter * density_fog * phase_fog) * incoming * weight;

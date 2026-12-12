@@ -81,8 +81,9 @@ typedef enum ldg_sys_notify_level
     LDG_SYS_NOTIFY_LEVEL_CRIT
 } ldg_sys_notify_level_t;
 
-LDG_EXPORT uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level);
-LDG_EXPORT uint32_t ldg_sys_notify_close(void);
+LDG_EXPORT uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out_id);
+LDG_EXPORT uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level);
+LDG_EXPORT uint32_t ldg_sys_notify_close(uint64_t id);
 LDG_EXPORT uint32_t ldg_sys_notify_icon_set(const char *path);
 LDG_EXPORT uint32_t ldg_sys_notify_tray_icon_set(const char *path);
 LDG_EXPORT uint32_t ldg_sys_notify_tip_set(const char *tip);

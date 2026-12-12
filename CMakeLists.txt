@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(dangling VERSION 9.0.1 LANGUAGES C ASM_NASM)
+project(dangling VERSION 10.0.0 LANGUAGES C ASM_NASM)
 
 list(APPEND CMAKE_MODULE_PATH "$ENV{HOME}/.config/cmake")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -93,6 +93,15 @@ set(LDG_OPT_SOURCES "")
 set(LDG_OPT_INCLUDE_DIRS "")
 set(LDG_OPT_LIBRARIES "")
 set(LDG_OPT_DEFINES "")
+
+if(LDG_PLATFORM STREQUAL "linux")
+    pkg_check_modules(LDG_SYS_WINDOW_XCB REQUIRED xcb)
+    list(APPEND LDG_OPT_INCLUDE_DIRS ${LDG_SYS_WINDOW_XCB_INCLUDE_DIRS})
+    if(LDG_ARCH STREQUAL "amd64")
+        pkg_check_modules(LDG_SYS_BUS REQUIRED IMPORTED_TARGET libsystemd>=245)
+        list(APPEND LDG_OPT_LIBRARIES PkgConfig::LDG_SYS_BUS)
+    endif()
+endif()
 
 if(LDG_WITH_NET)
     if(LDG_PLATFORM STREQUAL "windows")
@@ -198,7 +207,12 @@ if(LDG_PLATFORM STREQUAL "windows")
     if(NOT LDG_WINRT_INCLUDE_DIR OR NOT EXISTS "${LDG_WINRT_INCLUDE_DIR}/windows.media.control.h")
         message(FATAL_ERROR "windows target needs the Windows SDK winrt headers for system media control; set LDG_WINRT_INCLUDE_DIR to the directory holding windows.media.control.h")
     endif()
-    list(APPEND LDG_OPT_INCLUDE_DIRS ${LDG_WINRT_INCLUDE_DIR})
+    if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        # GCC needs MinGW's roapi.h before the SDK copy, which embeds a pragma inside an enum.
+        set_property(SOURCE ${LDG_PLATFORM_DIR}/sys/media.c APPEND PROPERTY COMPILE_OPTIONS -idirafter "${LDG_WINRT_INCLUDE_DIR}")
+    else()
+        list(APPEND LDG_OPT_INCLUDE_DIRS ${LDG_WINRT_INCLUDE_DIR})
+    endif()
     list(APPEND LDG_OPT_LIBRARIES runtimeobject ole32)
     message(STATUS "sys: media control via winrt; sdk: ${LDG_WINRT_INCLUDE_DIR}")
 endif()
@@ -229,7 +243,7 @@ if(LDG_WITH_GPU)
         if(NOT LDG_GLSLANG)
             message(FATAL_ERROR "LDG_WITH_GPU=ON with vulkan found needs glslangValidator on PATH for the embedded compute kernels")
         endif()
-        set(LDG_SPIRV_NAME_LIST em_electric_rigid em_magnetic_rigid em_electric_cpml em_magnetic_cpml acoustic_prime vol_pack slice_pack atmosphere_transmittance atmosphere_single atmosphere_order atmosphere_gather atmosphere_irradiance atmosphere_cum atmosphere_vol acoustic_velocity acoustic_pressure acoustic_velocity_rigid acoustic_pressure_rigid acoustic_drive_clear acoustic_src_deposit acoustic_tap acoustic_vol_pack acoustic_slice_pack em_port_tap)
+        set(LDG_SPIRV_NAME_LIST em_electric_rigid em_magnetic_rigid em_electric_cpml em_magnetic_cpml acoustic_prime vol_pack slice_pack atmosphere_transmittance atmosphere_single atmosphere_order atmosphere_gather atmosphere_irradiance atmosphere_cum atmosphere_vol acoustic_velocity acoustic_pressure acoustic_velocity_rigid acoustic_pressure_rigid acoustic_drive_clear acoustic_src_deposit acoustic_tap acoustic_vol_pack acoustic_slice_pack em_port_tap em_sheet_prep em_sheet_commit em_sheet_flux em_sheet_flux_apply)
         set(LDG_SPIRV_DIR ${CMAKE_BINARY_DIR}/spirv)
         file(MAKE_DIRECTORY ${LDG_SPIRV_DIR})
         set(LDG_SPIRV_EMBED_BODY "#include <stdint.h>\n\n")
@@ -320,6 +334,7 @@ set(LDG_SOURCES
         src/none/none/proto/emiru.c
         src/none/none/proto/emiemi.c
         src/none/none/proto/cw.c
+        src/none/none/proto/kb.c
         src/none/none/arch/dangcsa/dangcsa.c
         src/none/none/arch/dangcsa/dlu.c
         src/none/none/arch/dangcsa/trace.c
@@ -448,6 +463,11 @@ if(NOT LDG_ARCH STREQUAL "i386")
 endif()
 if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
     list(APPEND LDG_SOURCES
+        src/none/none/store/disk.c
+        src/amd64/none/store/crc.c
+        src/none/none/store/table.c
+        src/none/none/store/journal.c
+        ${LDG_PLATFORM_DIR}/store/disk.c
         ${LDG_PLATFORM_DIR}/thread/sync.c
         ${LDG_PLATFORM_DIR}/thread/pool.c
         ${LDG_PLATFORM_DIR}/thread/spsc.c
@@ -486,10 +506,17 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         ${LDG_PLATFORM_DIR}/thread/ref.c
         ${LDG_PLATFORM_DIR}/thread/trap.c
     )
-    if(LDG_PLATFORM STREQUAL "windows")
-        list(APPEND LDG_SOURCES ${LDG_PLATFORM_DIR}/sys/media.c)
-    else()
+    set_source_files_properties(src/amd64/none/store/crc.c PROPERTIES COMPILE_OPTIONS "-msse4.2")
+    if(LDG_PLATFORM STREQUAL "linux")
+        list(APPEND LDG_SOURCES
+            ${LDG_PLATFORM_DIR}/sys/media/media.c
+            ${LDG_PLATFORM_DIR}/sys/media/browser.c
+            ${LDG_PLATFORM_DIR}/sys/media/props.c
+            ${LDG_PLATFORM_DIR}/sys/secret.c
+        )
         set_source_files_properties(${LDG_PLATFORM_DIR}/thread/sync.c ${LDG_PLATFORM_DIR}/sys/guard.c ${LDG_PLATFORM_DIR}/thread/ref.c ${LDG_PLATFORM_DIR}/thread/trap.c PROPERTIES COMPILE_OPTIONS "-Wno-disabled-macro-expansion")
+    else()
+        list(APPEND LDG_SOURCES ${LDG_PLATFORM_DIR}/sys/media.c)
     endif()
 elseif(LDG_PLATFORM STREQUAL "DANGLING")
     list(APPEND LDG_SOURCES
@@ -713,6 +740,9 @@ endif()
 
 if(LDG_PLATFORM STREQUAL "windows")
     string(APPEND LDG_PC_LIBS " -lkernel32 -lbcrypt -lws2_32 -liphlpapi -ladvapi32 -lshell32 -luser32 -lruntimeobject -lole32 -lsetupapi -lhid -lwinmm")
+endif()
+if(LDG_SYS_BUS_FOUND)
+    string(APPEND LDG_PC_LIBS " -lsystemd")
 endif()
 
 configure_file(

@@ -61,13 +61,13 @@ static uint32_t io_ipc_path_build(const char *name, char *out)
     return ldg_str_fmt(out, LDG_IO_IPC_PIPE_PATH_CAP, &path_len, LDG_IO_IPC_PIPE_FMT, name);
 }
 
-static uint32_t io_ipc_user_get(ldg_io_ipc_user_t *out)
+static uint32_t io_ipc_user_get(HANDLE proc, ldg_io_ipc_user_t *out)
 {
     HANDLE tok = 0x0;
     DWORD need = 0;
     uint32_t ret = LDG_ERR_AOK;
 
-    if (LDG_UNLIKELY(!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok))) { return LDG_ERR_DENIED; }
+    if (LDG_UNLIKELY(!OpenProcessToken(proc, TOKEN_QUERY, &tok))) { return LDG_ERR_DENIED; }
 
     if (LDG_UNLIKELY(!GetTokenInformation(tok, TokenUser, out, sizeof(ldg_io_ipc_user_t), &need))) { ret = LDG_ERR_DENIED; }
 
@@ -99,7 +99,7 @@ static uint32_t io_ipc_instance_create(const char *path, uint8_t first, HANDLE *
 
     *out = INVALID_HANDLE_VALUE;
 
-    ret = io_ipc_user_get(&user);
+    ret = io_ipc_user_get(GetCurrentProcess(), &user);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(!InitializeAcl(&acl.acl, sizeof(ldg_io_ipc_acl_t), ACL_REVISION))) { return LDG_ERR_DENIED; }
@@ -139,7 +139,7 @@ static uint32_t io_ipc_owner_ck(HANDLE pipe)
     PSID owner = 0x0;
     uint32_t ret = 0;
 
-    ret = io_ipc_user_get(&user);
+    ret = io_ipc_user_get(GetCurrentProcess(), &user);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(GetSecurityInfo(pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner, 0x0, 0x0, 0x0, &desc) != ERROR_SUCCESS)) { return LDG_ERR_DENIED; }
@@ -202,12 +202,32 @@ uint32_t ldg_io_ipc_listen(const char *name, ldg_io_ipc_t *out)
     return ldg_str_rbrcpy(out->name, name, LDG_IO_IPC_NAME_MAX);
 }
 
+static uint32_t io_ipc_listener_poll(HANDLE pipe)
+{
+    DWORD code = 0;
+
+    if (ConnectNamedPipe(pipe, 0x0)) { return LDG_ERR_WOULD_BLOCK; }
+
+    code = GetLastError();
+    if (code == ERROR_PIPE_CONNECTED) { return LDG_ERR_AOK; }
+
+    if (code == ERROR_PIPE_LISTENING || code == ERROR_PIPE_NOT_CONNECTED) { return LDG_ERR_WOULD_BLOCK; }
+
+    if (code == ERROR_NO_DATA || code == ERROR_BROKEN_PIPE)
+    {
+        if (LDG_UNLIKELY(!DisconnectNamedPipe(pipe))) { return LDG_ERR_IO_CLOSE; }
+
+        return LDG_ERR_WOULD_BLOCK;
+    }
+
+    return LDG_ERR_IO_OPEN;
+}
+
 uint32_t ldg_io_ipc_accept(ldg_io_ipc_t *listener, ldg_io_ipc_t *out)
 {
     char path[LDG_IO_IPC_PIPE_PATH_CAP] = LDG_ARR_ZERO_INIT;
     HANDLE pipe = INVALID_HANDLE_VALUE;
     HANDLE next = INVALID_HANDLE_VALUE;
-    DWORD code = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!listener || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -219,21 +239,8 @@ uint32_t ldg_io_ipc_accept(ldg_io_ipc_t *listener, ldg_io_ipc_t *out)
 
     pipe = (HANDLE)(uintptr_t)listener->handle;
 
-    if (!ConnectNamedPipe(pipe, 0x0))
-    {
-        code = GetLastError();
-
-        if (code == ERROR_PIPE_LISTENING) { return LDG_ERR_WOULD_BLOCK; }
-
-        if (code == ERROR_NO_DATA)
-        {
-            if (LDG_UNLIKELY(!DisconnectNamedPipe(pipe))) { return LDG_ERR_IO_CLOSE; }
-
-            return LDG_ERR_WOULD_BLOCK;
-        }
-
-        if (code != ERROR_PIPE_CONNECTED) { return LDG_ERR_IO_OPEN; }
-    }
+    ret = io_ipc_listener_poll(pipe);
+    if (ret != LDG_ERR_AOK) { return ret; }
 
     ret = io_ipc_path_build(listener->name, path);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -292,6 +299,105 @@ uint32_t ldg_io_ipc_connect(const char *name, ldg_io_ipc_t *out)
     out->live = LDG_TRUTH_TRUE;
 
     return ldg_str_rbrcpy(out->name, name, LDG_IO_IPC_NAME_MAX);
+}
+
+uint32_t ldg_io_ipc_proc_info_get(const ldg_io_ipc_t *ipc, ldg_io_ipc_proc_info_t *out)
+{
+    HANDLE pipe = 0x0;
+    DWORD flags = 0;
+    ULONG pid = 0;
+
+    if (LDG_UNLIKELY(!ipc || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out = (ldg_io_ipc_proc_info_t)LDG_STRUCT_ZERO_INIT;
+    if (LDG_UNLIKELY(!ipc->live || ipc->listening || ipc->handle == LDG_IO_IPC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    pipe = (HANDLE)(uintptr_t)ipc->handle;
+    if (LDG_UNLIKELY(!GetNamedPipeInfo(pipe, &flags, 0x0, 0x0, 0x0))) { return LDG_ERR_IO_RD; }
+
+    if (flags & PIPE_SERVER_END) { if (LDG_UNLIKELY(!GetNamedPipeClientProcessId(pipe, &pid))) { return LDG_ERR_IO_RD; } }
+    else if (LDG_UNLIKELY(!GetNamedPipeServerProcessId(pipe, &pid))) { return LDG_ERR_IO_RD; }
+
+    if (LDG_UNLIKELY(!pid)) { return LDG_ERR_NOT_FOUND; }
+
+    out->uid = UINT32_MAX;
+    out->gid = UINT32_MAX;
+    out->pid = pid;
+    return LDG_ERR_AOK;
+}
+
+uint8_t ldg_io_ipc_uid_eq_is(const ldg_io_ipc_t *ipc)
+{
+    ldg_io_ipc_proc_info_t info = LDG_STRUCT_ZERO_INIT;
+    ldg_io_ipc_user_t user = LDG_STRUCT_ZERO_INIT;
+    ldg_io_ipc_user_t peer = LDG_STRUCT_ZERO_INIT;
+    HANDLE proc = 0x0;
+    uint32_t res = ldg_io_ipc_proc_info_get(ipc, &info);
+
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return (uint8_t)res; }
+
+    proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, info.pid);
+    if (LDG_UNLIKELY(!proc)) { return GetLastError() == ERROR_INVALID_PARAMETER ? LDG_ERR_NOT_FOUND : LDG_ERR_DENIED; }
+
+    res = io_ipc_user_get(proc, &peer);
+    if (LDG_UNLIKELY(!CloseHandle(proc)) && res == LDG_ERR_AOK) { res = LDG_ERR_IO_CLOSE; }
+
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return (uint8_t)res; }
+
+    res = io_ipc_user_get(GetCurrentProcess(), &user);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return (uint8_t)res; }
+
+    return EqualSid(user.tok.User.Sid, peer.tok.User.Sid) != FALSE;
+}
+
+uint32_t ldg_io_ipc_poll(const ldg_io_ipc_t *ipc, uint32_t cunt, uint64_t timeout, uint8_t *ready)
+{
+    HANDLE pipe = 0x0;
+    DWORD avail = 0;
+    DWORD code = 0;
+    uint64_t start = 0;
+    uint32_t idx = 0;
+    uint32_t res = 0;
+    uint8_t any = 0;
+
+    if (LDG_UNLIKELY(!ipc || !ready)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(cunt == 0 || cunt > LDG_IO_IPC_POLL_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    for (idx = 0; idx < cunt; idx++) { ready[idx] = LDG_TRUTH_FALSE; }
+    for (idx = 0; idx < cunt; idx++) { if (LDG_UNLIKELY(!ipc[idx].live || ipc[idx].handle == LDG_IO_IPC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; } }
+    if (timeout > INT32_MAX) { timeout = INT32_MAX; }
+
+    start = GetTickCount64();
+    for (;;)
+    {
+        for (idx = 0; idx < cunt; idx++)
+        {
+            pipe = (HANDLE)(uintptr_t)ipc[idx].handle;
+            if (ipc[idx].listening)
+            {
+                res = io_ipc_listener_poll(pipe);
+                if (LDG_UNLIKELY(res != LDG_ERR_AOK && res != LDG_ERR_WOULD_BLOCK)) { return res; }
+
+                ready[idx] = res == LDG_ERR_AOK;
+            }
+            else if (PeekNamedPipe(pipe, 0x0, 0, 0x0, &avail, 0x0)) { ready[idx] = avail != 0; }
+            else
+            {
+                code = GetLastError();
+                if (LDG_UNLIKELY(code != ERROR_BROKEN_PIPE && code != ERROR_PIPE_NOT_CONNECTED && code != ERROR_NO_DATA)) { return LDG_ERR_IO_RD; }
+
+                ready[idx] = LDG_TRUTH_TRUE;
+            }
+
+            any |= ready[idx];
+        }
+        if (any) { return LDG_ERR_AOK; }
+
+        if (GetTickCount64() - start >= timeout) { return LDG_ERR_TIMEOUT; }
+
+        Sleep(LDG_IO_IPC_WAIT_NAP_MS);
+    }
 }
 
 uint32_t ldg_io_ipc_peek(ldg_io_ipc_t *ipc, uint64_t *out_avail)
