@@ -110,7 +110,7 @@ static void input_kitty_reply_take(ldg_term_input_t *input, const uint8_t *seq, 
     }
 
     input->reply_seen = LDG_TRUTH_TRUE;
-    input->release_report = ((flags & LDG_TERM_VT_KBD_EVENT_TYPE) != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+    input->release_report = ((flags & LDG_TERM_VT_KB_EVENT_TYPE) != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 }
 
 static void input_win32_seen_take(ldg_term_input_t *input, const uint8_t *seq, uint64_t len)

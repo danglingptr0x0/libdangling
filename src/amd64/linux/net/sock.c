@@ -1,8 +1,10 @@
 #include <stdint.h>
 #include <sys/types.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <arpa/inet.h>
 #include <netdb.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -26,6 +28,11 @@
 #define LDG_NET_SOCK_LINGER_SPAN_NONE 0
 #define LDG_NET_SOCK_DRAIN_CAP 512
 #define LDG_NET_SOCK_OPT_ON 1
+#define LDG_NET_SOCK_SPAN_NONE 0
+#define LDG_NET_SOCK_PORT_ANY 0
+#define LDG_NET_SOCK_IOV_CUNT 1
+#define LDG_NET_SOCK_DATAGRAM_MAX 65507
+#define LDG_NET_SOCK_POLL_NONE 0
 
 static void sock_port_str_set(uint16_t port, char *out)
 {
@@ -69,6 +76,32 @@ static uint32_t sock_errno_map(int32_t code, uint32_t fallback)
     if (code == ETIMEDOUT) { return LDG_ERR_NET_TIMEOUT; }
 
     return fallback;
+}
+
+static void sock_out_clear(ldg_net_sock_t *out)
+{
+    out->handle = LDG_NET_SOCK_HANDLE_NONE;
+    out->wr_total = 0;
+    out->rd_total = 0;
+    out->live = LDG_TRUTH_FALSE;
+    out->listening = LDG_TRUTH_FALSE;
+    out->datagram = LDG_TRUTH_FALSE;
+    out->pending = LDG_TRUTH_FALSE;
+    out->wr_closed = LDG_TRUTH_FALSE;
+}
+
+static uint32_t sock_fd_drop(int32_t fd, uint32_t ret)
+{
+    if (close(fd) != 0 && ret == LDG_ERR_AOK) { return LDG_ERR_IO_CLOSE; }
+
+    return ret;
+}
+
+static void sock_peer_set(uint32_t addr, uint16_t port, struct sockaddr_in *out)
+{
+    out->sin_family = AF_INET;
+    out->sin_port = htons(port);
+    out->sin_addr.s_addr = htonl(addr);
 }
 
 static uint8_t sock_nonblock_set(int32_t fd)
@@ -226,6 +259,9 @@ static uint32_t sock_handle_release(ldg_net_sock_t *sock, uint8_t rst, uint32_t 
 
     sock->handle = LDG_NET_SOCK_HANDLE_NONE;
     sock->live = LDG_TRUTH_FALSE;
+    sock->datagram = LDG_TRUTH_FALSE;
+    sock->pending = LDG_TRUTH_FALSE;
+    sock->wr_closed = LDG_TRUTH_FALSE;
 
     return ret;
 }
@@ -251,11 +287,7 @@ uint32_t ldg_net_sock_open(const char *host, uint16_t port, uint64_t timeout, ld
 
     if (LDG_UNLIKELY(!host || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    out->handle = LDG_NET_SOCK_HANDLE_NONE;
-    out->wr_total = 0;
-    out->rd_total = 0;
-    out->live = LDG_TRUTH_FALSE;
-    out->listening = LDG_TRUTH_FALSE;
+    sock_out_clear(out);
 
     sock_port_str_set(port, port_str);
 
@@ -297,7 +329,7 @@ uint32_t ldg_net_sock_close(ldg_net_sock_t *sock, uint64_t timeout)
 
     if (sock->handle == LDG_NET_SOCK_HANDLE_NONE) { return LDG_ERR_NOT_INIT; }
 
-    if (sock->listening == LDG_TRUTH_TRUE)
+    if (sock->listening == LDG_TRUTH_TRUE || sock->datagram == LDG_TRUTH_TRUE || sock->pending == LDG_TRUTH_TRUE)
     {
         sock->listening = LDG_TRUTH_FALSE;
         return sock_handle_release(sock, LDG_TRUTH_FALSE, LDG_ERR_AOK);
@@ -306,7 +338,14 @@ uint32_t ldg_net_sock_close(ldg_net_sock_t *sock, uint64_t timeout)
     ret = ldg_time_monotonic_get(&start);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return sock_handle_release(sock, LDG_TRUTH_TRUE, ret); }
 
-    if (shutdown((int32_t)sock->handle, SHUT_WR) != 0) { return sock_handle_release(sock, LDG_TRUTH_TRUE, sock_errno_map((int32_t)errno, LDG_ERR_NET_CONN)); }
+    if (sock->wr_closed != LDG_TRUTH_TRUE && shutdown((int32_t)sock->handle, SHUT_WR) != 0)
+    {
+        code = (int32_t)errno;
+
+        if (code == ENOTCONN) { return sock_handle_release(sock, LDG_TRUTH_FALSE, LDG_ERR_AOK); }
+
+        return sock_handle_release(sock, LDG_TRUTH_TRUE, sock_errno_map(code, LDG_ERR_NET_CONN));
+    }
 
     while (ret == LDG_ERR_AOK)
     {
@@ -332,29 +371,35 @@ uint32_t ldg_net_sock_close(ldg_net_sock_t *sock, uint64_t timeout)
     return sock_handle_release(sock, LDG_TRUTH_TRUE, ret);
 }
 
-uint32_t ldg_net_sock_wr(ldg_net_sock_t *sock, const ldg_byte_t *src, uint64_t len, uint64_t timeout, uint64_t *bytes_wr)
+uint32_t ldg_net_sock_wr(ldg_net_sock_t *sock, const ldg_byte_t *src, uint64_t len, uint64_t timeout, uint64_t *out)
 {
     uint64_t start = 0;
     int64_t xfer = 0;
     int32_t code = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!sock || !src || !bytes_wr)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!sock || !src || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    *bytes_wr = 0;
+    *out = 0;
 
     if (LDG_UNLIKELY(sock->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(sock->datagram == LDG_TRUTH_TRUE || sock->listening == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (sock->pending == LDG_TRUTH_TRUE) { return LDG_ERR_AGAIN; }
+
+    if (sock->wr_closed == LDG_TRUTH_TRUE) { return LDG_ERR_CLOSED; }
 
     ret = ldg_time_monotonic_get(&start);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    while (*bytes_wr < len)
+    while (*out < len)
     {
-        xfer = (int64_t)send((int32_t)sock->handle, src + *bytes_wr, len - *bytes_wr, MSG_NOSIGNAL);
+        xfer = (int64_t)send((int32_t)sock->handle, src + *out, len - *out, MSG_NOSIGNAL);
 
         if (xfer >= 0)
         {
-            *bytes_wr += (uint64_t)xfer;
+            *out += (uint64_t)xfer;
             sock->wr_total += (uint64_t)xfer;
             continue;
         }
@@ -370,24 +415,31 @@ uint32_t ldg_net_sock_wr(ldg_net_sock_t *sock, const ldg_byte_t *src, uint64_t l
         if (code != EAGAIN && code != EWOULDBLOCK && code != EINTR) { return sock_errno_map(code, LDG_ERR_NET_SEND); }
 
         ret = sock_ready_wait((int32_t)sock->handle, (int16_t)POLLOUT, start, timeout, LDG_ERR_NET_SEND);
+
+        if (ret == LDG_ERR_TIMEOUT && timeout == LDG_NET_SOCK_SPAN_NONE) { return (*out > 0) ? LDG_ERR_AOK : LDG_ERR_WOULD_BLOCK; }
+
         if (ret != LDG_ERR_AOK) { return ret; }
     }
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_net_sock_rd(ldg_net_sock_t *sock, ldg_byte_t *dst, uint64_t cap, uint64_t timeout, uint64_t *bytes_rd)
+uint32_t ldg_net_sock_rd(ldg_net_sock_t *sock, ldg_byte_t *dst, uint64_t cap, uint64_t timeout, uint64_t *out)
 {
     uint64_t start = 0;
     int64_t xfer = 0;
     int32_t code = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!sock || !dst || !bytes_rd)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!sock || !dst || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    *bytes_rd = 0;
+    *out = 0;
 
     if (LDG_UNLIKELY(sock->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(sock->datagram == LDG_TRUTH_TRUE || sock->listening == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (sock->pending == LDG_TRUTH_TRUE) { return LDG_ERR_AGAIN; }
 
     if (cap == 0) { return LDG_ERR_AOK; }
 
@@ -400,7 +452,7 @@ uint32_t ldg_net_sock_rd(ldg_net_sock_t *sock, ldg_byte_t *dst, uint64_t cap, ui
 
         if (xfer > 0)
         {
-            *bytes_rd = (uint64_t)xfer;
+            *out = (uint64_t)xfer;
             sock->rd_total += (uint64_t)xfer;
             return LDG_ERR_AOK;
         }
@@ -423,6 +475,8 @@ uint32_t ldg_net_sock_rd(ldg_net_sock_t *sock, ldg_byte_t *dst, uint64_t cap, ui
 
         ret = sock_ready_wait((int32_t)sock->handle, (int16_t)POLLIN, start, timeout, LDG_ERR_NET_RECV);
     }
+
+    if (ret == LDG_ERR_TIMEOUT && timeout == LDG_NET_SOCK_SPAN_NONE) { return LDG_ERR_WOULD_BLOCK; }
 
     return ret;
 }
@@ -492,11 +546,7 @@ uint32_t ldg_net_sock_listen(const char *addr, uint16_t port, ldg_net_sock_t *ou
 
     if (LDG_UNLIKELY(!addr || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    out->handle = LDG_NET_SOCK_HANDLE_NONE;
-    out->wr_total = 0;
-    out->rd_total = 0;
-    out->live = LDG_TRUTH_FALSE;
-    out->listening = LDG_TRUTH_FALSE;
+    sock_out_clear(out);
 
     sock_port_str_set(port, port_str);
 
@@ -537,11 +587,7 @@ uint32_t ldg_net_sock_accept(ldg_net_sock_t *listener, uint64_t timeout, ldg_net
 
     if (LDG_UNLIKELY(!listener || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    out->handle = LDG_NET_SOCK_HANDLE_NONE;
-    out->wr_total = 0;
-    out->rd_total = 0;
-    out->live = LDG_TRUTH_FALSE;
-    out->listening = LDG_TRUTH_FALSE;
+    sock_out_clear(out);
 
     if (LDG_UNLIKELY(listener->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
 
@@ -613,6 +659,291 @@ uint32_t ldg_net_sock_wait(const ldg_net_sock_t *sock, uint32_t cunt, uint64_t t
     }
 
     for (idx = 0; idx < cunt; idx++) { if (pfd[idx].revents != 0) { ready[idx] = LDG_TRUTH_TRUE; } }
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_sock_conn_open(uint32_t addr, uint16_t port, ldg_net_sock_t *out)
+{
+    struct sockaddr_in peer = LDG_STRUCT_ZERO_INIT;
+    int32_t fd = LDG_NET_SOCK_FD_INVALID;
+    int32_t nodelay = LDG_NET_SOCK_OPT_ON;
+    int32_t code = 0;
+
+    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    sock_out_clear(out);
+
+    if (LDG_UNLIKELY(port == LDG_NET_SOCK_PORT_ANY)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    sock_peer_set(addr, port, &peer);
+
+    fd = (int32_t)socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_TCP);
+
+    if (fd < 0) { return LDG_ERR_NET_CONN; }
+
+    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &nodelay, (socklen_t)sizeof(nodelay)) < 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
+
+    if (connect(fd, (const struct sockaddr *)(const void *)&peer, (socklen_t)sizeof(peer)) == 0)
+    {
+        out->handle = (uint64_t)fd;
+        out->live = LDG_TRUTH_TRUE;
+        return LDG_ERR_AOK;
+    }
+
+    code = (int32_t)errno;
+
+    if (code != EINPROGRESS) { return sock_fd_drop(fd, sock_errno_map(code, LDG_ERR_NET_CONN)); }
+
+    out->handle = (uint64_t)fd;
+    out->pending = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_sock_conn_ck(ldg_net_sock_t *sock)
+{
+    struct pollfd pfd = LDG_STRUCT_ZERO_INIT;
+    socklen_t opt_len = 0;
+    int32_t ready = 0;
+    int32_t fault = 0;
+
+    if (LDG_UNLIKELY(!sock)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(sock->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(sock->datagram == LDG_TRUTH_TRUE || sock->listening == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (sock->pending != LDG_TRUTH_TRUE) { return (sock->live == LDG_TRUTH_TRUE) ? LDG_ERR_AOK : LDG_ERR_CLOSED; }
+
+    pfd.fd = (int32_t)sock->handle;
+    pfd.events = POLLOUT;
+
+    ready = (int32_t)poll(&pfd, LDG_NET_SOCK_POLL_FD_CUNT, LDG_NET_SOCK_SPAN_NONE);
+
+    if (ready == 0) { return LDG_ERR_AGAIN; }
+
+    if (ready < 0) { return (errno == EINTR) ? LDG_ERR_AGAIN : LDG_ERR_NET_CONN; }
+
+    opt_len = (socklen_t)sizeof(fault);
+
+    if (getsockopt((int32_t)sock->handle, SOL_SOCKET, SO_ERROR, &fault, &opt_len) < 0) { return LDG_ERR_NET_CONN; }
+
+    sock->pending = LDG_TRUTH_FALSE;
+
+    if (fault != 0) { return sock_errno_map(fault, LDG_ERR_NET_CONN); }
+
+    sock->live = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_sock_wr_shutdown(ldg_net_sock_t *sock)
+{
+    int32_t code = 0;
+
+    if (LDG_UNLIKELY(!sock)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(sock->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(sock->datagram == LDG_TRUTH_TRUE || sock->listening == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (sock->pending == LDG_TRUTH_TRUE) { return LDG_ERR_AGAIN; }
+
+    if (sock->wr_closed == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+
+    if (shutdown((int32_t)sock->handle, SHUT_WR) != 0)
+    {
+        code = (int32_t)errno;
+
+        if (code == ENOTCONN)
+        {
+            sock->live = LDG_TRUTH_FALSE;
+            return LDG_ERR_CLOSED;
+        }
+
+        return sock_errno_map(code, LDG_ERR_NET_CONN);
+    }
+
+    sock->wr_closed = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_sock_udp_open(ldg_net_sock_t *out)
+{
+    struct sockaddr_in local = LDG_STRUCT_ZERO_INIT;
+    int32_t fd = LDG_NET_SOCK_FD_INVALID;
+    int32_t code = 0;
+
+    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    sock_out_clear(out);
+
+    sock_peer_set(INADDR_ANY, LDG_NET_SOCK_PORT_ANY, &local);
+
+    fd = (int32_t)socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_UDP);
+
+    if (fd < 0) { return LDG_ERR_NET_CONN; }
+
+    if (bind(fd, (const struct sockaddr *)(const void *)&local, (socklen_t)sizeof(local)) != 0)
+    {
+        code = (int32_t)errno;
+
+        if (code == EADDRINUSE) { return sock_fd_drop(fd, LDG_ERR_BUSY); }
+
+        if (code == EACCES) { return sock_fd_drop(fd, LDG_ERR_DENIED); }
+
+        return sock_fd_drop(fd, sock_errno_map(code, LDG_ERR_NET_CONN));
+    }
+
+    out->handle = (uint64_t)fd;
+    out->live = LDG_TRUTH_TRUE;
+    out->datagram = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_sock_udp_wr(ldg_net_sock_t *sock, uint32_t addr, uint16_t port, const ldg_byte_t *src, uint64_t len)
+{
+    struct sockaddr_in peer = LDG_STRUCT_ZERO_INIT;
+    int64_t xfer = 0;
+    int32_t code = 0;
+
+    if (LDG_UNLIKELY(!sock || !src)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(sock->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(sock->datagram != LDG_TRUTH_TRUE || port == LDG_NET_SOCK_PORT_ANY || len > LDG_NET_SOCK_DATAGRAM_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    sock_peer_set(addr, port, &peer);
+
+    do
+    {
+        xfer = (int64_t)sendto((int32_t)sock->handle, src, len, LDG_NET_SOCK_FLAG_NONE, (const struct sockaddr *)(const void *)&peer, (socklen_t)sizeof(peer));
+        if (xfer < 0) { code = (int32_t)errno; }
+    } while (xfer < 0 && code == EINTR);
+
+    if (xfer >= 0)
+    {
+        sock->wr_total += (uint64_t)xfer;
+        return LDG_ERR_AOK;
+    }
+
+    if (code == EAGAIN || code == EWOULDBLOCK || code == ENOBUFS) { return LDG_ERR_WOULD_BLOCK; }
+
+    if (code == EMSGSIZE) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    return sock_errno_map(code, LDG_ERR_NET_SEND);
+}
+
+uint32_t ldg_net_sock_udp_rd(ldg_net_sock_t *sock, ldg_byte_t *dst, uint64_t cap, uint64_t *rd_len, uint32_t *src_addr, uint16_t *src_port)
+{
+    struct sockaddr_in peer = LDG_STRUCT_ZERO_INIT;
+    struct iovec vec = LDG_STRUCT_ZERO_INIT;
+    struct msghdr hdr = LDG_STRUCT_ZERO_INIT;
+    int64_t xfer = 0;
+    int32_t code = 0;
+
+    if (LDG_UNLIKELY(!sock || !dst || !rd_len || !src_addr || !src_port)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *rd_len = 0;
+    *src_addr = 0;
+    *src_port = 0;
+
+    if (LDG_UNLIKELY(sock->handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(sock->datagram != LDG_TRUTH_TRUE || cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    vec.iov_base = dst;
+    vec.iov_len = cap;
+    hdr.msg_name = &peer;
+    hdr.msg_namelen = (socklen_t)sizeof(peer);
+    hdr.msg_iov = &vec;
+    hdr.msg_iovlen = LDG_NET_SOCK_IOV_CUNT;
+
+    do
+    {
+        xfer = (int64_t)recvmsg((int32_t)sock->handle, &hdr, LDG_NET_SOCK_FLAG_NONE);
+        if (xfer < 0) { code = (int32_t)errno; }
+    } while (xfer < 0 && code == EINTR);
+
+    if (xfer < 0)
+    {
+        if (code == EAGAIN || code == EWOULDBLOCK || code == ECONNREFUSED) { return LDG_ERR_WOULD_BLOCK; }
+
+        return sock_errno_map(code, LDG_ERR_NET_RECV);
+    }
+
+    *rd_len = (uint64_t)xfer;
+    sock->rd_total += (uint64_t)xfer;
+
+    if (peer.sin_family == AF_INET)
+    {
+        *src_addr = ntohl(peer.sin_addr.s_addr);
+        *src_port = ntohs(peer.sin_port);
+    }
+
+    if (((uint32_t)hdr.msg_flags & (uint32_t)MSG_TRUNC) != 0) { return LDG_ERR_OVERFLOW; }
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_net_sock_poll(const ldg_net_sock_t *sock, const uint8_t *interest, uint32_t cunt, uint64_t timeout, uint8_t *out)
+{
+    struct pollfd pfd[LDG_NET_SOCK_WAIT_MAX] = LDG_ARR_ZERO_INIT;
+    uint64_t span = timeout;
+    uint32_t seen = 0;
+    int32_t got = 0;
+    uint32_t idx = 0;
+    uint8_t mask = 0;
+
+    if (LDG_UNLIKELY(!sock || !interest || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(cunt == 0 || cunt > LDG_NET_SOCK_WAIT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    for (idx = 0; idx < cunt; idx++) { out[idx] = LDG_NET_SOCK_POLL_NONE; }
+
+    for (idx = 0; idx < cunt; idx++)
+    {
+        if (LDG_UNLIKELY(sock[idx].handle == LDG_NET_SOCK_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+        pfd[idx].fd = (int32_t)sock[idx].handle;
+
+        if ((interest[idx] & LDG_NET_SOCK_POLL_RD) != 0) { pfd[idx].events = (int16_t)(pfd[idx].events | POLLIN); }
+
+        if ((interest[idx] & LDG_NET_SOCK_POLL_WR) != 0) { pfd[idx].events = (int16_t)(pfd[idx].events | POLLOUT); }
+    }
+
+    if (span > INT32_MAX) { span = INT32_MAX; }
+
+    got = (int32_t)poll(pfd, (nfds_t)cunt, (int32_t)span);
+
+    if (got == 0) { return (timeout == LDG_NET_SOCK_SPAN_NONE) ? LDG_ERR_WOULD_BLOCK : LDG_ERR_TIMEOUT; }
+
+    if (got < 0)
+    {
+        if (errno == EINTR) { return LDG_ERR_INTERRUPTED; }
+
+        return LDG_ERR_NET_RECV;
+    }
+
+    for (idx = 0; idx < cunt; idx++)
+    {
+        seen = (uint32_t)(uint16_t)pfd[idx].revents;
+        mask = LDG_NET_SOCK_POLL_NONE;
+
+        if ((seen & (uint32_t)POLLIN) != 0 && (interest[idx] & LDG_NET_SOCK_POLL_RD) != 0) { mask |= (uint8_t)LDG_NET_SOCK_POLL_RD; }
+
+        if ((seen & (uint32_t)POLLOUT) != 0 && (interest[idx] & LDG_NET_SOCK_POLL_WR) != 0) { mask |= (uint8_t)LDG_NET_SOCK_POLL_WR; }
+
+        if ((seen & (uint32_t)POLLHUP) != 0) { if ((interest[idx] & LDG_NET_SOCK_POLL_RD) != 0) { mask |= (uint8_t)LDG_NET_SOCK_POLL_RD; }
+            else { mask |= (uint8_t)LDG_NET_SOCK_POLL_ERR; } }
+
+        if ((seen & ((uint32_t)POLLERR | (uint32_t)POLLNVAL)) != 0) { mask |= (uint8_t)LDG_NET_SOCK_POLL_ERR; }
+
+        out[idx] = mask;
+    }
 
     return LDG_ERR_AOK;
 }

@@ -28,6 +28,6 @@ LDG_EXPORT uint8_t ldg_store_table_rec_alive_is(const ldg_store_table_t *table, 
 LDG_EXPORT uint32_t ldg_store_table_rec_next(const ldg_store_table_t *table, uint32_t *cursor, uint64_t *out);
 LDG_EXPORT uint32_t ldg_store_table_rec_cunt_get(const ldg_store_table_t *table);
 LDG_EXPORT uint32_t ldg_store_table_sync(ldg_store_table_t *table);
-LDG_EXPORT uint32_t ldg_store_table_checkpoint(ldg_store_table_t *table);
+LDG_EXPORT uint32_t ldg_store_table_ckpt(ldg_store_table_t *table);
 
 #endif

@@ -582,9 +582,9 @@ uint32_t ldg_audio_dev_open(uint32_t id, ldg_audio_dev_t *out)
     ldg_audio_endpoint_t *ep = 0x0;
     uint32_t ret = 0;
 
-    LDG_BOOL_ASSERT(sizeof(ldg_audio_dev_state_t) <= sizeof(out->state));
-
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    LDG_BOOL_ASSERT(sizeof(ldg_audio_dev_state_t) <= sizeof(out->state));
 
     ret = ldg_mem_zero(out, sizeof(ldg_audio_dev_t));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }

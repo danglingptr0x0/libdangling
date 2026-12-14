@@ -481,105 +481,105 @@ static void vt_reply_dsr_wr(ldg_term_vt_t *vt, uint32_t kind)
 #define LDG_TERM_VT_FINAL_BASE 0x40
 #define LDG_TERM_VT_FINAL_SPAN 64
 #define LDG_TERM_VT_SLOT_BIT 1ULL
-#define LDG_TERM_VT_KBD_MODE_SET 2
-#define LDG_TERM_VT_KBD_MODE_CLEAR 3
-#define LDG_TERM_VT_KBD_QUERY_CH 0x3F
-#define LDG_TERM_VT_KBD_PUSH_CH 0x3E
-#define LDG_TERM_VT_KBD_POP_CH 0x3C
+#define LDG_TERM_VT_KB_MODE_SET 2
+#define LDG_TERM_VT_KB_MODE_CLEAR 3
+#define LDG_TERM_VT_KB_QUERY_CH 0x3F
+#define LDG_TERM_VT_KB_PUSH_CH 0x3E
+#define LDG_TERM_VT_KB_POP_CH 0x3C
 
-static uint32_t vt_kbd_screen_get(const ldg_term_vt_t *vt)
+static uint32_t vt_kb_screen_get(const ldg_term_vt_t *vt)
 {
     if (ldg_term_alt_active_is(vt->term) == LDG_TRUTH_TRUE) { return LDG_TERM_VT_STEP; }
 
     return LDG_TERM_VT_PARAM_FIRST;
 }
 
-static void vt_kbd_rst(ldg_term_vt_t *vt)
+static void vt_kb_rst(ldg_term_vt_t *vt)
 {
     uint32_t screen = 0;
 
-    for (screen = 0; screen < LDG_TERM_VT_KBD_SCREEN_CUNT; screen++)
+    for (screen = 0; screen < LDG_TERM_VT_KB_SCREEN_CUNT; screen++)
     {
-        vt->kbd_flags[screen] = 0;
-        vt->kbd_stack_len[screen] = 0;
+        vt->kb_flags[screen] = 0;
+        vt->kb_stack_len[screen] = 0;
     }
 
     vt->other_keys = 0;
 }
 
-static void vt_kbd_push(ldg_term_vt_t *vt, uint32_t screen, uint32_t flags)
+static void vt_kb_push(ldg_term_vt_t *vt, uint32_t screen, uint32_t flags)
 {
     uint32_t idx = 0;
     uint32_t len = 0;
 
-    len = vt->kbd_stack_len[screen];
+    len = vt->kb_stack_len[screen];
 
-    if (len >= LDG_TERM_VT_KBD_STACK_MAX)
+    if (len >= LDG_TERM_VT_KB_STACK_MAX)
     {
-        for (idx = 0; idx + LDG_TERM_VT_STEP < LDG_TERM_VT_KBD_STACK_MAX; idx++) { vt->kbd_stack[screen][idx] = vt->kbd_stack[screen][idx + LDG_TERM_VT_STEP]; }
+        for (idx = 0; idx + LDG_TERM_VT_STEP < LDG_TERM_VT_KB_STACK_MAX; idx++) { vt->kb_stack[screen][idx] = vt->kb_stack[screen][idx + LDG_TERM_VT_STEP]; }
 
-        len = LDG_TERM_VT_KBD_STACK_MAX - LDG_TERM_VT_STEP;
+        len = LDG_TERM_VT_KB_STACK_MAX - LDG_TERM_VT_STEP;
     }
 
-    vt->kbd_stack[screen][len] = vt->kbd_flags[screen];
-    vt->kbd_stack_len[screen] = len + LDG_TERM_VT_STEP;
-    vt->kbd_flags[screen] = flags;
+    vt->kb_stack[screen][len] = vt->kb_flags[screen];
+    vt->kb_stack_len[screen] = len + LDG_TERM_VT_STEP;
+    vt->kb_flags[screen] = flags;
 }
 
-static void vt_kbd_pop(ldg_term_vt_t *vt, uint32_t screen, uint32_t cunt)
+static void vt_kb_pop(ldg_term_vt_t *vt, uint32_t screen, uint32_t cunt)
 {
     uint32_t step = 0;
 
     for (step = 0; step < cunt; step++)
     {
-        if (vt->kbd_stack_len[screen] == 0)
+        if (vt->kb_stack_len[screen] == 0)
         {
-            vt->kbd_flags[screen] = 0;
+            vt->kb_flags[screen] = 0;
             return;
         }
 
-        vt->kbd_stack_len[screen]--;
-        vt->kbd_flags[screen] = vt->kbd_stack[screen][vt->kbd_stack_len[screen]];
+        vt->kb_stack_len[screen]--;
+        vt->kb_flags[screen] = vt->kb_stack[screen][vt->kb_stack_len[screen]];
     }
 }
 
-static void vt_kbd_apply(ldg_term_vt_t *vt)
+static void vt_kb_apply(ldg_term_vt_t *vt)
 {
     uint32_t screen = 0;
     uint32_t flags = 0;
     uint32_t mode = 0;
 
-    screen = vt_kbd_screen_get(vt);
+    screen = vt_kb_screen_get(vt);
 
-    if (vt->priv_lead == LDG_TERM_VT_KBD_QUERY_CH)
+    if (vt->priv_lead == LDG_TERM_VT_KB_QUERY_CH)
     {
         vt_reply_byte_wr(vt, LDG_TERM_VT_ESC_BYTE);
         vt_reply_byte_wr(vt, LDG_TERM_VT_CSI_LEAD);
-        vt_reply_byte_wr(vt, LDG_TERM_VT_KBD_QUERY_CH);
-        vt_reply_num_wr(vt, vt->kbd_flags[screen]);
+        vt_reply_byte_wr(vt, LDG_TERM_VT_KB_QUERY_CH);
+        vt_reply_num_wr(vt, vt->kb_flags[screen]);
         vt_reply_byte_wr(vt, 'u');
         return;
     }
 
-    if (vt->priv_lead == LDG_TERM_VT_KBD_PUSH_CH)
+    if (vt->priv_lead == LDG_TERM_VT_KB_PUSH_CH)
     {
         flags = vt_param_get(vt, LDG_TERM_VT_PARAM_FIRST, LDG_TERM_VT_PARAM_DEFAULT);
-        vt_kbd_push(vt, screen, flags);
+        vt_kb_push(vt, screen, flags);
         return;
     }
 
-    if (vt->priv_lead == LDG_TERM_VT_KBD_POP_CH)
+    if (vt->priv_lead == LDG_TERM_VT_KB_POP_CH)
     {
-        vt_kbd_pop(vt, screen, vt_param_cunt_get(vt, LDG_TERM_VT_PARAM_FIRST));
+        vt_kb_pop(vt, screen, vt_param_cunt_get(vt, LDG_TERM_VT_PARAM_FIRST));
         return;
     }
 
     flags = vt_param_get(vt, LDG_TERM_VT_PARAM_FIRST, LDG_TERM_VT_PARAM_DEFAULT);
     mode = vt_param_cunt_get(vt, LDG_TERM_VT_STEP);
 
-    if (mode == LDG_TERM_VT_KBD_MODE_SET) { vt->kbd_flags[screen] |= flags; }
-    else if (mode == LDG_TERM_VT_KBD_MODE_CLEAR) { vt->kbd_flags[screen] &= ~flags; }
-    else { vt->kbd_flags[screen] = flags; }
+    if (mode == LDG_TERM_VT_KB_MODE_SET) { vt->kb_flags[screen] |= flags; }
+    else if (mode == LDG_TERM_VT_KB_MODE_CLEAR) { vt->kb_flags[screen] &= ~flags; }
+    else { vt->kb_flags[screen] = flags; }
 }
 
 static uint32_t vt_mode_state_get(const ldg_term_vt_t *vt, uint32_t code)
@@ -624,7 +624,7 @@ static void vt_rqm_reply(ldg_term_vt_t *vt)
     vt_reply_byte_wr(vt, LDG_TERM_VT_ESC_BYTE);
     vt_reply_byte_wr(vt, LDG_TERM_VT_CSI_LEAD);
 
-    if (vt->priv == LDG_TRUTH_TRUE) { vt_reply_byte_wr(vt, LDG_TERM_VT_KBD_QUERY_CH); }
+    if (vt->priv == LDG_TRUTH_TRUE) { vt_reply_byte_wr(vt, LDG_TERM_VT_KB_QUERY_CH); }
 
     vt_reply_num_wr(vt, code);
     vt_reply_byte_wr(vt, LDG_TERM_VT_OSC_SEP);
@@ -783,7 +783,7 @@ static void vt_csi_dispatch(ldg_term_vt_t *vt, uint8_t final)
 
     if (vt->priv_lead != 0 && final == 'u')
     {
-        vt_kbd_apply(vt);
+        vt_kb_apply(vt);
         return;
     }
 
@@ -2498,7 +2498,7 @@ uint32_t ldg_term_vt_init(ldg_term_vt_t *vt, ldg_term_t *term)
     vt->mode = LDG_TERM_VT_MODE_ANSI;
     vt->gfx_pending = 0;
 
-    vt_kbd_rst(vt);
+    vt_kb_rst(vt);
 
     vt_param_rst(vt);
 
@@ -2533,7 +2533,7 @@ uint32_t ldg_term_vt_rst(ldg_term_vt_t *vt)
     vt->mode = LDG_TERM_VT_MODE_ANSI;
     vt->gfx_pending = 0;
 
-    vt_kbd_rst(vt);
+    vt_kb_rst(vt);
 
     vt_param_rst(vt);
 
@@ -2658,9 +2658,9 @@ static uint32_t vt_mod_param_get(uint32_t mods)
     return LDG_TERM_VT_MOD_BASE + (mods & LDG_TERM_MOD_MASK);
 }
 
-static uint32_t vt_kbd_active_get(const ldg_term_vt_t *vt)
+static uint32_t vt_kb_active_get(const ldg_term_vt_t *vt)
 {
-    return vt->kbd_flags[vt_kbd_screen_get(vt)];
+    return vt->kb_flags[vt_kb_screen_get(vt)];
 }
 
 static uint32_t vt_key_code_get(uint8_t key, uint32_t codepoint)
@@ -2779,7 +2779,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
     uint32_t ret = 0;
     uint64_t len = 0;
 
-    flags = vt_kbd_active_get(vt);
+    flags = vt_kb_active_get(vt);
     param = vt_mod_param_get(event->mods);
 
     ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_ESC_BYTE);
@@ -2791,7 +2791,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
     ret = vt_out_num_wr(out, cap, &len, code);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if ((flags & LDG_TERM_VT_KBD_ALT_KEY) && (event->shifted != 0 || event->base != 0))
+    if ((flags & LDG_TERM_VT_KB_ALT_KEY) && (event->shifted != 0 || event->base != 0))
     {
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_COLON_CH);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -2812,7 +2812,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
         }
     }
 
-    if (param != LDG_TERM_VT_MOD_BASE || ((flags & LDG_TERM_VT_KBD_EVENT_TYPE) && event->kind != LDG_TERM_KEY_KIND_PRESS) || ((flags & LDG_TERM_VT_KBD_TEXT) && event->text_cunt > 0))
+    if (param != LDG_TERM_VT_MOD_BASE || ((flags & LDG_TERM_VT_KB_EVENT_TYPE) && event->kind != LDG_TERM_KEY_KIND_PRESS) || ((flags & LDG_TERM_VT_KB_TEXT) && event->text_cunt > 0))
     {
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_SEMI);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -2821,7 +2821,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    if ((flags & LDG_TERM_VT_KBD_EVENT_TYPE) && event->kind != LDG_TERM_KEY_KIND_PRESS)
+    if ((flags & LDG_TERM_VT_KB_EVENT_TYPE) && event->kind != LDG_TERM_KEY_KIND_PRESS)
     {
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_COLON_CH);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -2830,7 +2830,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    if ((flags & LDG_TERM_VT_KBD_TEXT) && event->text_cunt > 0)
+    if ((flags & LDG_TERM_VT_KB_TEXT) && event->text_cunt > 0)
     {
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_SEMI);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -3100,27 +3100,27 @@ uint32_t ldg_term_key_encode(const ldg_term_vt_t *vt, const ldg_term_key_event_t
 
     if (event->key == LDG_TERM_KEY_BREAK || event->key == LDG_TERM_KEY_PRINT) { return LDG_ERR_AOK; }
 
-    flags = vt_kbd_active_get(vt);
+    flags = vt_kb_active_get(vt);
     key = event->key;
     mods = event->mods;
     code = vt_key_code_get(key, event->codepoint);
 
-    if (event->kind == LDG_TERM_KEY_KIND_RELEASE && (flags & LDG_TERM_VT_KBD_EVENT_TYPE) == 0) { return LDG_ERR_AOK; }
+    if (event->kind == LDG_TERM_KEY_KIND_RELEASE && (flags & LDG_TERM_VT_KB_EVENT_TYPE) == 0) { return LDG_ERR_AOK; }
 
     if (key == LDG_TERM_KEY_NONE)
     {
-        if (flags & LDG_TERM_VT_KBD_ALL_ESC) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
+        if (flags & LDG_TERM_VT_KB_ALL_ESC) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
 
         if (vt_key_code_func_is(code) == LDG_TRUTH_TRUE)
         {
             if (vt_key_code_mod_is(code) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-            if (flags & LDG_TERM_VT_KBD_DISAMBIGUATE) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
+            if (flags & LDG_TERM_VT_KB_DISAMBIGUATE) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
 
             return LDG_ERR_AOK;
         }
 
-        if ((flags & LDG_TERM_VT_KBD_DISAMBIGUATE) && (mods & (LDG_TERM_MOD_CTRL | LDG_TERM_MOD_ALT))) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
+        if ((flags & LDG_TERM_VT_KB_DISAMBIGUATE) && (mods & (LDG_TERM_MOD_CTRL | LDG_TERM_MOD_ALT))) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
 
         if (event->kind == LDG_TERM_KEY_KIND_RELEASE) { return LDG_ERR_AOK; }
 
@@ -3131,9 +3131,9 @@ uint32_t ldg_term_key_encode(const ldg_term_vt_t *vt, const ldg_term_key_event_t
 
     if (code != LDG_TERM_VT_KEY_CODE_NONE)
     {
-        if (flags & LDG_TERM_VT_KBD_ALL_ESC) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
+        if (flags & LDG_TERM_VT_KB_ALL_ESC) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
 
-        if ((flags & LDG_TERM_VT_KBD_DISAMBIGUATE) && key == LDG_TERM_KEY_ESCAPE) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
+        if ((flags & LDG_TERM_VT_KB_DISAMBIGUATE) && key == LDG_TERM_KEY_ESCAPE) { return vt_csi_u_wr(vt, event, code, out, cap, out_len); }
     }
 
     if (event->kind == LDG_TERM_KEY_KIND_RELEASE) { return LDG_ERR_AOK; }

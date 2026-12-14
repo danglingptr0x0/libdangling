@@ -220,7 +220,7 @@ static uint32_t journal_lower_bound(ldg_store_journal_t *journal, uint64_t seg, 
 static uint32_t journal_desc_wr(ldg_store_journal_t *journal)
 {
     journal_desc_t desc = LDG_STRUCT_ZERO_INIT;
-    ldg_io_file_t file = { .handle = -1 };
+    ldg_io_file_t file = { .handle = LDG_IO_FILE_HANDLE_NONE };
     uint32_t res = 0;
 
     if (LDG_UNLIKELY(journal->saved.generation == UINT64_MAX)) { return LDG_ERR_FULL; }
@@ -340,7 +340,7 @@ static uint32_t journal_lock_mark(ldg_store_journal_t *journal)
 
 static uint32_t journal_open(ldg_store_journal_t *journal, const char *dir)
 {
-    ldg_io_file_t file = { .handle = -1 };
+    ldg_io_file_t file = { .handle = LDG_IO_FILE_HANDLE_NONE };
     ldg_io_info_t info = LDG_STRUCT_ZERO_INIT;
     uint32_t res = 0;
     uint8_t fresh = 0;
@@ -493,10 +493,10 @@ uint32_t ldg_store_journal_create(ldg_mem_pool_t *pool, const ldg_store_journal_
 
     ctx->conf = *conf;
     ctx->conf.dir = ctx->dir;
-    ctx->idx.handle = -1;
-    ctx->lock.handle = -1;
-    ctx->reader.handle = -1;
-    ctx->active.handle = -1;
+    ctx->idx.handle = LDG_IO_FILE_HANDLE_NONE;
+    ctx->lock.handle = LDG_IO_FILE_HANDLE_NONE;
+    ctx->reader.handle = LDG_IO_FILE_HANDLE_NONE;
+    ctx->active.handle = LDG_IO_FILE_HANDLE_NONE;
     ctx->reader_seg = UINT64_MAX;
     ctx->saved.seg = UINT64_MAX;
     ctx->work.seg = UINT64_MAX;
@@ -566,7 +566,7 @@ static uint32_t journal_seg_seal(ldg_store_journal_t *journal)
 static uint32_t journal_seg_start(ldg_store_journal_t *journal, uint64_t seg, uint64_t size)
 {
     journal_mark_t mark = LDG_STRUCT_ZERO_INIT;
-    ldg_io_file_t file = { .handle = -1 };
+    ldg_io_file_t file = { .handle = LDG_IO_FILE_HANDLE_NONE };
     uint32_t res = journal_path_get(journal, seg);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 

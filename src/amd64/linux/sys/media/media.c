@@ -17,6 +17,7 @@
 #define MEDIA_BUS "org.freedesktop.DBus"
 #define MEDIA_BUS_PATH "/org/freedesktop/DBus"
 #define MEDIA_PREFIX_LEN (sizeof(MEDIA_PREFIX) - LDG_STR_TERM_SIZE)
+#define MEDIA_CURRENT_CAP 1
 
 typedef enum media_order
 {
@@ -41,31 +42,34 @@ typedef struct media_query
     uint8_t pudding[6];
 } media_query_t;
 
-static uint32_t media_bus_res(int32_t status, const sd_bus_error *error)
+static uint32_t media_bus_res(int32_t status, const sd_bus_error *err)
 {
+    uint32_t code = 0;
+
     if (status >= 0) { return LDG_ERR_AOK; }
 
-    if (sd_bus_error_has_name(error, SD_BUS_ERROR_NAME_HAS_NO_OWNER) || sd_bus_error_has_name(error, SD_BUS_ERROR_SERVICE_UNKNOWN) || sd_bus_error_has_name(error, SD_BUS_ERROR_UNKNOWN_OBJECT)) { return LDG_ERR_NOT_FOUND; }
+    code = -(uint32_t)status;
+    if (sd_bus_error_has_name(err, SD_BUS_ERROR_NAME_HAS_NO_OWNER) || sd_bus_error_has_name(err, SD_BUS_ERROR_SERVICE_UNKNOWN) || sd_bus_error_has_name(err, SD_BUS_ERROR_UNKNOWN_OBJECT)) { return LDG_ERR_NOT_FOUND; }
 
-    if (sd_bus_error_has_name(error, SD_BUS_ERROR_ACCESS_DENIED) || sd_bus_error_has_name(error, SD_BUS_ERROR_AUTH_FAILED)) { return LDG_ERR_DENIED; }
+    if (sd_bus_error_has_name(err, SD_BUS_ERROR_ACCESS_DENIED) || sd_bus_error_has_name(err, SD_BUS_ERROR_AUTH_FAILED)) { return LDG_ERR_DENIED; }
 
-    if (sd_bus_error_has_name(error, SD_BUS_ERROR_NO_REPLY) || sd_bus_error_has_name(error, SD_BUS_ERROR_TIMEOUT) || sd_bus_error_has_name(error, SD_BUS_ERROR_TIMED_OUT)) { return LDG_ERR_TIMEOUT; }
+    if (sd_bus_error_has_name(err, SD_BUS_ERROR_NO_REPLY) || sd_bus_error_has_name(err, SD_BUS_ERROR_TIMEOUT) || sd_bus_error_has_name(err, SD_BUS_ERROR_TIMED_OUT)) { return LDG_ERR_TIMEOUT; }
 
-    if (sd_bus_error_has_name(error, SD_BUS_ERROR_NOT_SUPPORTED) || sd_bus_error_has_name(error, SD_BUS_ERROR_UNKNOWN_METHOD) || sd_bus_error_has_name(error, SD_BUS_ERROR_UNKNOWN_INTERFACE)) { return LDG_ERR_UNSUPPORTED; }
+    if (sd_bus_error_has_name(err, SD_BUS_ERROR_NOT_SUPPORTED) || sd_bus_error_has_name(err, SD_BUS_ERROR_UNKNOWN_METHOD) || sd_bus_error_has_name(err, SD_BUS_ERROR_UNKNOWN_INTERFACE)) { return LDG_ERR_UNSUPPORTED; }
 
-    if (sd_bus_error_has_name(error, SD_BUS_ERROR_DISCONNECTED) || sd_bus_error_has_name(error, SD_BUS_ERROR_NO_SERVER)) { return LDG_ERR_IO_OPEN; }
+    if (sd_bus_error_has_name(err, SD_BUS_ERROR_DISCONNECTED) || sd_bus_error_has_name(err, SD_BUS_ERROR_NO_SERVER)) { return LDG_ERR_IO_OPEN; }
 
-    if (sd_bus_error_has_name(error, SD_BUS_ERROR_NO_MEMORY)) { return LDG_ERR_ALLOC_NULL; }
+    if (sd_bus_error_has_name(err, SD_BUS_ERROR_NO_MEMORY)) { return LDG_ERR_ALLOC_NULL; }
 
-    if (sd_bus_error_is_set(error)) { return LDG_ERR_NET_RPC_FAIL; }
+    if (sd_bus_error_is_set(err)) { return LDG_ERR_NET_RPC_FAIL; }
 
-    if (status == -EACCES || status == -EPERM) { return LDG_ERR_DENIED; }
+    if (code == EACCES || code == EPERM) { return LDG_ERR_DENIED; }
 
-    if (status == -ETIMEDOUT) { return LDG_ERR_TIMEOUT; }
+    if (code == ETIMEDOUT) { return LDG_ERR_TIMEOUT; }
 
-    if (status == -ENOTCONN || status == -ECONNRESET || status == -EPIPE) { return LDG_ERR_IO_OPEN; }
+    if (code == ENOTCONN || code == ECONNRESET || code == EPIPE) { return LDG_ERR_IO_OPEN; }
 
-    if (status == -ENOMEM) { return LDG_ERR_ALLOC_NULL; }
+    if (code == ENOMEM) { return LDG_ERR_ALLOC_NULL; }
 
     return LDG_ERR_NET_RPC_FAIL;
 }
@@ -235,19 +239,53 @@ uint32_t ldg_sys_media_info_get(ldg_sys_media_info_t *out)
     res = ldg_mem_zero(out, sizeof(*out));
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    res = ldg_sys_media_list(out, 1, &cunt);
+    res = ldg_sys_media_list(out, MEDIA_CURRENT_CAP, &cunt);
     if (res != LDG_ERR_AOK && res != LDG_ERR_FULL) { return res; }
 
     return cunt ? LDG_ERR_AOK : LDG_ERR_NOT_FOUND;
 }
 
-static uint32_t media_transport(const char *player, const char *method, uint8_t capability)
+uint32_t ldg_sys_media_transport(const char *player, ldg_sys_media_op_t op)
 {
     ldg_sys_media_info_t info = LDG_STRUCT_ZERO_INIT;
-    media_query_t query = { .list = &info, .cap = 1 };
+    media_query_t query = { .list = &info, .cap = MEDIA_CURRENT_CAP };
     char name[LDG_SYS_MEDIA_TEXT_MAX] = MEDIA_PREFIX;
+    const char *method = 0x0;
     sd_bus *bus = 0x0;
     uint32_t res = 0;
+    uint8_t capability = 0;
+
+    if (LDG_UNLIKELY((uint32_t)op >= (uint32_t)LDG_SYS_MEDIA_OP_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    switch (op)
+    {
+        case LDG_SYS_MEDIA_OP_PLAY:
+        {
+            method = "Play";
+            capability = LDG_SYS_MEDIA_CAN_PLAY;
+            break;
+        }
+        case LDG_SYS_MEDIA_OP_PAUSE:
+        {
+            method = "Pause";
+            capability = LDG_SYS_MEDIA_CAN_PAUSE;
+            break;
+        }
+        case LDG_SYS_MEDIA_OP_NEXT_SKIP:
+        {
+            method = "Next";
+            capability = LDG_SYS_MEDIA_CAN_NEXT;
+            break;
+        }
+        case LDG_SYS_MEDIA_OP_PREV_SKIP:
+        {
+            method = "Previous";
+            capability = LDG_SYS_MEDIA_CAN_PREV;
+            break;
+        }
+        case LDG_SYS_MEDIA_OP_CUNT: { return LDG_ERR_FUNC_ARG_INVALID;
+        }
+    }
 
     if (player)
     {
@@ -268,52 +306,4 @@ static uint32_t media_transport(const char *player, const char *method, uint8_t 
 
     sd_bus_close_unref(bus);
     return res;
-}
-
-uint32_t ldg_sys_media_play(void)
-{
-    return media_transport(0x0, "Play", LDG_SYS_MEDIA_CAN_PLAY);
-}
-
-uint32_t ldg_sys_media_pause(void)
-{
-    return media_transport(0x0, "Pause", LDG_SYS_MEDIA_CAN_PAUSE);
-}
-
-uint32_t ldg_sys_media_next_skip(void)
-{
-    return media_transport(0x0, "Next", LDG_SYS_MEDIA_CAN_NEXT);
-}
-
-uint32_t ldg_sys_media_prev_skip(void)
-{
-    return media_transport(0x0, "Previous", LDG_SYS_MEDIA_CAN_PREV);
-}
-
-uint32_t ldg_sys_media_player_play(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return media_transport(player, "Play", LDG_SYS_MEDIA_CAN_PLAY);
-}
-
-uint32_t ldg_sys_media_player_pause(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return media_transport(player, "Pause", LDG_SYS_MEDIA_CAN_PAUSE);
-}
-
-uint32_t ldg_sys_media_player_next_skip(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return media_transport(player, "Next", LDG_SYS_MEDIA_CAN_NEXT);
-}
-
-uint32_t ldg_sys_media_player_prev_skip(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    return media_transport(player, "Previous", LDG_SYS_MEDIA_CAN_PREV);
 }

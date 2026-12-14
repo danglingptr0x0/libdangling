@@ -351,7 +351,7 @@ static uint32_t table_image_wr(ldg_store_table_t *table, ldg_io_file_t *file)
     return ldg_io_file_commit(file);
 }
 
-uint32_t ldg_store_table_checkpoint(ldg_store_table_t *table)
+uint32_t ldg_store_table_ckpt(ldg_store_table_t *table)
 {
     ldg_io_file_t file = LDG_STRUCT_ZERO_INIT;
     uint32_t res = 0;
@@ -391,7 +391,7 @@ uint32_t ldg_store_table_sync(ldg_store_table_t *table)
 
     if (!table->dirty) { return LDG_ERR_AOK; }
 
-    return ldg_store_table_checkpoint(table);
+    return ldg_store_table_ckpt(table);
 }
 
 static uint32_t table_image_open(ldg_store_table_t *table)
@@ -410,7 +410,7 @@ static uint32_t table_image_open(ldg_store_table_t *table)
     {
         if (LDG_UNLIKELY(info.size)) { return LDG_ERR_IO_FMT; }
 
-        res = ldg_store_table_checkpoint(table);
+        res = ldg_store_table_ckpt(table);
         if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
     }
     else
@@ -483,7 +483,7 @@ uint32_t ldg_store_table_create(ldg_mem_pool_t *pool, const ldg_store_table_conf
     table->rec_size = conf->rec_size;
     table->rec_cap = conf->rec_cap;
     table->schema_rev = conf->schema_rev;
-    table->lock.handle = -1;
+    table->lock.handle = LDG_IO_FILE_HANDLE_NONE;
     ret = table_lock_open(table, conf->path);
     if (ret == LDG_ERR_AOK) { ret = table_image_open(table); }
 

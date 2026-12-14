@@ -52,7 +52,7 @@ after install, query the lib with `pkg-config --cflags --libs dangling`.
 
 ## API
 
-the API level is `DANGLING_10.0`. `libdangling.map` is the authoritative export list: ~1760 syms across eleven version nodes, enforced at link time through `-fvisibility=hidden` and a GNU ld version script, so the `.so` exports only `LDG_EXPORT`-marked syms. on Windows, the build generates `libdangling.def` from the same map, so `libdangling.dll` (import lib `libdangling.dll.a`) exports exactly the mapped syms; the static `libdangling.a` is built alongside it.
+the API level is `DANGLING_11.0`. `libdangling.map` is the authoritative export list: ~1810 syms across thirteen version nodes, enforced at link time through `-fvisibility=hidden` and a GNU ld version script, so the `.so` exports only `LDG_EXPORT`-marked syms. on Windows, the build generates `libdangling.def` from the same map, so `libdangling.dll` (import lib `libdangling.dll.a`) exports exactly the mapped syms; the static `libdangling.a` is built alongside it.
 
 the ABI ck requires `abi-dumper` and `abi-compliance-checker`:
 

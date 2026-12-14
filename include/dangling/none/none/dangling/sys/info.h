@@ -51,16 +51,18 @@ typedef struct ldg_sys_media_info
     uint8_t pudding[3];
 } ldg_sys_media_info_t;
 
+typedef enum ldg_sys_media_op
+{
+    LDG_SYS_MEDIA_OP_PLAY = 0,
+    LDG_SYS_MEDIA_OP_PAUSE,
+    LDG_SYS_MEDIA_OP_NEXT_SKIP,
+    LDG_SYS_MEDIA_OP_PREV_SKIP,
+    LDG_SYS_MEDIA_OP_CUNT
+} ldg_sys_media_op_t;
+
 LDG_EXPORT uint32_t ldg_sys_media_info_get(ldg_sys_media_info_t *out);
 LDG_EXPORT uint32_t ldg_sys_media_list(ldg_sys_media_info_t *out, uint32_t cap, uint32_t *out_cunt);
-LDG_EXPORT uint32_t ldg_sys_media_play(void);
-LDG_EXPORT uint32_t ldg_sys_media_pause(void);
-LDG_EXPORT uint32_t ldg_sys_media_next_skip(void);
-LDG_EXPORT uint32_t ldg_sys_media_prev_skip(void);
-LDG_EXPORT uint32_t ldg_sys_media_player_play(const char *player);
-LDG_EXPORT uint32_t ldg_sys_media_player_pause(const char *player);
-LDG_EXPORT uint32_t ldg_sys_media_player_next_skip(const char *player);
-LDG_EXPORT uint32_t ldg_sys_media_player_prev_skip(const char *player);
+LDG_EXPORT uint32_t ldg_sys_media_transport(const char *player, ldg_sys_media_op_t op);
 
 #define LDG_SYS_KB_NAME_MAX 256
 

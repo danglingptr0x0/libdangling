@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/falloc.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -46,7 +47,7 @@ uint32_t ldg_store_disk_close(ldg_io_file_t *file)
 {
     int32_t fd = file->handle;
 
-    file->handle = -1;
+    file->handle = LDG_IO_FILE_HANDLE_NONE;
     if (fd < 0) { return LDG_ERR_AOK; }
 
     if (LDG_UNLIKELY(close(fd) < 0)) { return LDG_ERR_IO_CLOSE; }
@@ -62,7 +63,7 @@ uint32_t ldg_store_disk_open(const char *path, uint32_t flags, ldg_io_file_t *ou
     uint32_t ret = LDG_ERR_AOK;
     uint32_t res = 0;
 
-    out->handle = -1;
+    out->handle = LDG_IO_FILE_HANDLE_NONE;
     if (access == LDG_IO_RD_WR) { mode |= O_RDWR; }
     else if (access == LDG_IO_WR_ONLY) { mode |= O_WRONLY; }
     else if (LDG_UNLIKELY(access != LDG_IO_RD_ONLY)) { return LDG_ERR_FUNC_ARG_INVALID; }
@@ -139,7 +140,7 @@ uint32_t ldg_store_disk_path_get(const char *path, char *out)
 
 uint32_t ldg_store_disk_dir_sync(const char *dir)
 {
-    int32_t fd = -1;
+    int32_t fd = LDG_IO_FILE_HANDLE_NONE;
     int32_t state = 0;
     uint32_t ret = LDG_ERR_AOK;
 
@@ -159,10 +160,12 @@ uint32_t ldg_store_disk_dir_each(const char *dir, void *buff, uint32_t cap, uint
 {
     const struct dirent64 *entry = 0x0;
     uint8_t *start = buff;
-    int32_t fd = -1;
+    int32_t fd = LDG_IO_FILE_HANDLE_NONE;
     int64_t len = 0;
     uint32_t pos = 0;
     uint32_t ret = LDG_ERR_AOK;
+
+    if (LDG_UNLIKELY(((uintptr_t)buff % __alignof__(struct dirent64)) != 0)) { return LDG_ERR_MEM_ALIGNMENT; }
 
     do { fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC); } while (fd < 0 && errno == EINTR);
     if (LDG_UNLIKELY(fd < 0)) { return disk_errno_get(LDG_ERR_IO_OPEN); }
@@ -174,7 +177,7 @@ uint32_t ldg_store_disk_dir_each(const char *dir, void *buff, uint32_t cap, uint
 
         for (pos = 0; ret == LDG_ERR_AOK && pos < len; pos += entry->d_reclen)
         {
-            entry = (const struct dirent64 *)(start + pos);
+            entry = (const struct dirent64 *)(const void *)(start + pos);
             ret = cb(user, entry->d_name);
         }
     } while (len > 0 && ret == LDG_ERR_AOK);
@@ -214,5 +217,7 @@ uint32_t ldg_store_disk_prefix_reclaim(ldg_io_file_t *file, uint64_t end)
 
 uint32_t ldg_store_disk_replace(const char *temp, const char *path)
 {
-    return ldg_io_path_rename(temp, path);
+    if (LDG_UNLIKELY(rename(temp, path) < 0)) { return disk_errno_get(LDG_ERR_IO_WR); }
+
+    return LDG_ERR_AOK;
 }

@@ -1344,10 +1344,6 @@ DANGLING_5.0 {
         ldg_sys_secret_set;
         ldg_sys_secret_get;
         ldg_sys_media_info_get;
-        ldg_sys_media_play;
-        ldg_sys_media_pause;
-        ldg_sys_media_next_skip;
-        ldg_sys_media_prev_skip;
 
         /* hw/sensor */
         ldg_hw_sensor_init;
@@ -2126,10 +2122,6 @@ DANGLING_8.1 {
         ldg_shell_wipe_cunt_get;
         /* sys/info */
         ldg_sys_media_list;
-        ldg_sys_media_player_play;
-        ldg_sys_media_player_pause;
-        ldg_sys_media_player_next_skip;
-        ldg_sys_media_player_prev_skip;
         ldg_sys_kb_list;
 } DANGLING_7.0;
 
@@ -2215,7 +2207,6 @@ DANGLING_10.0 {
         ldg_store_table_rec_next;
         ldg_store_table_rec_cunt_get;
         ldg_store_table_sync;
-        ldg_store_table_checkpoint;
         /* store/journal */
         ldg_store_journal_conf_default_get;
         ldg_store_journal_pool_size_get;
@@ -2254,3 +2245,20 @@ DANGLING_10.0 {
         ldg_sys_window_img_draw;
         ldg_sys_window_present;
 } DANGLING_9.0;
+
+DANGLING_11.0 {
+    global:
+        /* net/sock */
+        ldg_net_sock_conn_open;
+        ldg_net_sock_conn_ck;
+        ldg_net_sock_wr_shutdown;
+        ldg_net_sock_udp_open;
+        ldg_net_sock_udp_wr;
+        ldg_net_sock_udp_rd;
+        ldg_net_sock_poll;
+        ldg_net_sock_addr_parse;
+        /* sys/info */
+        ldg_sys_media_transport;
+        /* store/table */
+        ldg_store_table_ckpt;
+} DANGLING_10.0;

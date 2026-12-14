@@ -43,15 +43,17 @@ static void secret_close(sys_secret_ctx_t *ctx)
 static uint32_t secret_bus_res(int32_t status, sd_bus_error *error, uint32_t fallback)
 {
     uint32_t res = LDG_ERR_AOK;
+    uint32_t code = 0;
 
     if (status < 0)
     {
         res = fallback;
-        if (sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.IsLocked") || sd_bus_error_has_name(error, SD_BUS_ERROR_ACCESS_DENIED) || sd_bus_error_has_name(error, SD_BUS_ERROR_INTERACTIVE_AUTHORIZATION_REQUIRED) || status == -EACCES || status == -EPERM) { res = LDG_ERR_DENIED; }
-        else if (sd_bus_error_has_name(error, SD_BUS_ERROR_SERVICE_UNKNOWN) || sd_bus_error_has_name(error, SD_BUS_ERROR_NAME_HAS_NO_OWNER) || sd_bus_error_has_name(error, SD_BUS_ERROR_DISCONNECTED) || sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.NoSession") || status == -ENOTCONN || status == -ECONNRESET || status == -EPIPE) { res = LDG_ERR_IO_OPEN; }
-        else if (status == -ETIMEDOUT) { res = LDG_ERR_TIMEOUT; }
-        else if (status == -ENOMEM) { res = LDG_ERR_ALLOC_NULL; }
-        else if (status == -EMSGSIZE || status == -E2BIG) { res = LDG_ERR_OVERFLOW; }
+        code = -(uint32_t)status;
+        if (sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.IsLocked") || sd_bus_error_has_name(error, SD_BUS_ERROR_ACCESS_DENIED) || sd_bus_error_has_name(error, SD_BUS_ERROR_INTERACTIVE_AUTHORIZATION_REQUIRED) || code == EACCES || code == EPERM) { res = LDG_ERR_DENIED; }
+        else if (sd_bus_error_has_name(error, SD_BUS_ERROR_SERVICE_UNKNOWN) || sd_bus_error_has_name(error, SD_BUS_ERROR_NAME_HAS_NO_OWNER) || sd_bus_error_has_name(error, SD_BUS_ERROR_DISCONNECTED) || sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.NoSession") || code == ENOTCONN || code == ECONNRESET || code == EPIPE) { res = LDG_ERR_IO_OPEN; }
+        else if (code == ETIMEDOUT) { res = LDG_ERR_TIMEOUT; }
+        else if (code == ENOMEM) { res = LDG_ERR_ALLOC_NULL; }
+        else if (code == EMSGSIZE || code == E2BIG) { res = LDG_ERR_OVERFLOW; }
         else if (sd_bus_error_has_name(error, SD_BUS_ERROR_NOT_SUPPORTED)) { res = LDG_ERR_UNSUPPORTED; }
         else if (fallback != LDG_ERR_IO_OPEN && (sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.NoSuchObject") || sd_bus_error_has_name(error, SD_BUS_ERROR_UNKNOWN_OBJECT))) { res = LDG_ERR_NOT_FOUND; }
     }

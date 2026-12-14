@@ -7,6 +7,7 @@
 #include <dangling/sys/info.h>
 #include <dangling/sys/lib.h>
 #include <dangling/mem/alloc.h>
+#include <dangling/mem/cpy.h>
 #include <dangling/str/str.h>
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
@@ -126,182 +127,123 @@ typedef struct sys_window_ctx
     uint8_t pudding[2];
 } sys_window_ctx_t;
 
-static uint32_t sys_window_xcb_ld(sys_window_xcb_t *xcb, void *lib)
+static uint32_t sys_window_sym_get(void *lib, const char *name, void *out, uint64_t out_size)
 {
-    ldg_sys_lib_func_t sym = 0x0;
+    ldg_sys_lib_func_t func = 0x0;
     uint32_t ret = 0x0;
 
-    ret = ldg_sys_lib_sym_get(lib, "xcb_connect", &sym);
+    if (LDG_UNLIKELY(out_size != sizeof(func))) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    ret = ldg_sys_lib_sym_get(lib, name, &func);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->connect = (__typeof__(xcb->connect)) sym;
+    return ldg_mem_cpy(out, &func, out_size);
+}
 
-    ret = ldg_sys_lib_sym_get(lib, "xcb_disconnect", &sym);
+static uint32_t sys_window_xcb_ld(sys_window_xcb_t *xcb, void *lib)
+{
+    uint32_t ret = 0x0;
+
+    ret = sys_window_sym_get(lib, "xcb_connect", &xcb->connect, sizeof(xcb->connect));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->disconnect = (__typeof__(xcb->disconnect)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_connection_has_error", &sym);
+    ret = sys_window_sym_get(lib, "xcb_disconnect", &xcb->disconnect, sizeof(xcb->disconnect));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->conn_has_err = (__typeof__(xcb->conn_has_err)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_get_setup", &sym);
+    ret = sys_window_sym_get(lib, "xcb_connection_has_error", &xcb->conn_has_err, sizeof(xcb->conn_has_err));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->get_setup = (__typeof__(xcb->get_setup)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_setup_roots_iterator", &sym);
+    ret = sys_window_sym_get(lib, "xcb_get_setup", &xcb->get_setup, sizeof(xcb->get_setup));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->setup_roots_iterator = (__typeof__(xcb->setup_roots_iterator)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_generate_id", &sym);
+    ret = sys_window_sym_get(lib, "xcb_setup_roots_iterator", &xcb->setup_roots_iterator, sizeof(xcb->setup_roots_iterator));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->generate_id = (__typeof__(xcb->generate_id)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_flush", &sym);
+    ret = sys_window_sym_get(lib, "xcb_generate_id", &xcb->generate_id, sizeof(xcb->generate_id));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->flush = (__typeof__(xcb->flush)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_get_file_descriptor", &sym);
+    ret = sys_window_sym_get(lib, "xcb_flush", &xcb->flush, sizeof(xcb->flush));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->get_file_desc = (__typeof__(xcb->get_file_desc)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_poll_for_event", &sym);
+    ret = sys_window_sym_get(lib, "xcb_get_file_descriptor", &xcb->get_file_desc, sizeof(xcb->get_file_desc));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->poll_for_event = (__typeof__(xcb->poll_for_event)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_get_maximum_request_length", &sym);
+    ret = sys_window_sym_get(lib, "xcb_poll_for_event", &xcb->poll_for_event, sizeof(xcb->poll_for_event));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->get_max_req_len = (__typeof__(xcb->get_max_req_len)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_request_check", &sym);
+    ret = sys_window_sym_get(lib, "xcb_get_maximum_request_length", &xcb->get_max_req_len, sizeof(xcb->get_max_req_len));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->req_ck = (__typeof__(xcb->req_ck)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_create_window", &sym);
+    ret = sys_window_sym_get(lib, "xcb_request_check", &xcb->req_ck, sizeof(xcb->req_ck));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->create_window = (__typeof__(xcb->create_window)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_destroy_window", &sym);
+    ret = sys_window_sym_get(lib, "xcb_create_window", &xcb->create_window, sizeof(xcb->create_window));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->destroy_window = (__typeof__(xcb->destroy_window)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_map_window", &sym);
+    ret = sys_window_sym_get(lib, "xcb_destroy_window", &xcb->destroy_window, sizeof(xcb->destroy_window));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->map_window = (__typeof__(xcb->map_window)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_change_property", &sym);
+    ret = sys_window_sym_get(lib, "xcb_map_window", &xcb->map_window, sizeof(xcb->map_window));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->change_property = (__typeof__(xcb->change_property)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_intern_atom", &sym);
+    ret = sys_window_sym_get(lib, "xcb_change_property", &xcb->change_property, sizeof(xcb->change_property));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->intern_atom = (__typeof__(xcb->intern_atom)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_intern_atom_reply", &sym);
+    ret = sys_window_sym_get(lib, "xcb_intern_atom", &xcb->intern_atom, sizeof(xcb->intern_atom));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->intern_atom_reply = (__typeof__(xcb->intern_atom_reply)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_send_event", &sym);
+    ret = sys_window_sym_get(lib, "xcb_intern_atom_reply", &xcb->intern_atom_reply, sizeof(xcb->intern_atom_reply));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->send_event = (__typeof__(xcb->send_event)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_create_gc", &sym);
+    ret = sys_window_sym_get(lib, "xcb_send_event", &xcb->send_event, sizeof(xcb->send_event));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->create_gc = (__typeof__(xcb->create_gc)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_change_gc", &sym);
+    ret = sys_window_sym_get(lib, "xcb_create_gc", &xcb->create_gc, sizeof(xcb->create_gc));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->change_gc = (__typeof__(xcb->change_gc)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_free_gc", &sym);
+    ret = sys_window_sym_get(lib, "xcb_change_gc", &xcb->change_gc, sizeof(xcb->change_gc));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->free_gc = (__typeof__(xcb->free_gc)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_open_font_checked", &sym);
+    ret = sys_window_sym_get(lib, "xcb_free_gc", &xcb->free_gc, sizeof(xcb->free_gc));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->open_font_ck = (__typeof__(xcb->open_font_ck)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_close_font", &sym);
+    ret = sys_window_sym_get(lib, "xcb_open_font_checked", &xcb->open_font_ck, sizeof(xcb->open_font_ck));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->close_font = (__typeof__(xcb->close_font)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_query_font", &sym);
+    ret = sys_window_sym_get(lib, "xcb_close_font", &xcb->close_font, sizeof(xcb->close_font));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->query_font = (__typeof__(xcb->query_font)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_query_font_reply", &sym);
+    ret = sys_window_sym_get(lib, "xcb_query_font", &xcb->query_font, sizeof(xcb->query_font));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->query_font_reply = (__typeof__(xcb->query_font_reply)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_image_text_8", &sym);
+    ret = sys_window_sym_get(lib, "xcb_query_font_reply", &xcb->query_font_reply, sizeof(xcb->query_font_reply));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->img_text_8 = (__typeof__(xcb->img_text_8)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_poly_fill_rectangle", &sym);
+    ret = sys_window_sym_get(lib, "xcb_image_text_8", &xcb->img_text_8, sizeof(xcb->img_text_8));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->poly_fill_rectangle = (__typeof__(xcb->poly_fill_rectangle)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_put_image", &sym);
+    ret = sys_window_sym_get(lib, "xcb_poly_fill_rectangle", &xcb->poly_fill_rectangle, sizeof(xcb->poly_fill_rectangle));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->put_img = (__typeof__(xcb->put_img)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_create_pixmap", &sym);
+    ret = sys_window_sym_get(lib, "xcb_put_image", &xcb->put_img, sizeof(xcb->put_img));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->create_pixmap = (__typeof__(xcb->create_pixmap)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_free_pixmap", &sym);
+    ret = sys_window_sym_get(lib, "xcb_create_pixmap", &xcb->create_pixmap, sizeof(xcb->create_pixmap));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->free_pixmap = (__typeof__(xcb->free_pixmap)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_copy_area", &sym);
+    ret = sys_window_sym_get(lib, "xcb_free_pixmap", &xcb->free_pixmap, sizeof(xcb->free_pixmap));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->copy_area = (__typeof__(xcb->copy_area)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_get_font_path", &sym);
+    ret = sys_window_sym_get(lib, "xcb_copy_area", &xcb->copy_area, sizeof(xcb->copy_area));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->get_font_path = (__typeof__(xcb->get_font_path)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_get_font_path_reply", &sym);
+    ret = sys_window_sym_get(lib, "xcb_get_font_path", &xcb->get_font_path, sizeof(xcb->get_font_path));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->get_font_path_reply = (__typeof__(xcb->get_font_path_reply)) sym;
-
-    ret = ldg_sys_lib_sym_get(lib, "xcb_set_font_path_checked", &sym);
+    ret = sys_window_sym_get(lib, "xcb_get_font_path_reply", &xcb->get_font_path_reply, sizeof(xcb->get_font_path_reply));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    xcb->set_font_path_ck = (__typeof__(xcb->set_font_path_ck)) sym;
-
-    return LDG_ERR_AOK;
+    return sys_window_sym_get(lib, "xcb_set_font_path_checked", &xcb->set_font_path_ck, sizeof(xcb->set_font_path_ck));
 }
 
 static uint32_t sys_window_conn_open(sys_window_xcb_t *xcb, void **out_lib, xcb_connection_t **out_conn, xcb_screen_t **out_screen)

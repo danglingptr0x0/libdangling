@@ -530,8 +530,8 @@ uint32_t ldg_net_curl_emiemi_post(ldg_net_curl_easy_ctx_t *ctx, const char *url,
 
     out->payload = 0x0;
     out->payload_len = 0;
-    out->req_checksum = 0;
-    out->resp_checksum = 0;
+    out->req_cksum = 0;
+    out->resp_cksum = 0;
 
     if (LDG_UNLIKELY(payload_len > LDG_EMIEMI_MAX_PAYLOAD)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -541,7 +541,7 @@ uint32_t ldg_net_curl_emiemi_post(ldg_net_curl_easy_ctx_t *ctx, const char *url,
     err = ldg_mem_alloc(frame_len, (void **)&frame);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    err = ldg_emiemi_encode(payload, payload_len, frame, frame_len, &out->req_checksum);
+    err = ldg_emiemi_encode(payload, payload_len, frame, frame_len, &out->req_cksum);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK))
     {
         ldg_mem_dealloc(frame);
@@ -555,7 +555,7 @@ uint32_t ldg_net_curl_emiemi_post(ldg_net_curl_easy_ctx_t *ctx, const char *url,
 
     if (LDG_UNLIKELY(resp->size > (uint64_t)LDG_EMIEMI_MAX_PAYLOAD + LDG_EMIEMI_OVERHEAD)) { return LDG_ERR_OVERFLOW; }
 
-    err = ldg_emiemi_decode((const ldg_byte_t *)resp->data, (ldg_dword_t)resp->size, &out->payload, &out->payload_len, &out->resp_checksum);
+    err = ldg_emiemi_decode((const ldg_byte_t *)resp->data, (ldg_dword_t)resp->size, &out->payload, &out->payload_len, &out->resp_cksum);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     return LDG_ERR_AOK;

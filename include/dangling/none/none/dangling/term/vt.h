@@ -14,16 +14,16 @@
 #define LDG_TERM_VT_CLIP_MAX 4096
 #define LDG_TERM_VT_TITLE_MAX 256
 #define LDG_TERM_VT_TITLE_STACK_MAX 8
-#define LDG_TERM_VT_KBD_STACK_MAX 16
-#define LDG_TERM_VT_KBD_SCREEN_CUNT 2
+#define LDG_TERM_VT_KB_STACK_MAX 16
+#define LDG_TERM_VT_KB_SCREEN_CUNT 2
 #define LDG_TERM_VT_SIXEL_REG_MAX 256
 #define LDG_TERM_VT_SIXEL_ARG_MAX 5
 
-#define LDG_TERM_VT_KBD_DISAMBIGUATE 0x1
-#define LDG_TERM_VT_KBD_EVENT_TYPE 0x2
-#define LDG_TERM_VT_KBD_ALT_KEY 0x4
-#define LDG_TERM_VT_KBD_ALL_ESC 0x8
-#define LDG_TERM_VT_KBD_TEXT 0x10
+#define LDG_TERM_VT_KB_DISAMBIGUATE 0x1
+#define LDG_TERM_VT_KB_EVENT_TYPE 0x2
+#define LDG_TERM_VT_KB_ALT_KEY 0x4
+#define LDG_TERM_VT_KB_ALL_ESC 0x8
+#define LDG_TERM_VT_KB_TEXT 0x10
 #define LDG_TERM_VT_CH_NONE UINT8_MAX
 
 #define LDG_TERM_MOD_NONE 0x0
@@ -211,9 +211,9 @@ typedef struct ldg_term_vt
     uint32_t clip_len;
     uint32_t reply_len;
     uint32_t mode;
-    uint32_t kbd_flags[LDG_TERM_VT_KBD_SCREEN_CUNT];
-    uint32_t kbd_stack[LDG_TERM_VT_KBD_SCREEN_CUNT][LDG_TERM_VT_KBD_STACK_MAX];
-    uint32_t kbd_stack_len[LDG_TERM_VT_KBD_SCREEN_CUNT];
+    uint32_t kb_flags[LDG_TERM_VT_KB_SCREEN_CUNT];
+    uint32_t kb_stack[LDG_TERM_VT_KB_SCREEN_CUNT][LDG_TERM_VT_KB_STACK_MAX];
+    uint32_t kb_stack_len[LDG_TERM_VT_KB_SCREEN_CUNT];
     uint32_t unhandled_mode[LDG_TERM_VT_UNHANDLED_MODE_MAX];
     uint32_t unhandled_mode_cunt;
     uint32_t vt52_row;

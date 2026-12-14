@@ -69,6 +69,7 @@
 #include <dangling/core/macros.h>
 #include <dangling/str/str.h>
 #include <dangling/str/fmt.h>
+#include <dangling/thread/sync.h>
 
 uint32_t ldg_sys_hostname_get(char *buff, uint64_t buff_size)
 {
@@ -642,28 +643,48 @@ uint32_t ldg_sys_url_scheme_reg(const char *scheme, const char *exec_path, const
 
 typedef struct ldg_sys_notify_ctx
 {
-    pthread_mutex_t mut;
+    ldg_mut_t mut;
     sd_bus *bus;
     char owner[LDG_SYS_NOTIFY_OWNER_CAP];
     char icon[LDG_SYS_PATH_BUFF_MAX];
+    pthread_once_t once;
+    uint32_t mut_res;
     uint32_t epoch;
     uint32_t pid;
 } ldg_sys_notify_ctx_t;
 
-static ldg_sys_notify_ctx_t g_sys_notify = { .mut = PTHREAD_MUTEX_INITIALIZER };
+static ldg_sys_notify_ctx_t g_sys_notify = { .once = PTHREAD_ONCE_INIT };
+
+static void sys_notify_mut_init_cb(void)
+{
+    g_sys_notify.mut_res = ldg_mut_init(&g_sys_notify.mut, LDG_TRUTH_FALSE);
+}
+
+static uint32_t sys_notify_mut_ready(void)
+{
+    if (LDG_UNLIKELY(pthread_once(&g_sys_notify.once, sys_notify_mut_init_cb) != 0)) { return LDG_ERR_NOT_INIT; }
+
+    return g_sys_notify.mut_res;
+}
 
 uint32_t ldg_sys_notify_icon_set(const char *path)
 {
     uint32_t ret = 0;
+    uint32_t res = 0;
 
     if (LDG_UNLIKELY(!path)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(pthread_mutex_lock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+    ret = sys_notify_mut_ready();
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_str_rbrcpy(g_sys_notify.icon, path, LDG_SYS_PATH_BUFF_MAX);
-    if (LDG_UNLIKELY(pthread_mutex_unlock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+    ret = ldg_mut_lock(&g_sys_notify.mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ret;
+    res = ldg_str_rbrcpy(g_sys_notify.icon, path, LDG_SYS_PATH_BUFF_MAX);
+    ret = ldg_mut_unlock(&g_sys_notify.mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    return res;
 }
 
 uint32_t ldg_sys_notify_tray_icon_set(const char *path)
@@ -732,16 +753,22 @@ static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *b
 
 static uint32_t sys_notify_send(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
 {
+    uint32_t ret = 0;
     uint32_t res = 0;
 
     if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!title[0] || (uint32_t)level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(pthread_mutex_lock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+    ret = sys_notify_mut_ready();
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mut_lock(&g_sys_notify.mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     res = sys_notify_publish(id, title, body, level, out);
-    if (LDG_UNLIKELY(pthread_mutex_unlock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+    ret = ldg_mut_unlock(&g_sys_notify.mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return res;
 }
@@ -765,15 +792,21 @@ uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body
 
 uint32_t ldg_sys_notify_close(uint64_t id)
 {
+    uint32_t ret = 0;
     uint32_t res = LDG_ERR_NOT_FOUND;
 
     if (LDG_UNLIKELY(!(uint32_t)id)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(pthread_mutex_lock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+    ret = sys_notify_mut_ready();
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mut_lock(&g_sys_notify.mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (g_sys_notify.bus && g_sys_notify.pid == (uint32_t)getpid() && g_sys_notify.owner[0] && (id >> LDG_SYS_NOTIFY_EPOCH_SHIFT) == g_sys_notify.epoch) { res = sd_bus_call_method(g_sys_notify.bus, g_sys_notify.owner, LDG_SYS_NOTIFY_PATH, LDG_SYS_NOTIFY_SERVICE, "CloseNotification", 0x0, 0x0, "u", (uint32_t)id) < 0 ? LDG_ERR_IO_WR : LDG_ERR_AOK; }
 
-    if (LDG_UNLIKELY(pthread_mutex_unlock(&g_sys_notify.mut) != 0)) { return LDG_ERR_BUSY; }
+    ret = ldg_mut_unlock(&g_sys_notify.mut);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return res;
 }

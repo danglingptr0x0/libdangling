@@ -10,6 +10,8 @@ typedef struct ldg_io_file
     uint8_t pudding[60];
 } ldg_io_file_t;
 
+#define LDG_IO_FILE_HANDLE_NONE (-1)
+
 #define LDG_IO_RD_ONLY 0x01
 #define LDG_IO_WR_ONLY 0x02
 #define LDG_IO_RD_WR 0x03

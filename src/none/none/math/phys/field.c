@@ -896,13 +896,15 @@ static uint32_t ldg_math_phys_field_grid_axis_get(const ldg_math_phys_field_grid
 
 double ldg_math_phys_field_grid_width_get(const ldg_math_phys_field_grid_t *grid, uint32_t axis, uint64_t cell)
 {
-    if (!grid->metric) { return 1.0; }
+    uint64_t plane = grid->nx * grid->ny;
+
+    if (!grid->metric || plane == 0) { return 1.0; }
 
     if (axis == LDG_MATH_PHYS_FIELD_AXIS_X) { return 1.0 / grid->metric[cell % grid->nx]; }
 
     if (axis == LDG_MATH_PHYS_FIELD_AXIS_Y) { return 1.0 / grid->metric[grid->nx + (cell / grid->nx) % grid->ny]; }
 
-    return 1.0 / grid->metric[grid->nx + grid->ny + cell / (grid->nx * grid->ny)];
+    return 1.0 / grid->metric[grid->nx + grid->ny + cell / plane];
 }
 
 double ldg_math_phys_field_grid_dist_get(const ldg_math_phys_field_grid_t *grid, uint64_t cell_a, uint64_t cell_b)
@@ -1483,9 +1485,6 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
             dir_x = ordinate[ord_idx * 4];
             dir_y = ordinate[ord_idx * 4 + 1];
             dir_z = ordinate[ord_idx * 4 + 2];
-            abs_x = ldg_math_abs_get(dir_x) / spacing;
-            abs_y = ldg_math_abs_get(dir_y) / spacing;
-            abs_z = ldg_math_abs_get(dir_z) / spacing;
             for (idx_z = 0; idx_z < nz; idx_z++)
             {
                 pos_z = (dir_z < 0.0) ? (nz - 1 - idx_z) : idx_z;

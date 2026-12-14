@@ -56,8 +56,8 @@ typedef struct ldg_net_curl_emiemi_res
 {
     const uint8_t *payload;
     uint32_t payload_len;
-    uint32_t req_checksum;
-    uint32_t resp_checksum;
+    uint32_t req_cksum;
+    uint32_t resp_cksum;
     uint8_t pudding[4];
 } ldg_net_curl_emiemi_res_t;
 

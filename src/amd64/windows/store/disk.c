@@ -40,7 +40,7 @@ uint32_t ldg_store_disk_close(ldg_io_file_t *file)
 {
     int32_t fd = file->handle;
 
-    file->handle = -1;
+    file->handle = LDG_IO_FILE_HANDLE_NONE;
     if (fd < 0) { return LDG_ERR_AOK; }
 
     if (LDG_UNLIKELY(_close(fd) < 0)) { return LDG_ERR_IO_CLOSE; }
@@ -59,7 +59,7 @@ uint32_t ldg_store_disk_open(const char *path, uint32_t flags, ldg_io_file_t *ou
     int32_t mode = _O_RDONLY;
     uint32_t ret = LDG_ERR_AOK;
 
-    out->handle = -1;
+    out->handle = LDG_IO_FILE_HANDLE_NONE;
     switch (flags & LDG_IO_RD_WR)
     {
         case LDG_IO_RD_ONLY:

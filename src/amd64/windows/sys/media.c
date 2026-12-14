@@ -50,14 +50,6 @@ typedef __FIAsyncOperation_1_Windows__CMedia__CControl__CGlobalSystemMediaTransp
 typedef __FIAsyncOperation_1_Windows__CMedia__CControl__CGlobalSystemMediaTransportControlsSessionMediaProperties ldg_gsmtc_props_op_t;
 typedef __FIAsyncOperation_1_boolean ldg_gsmtc_bool_op_t;
 
-typedef enum sys_media_op
-{
-    SYS_MEDIA_OP_PLAY = 0,
-    SYS_MEDIA_OP_PAUSE,
-    SYS_MEDIA_OP_NEXT,
-    SYS_MEDIA_OP_PREV
-} sys_media_op_t;
-
 static uint32_t sys_media_apartment_enter(uint8_t *out_owned)
 {
     HRESULT hr = 0;
@@ -558,15 +550,15 @@ static uint32_t sys_media_player_sesh_get(const char *player, ldg_gsmtc_sesh_t *
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_media_op_run(ldg_gsmtc_sesh_t *sesh, sys_media_op_t kind)
+static uint32_t sys_media_op_run(ldg_gsmtc_sesh_t *sesh, ldg_sys_media_op_t kind)
 {
     ldg_gsmtc_bool_op_t *op = 0x0;
     HRESULT hr = E_FAIL;
     uint32_t ret = 0;
 
-    if (kind == SYS_MEDIA_OP_PLAY) { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TryPlayAsync(sesh, &op); }
-    else if (kind == SYS_MEDIA_OP_PAUSE) { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TryPauseAsync(sesh, &op); }
-    else if (kind == SYS_MEDIA_OP_NEXT) { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TrySkipNextAsync(sesh, &op); }
+    if (kind == LDG_SYS_MEDIA_OP_PLAY) { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TryPlayAsync(sesh, &op); }
+    else if (kind == LDG_SYS_MEDIA_OP_PAUSE) { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TryPauseAsync(sesh, &op); }
+    else if (kind == LDG_SYS_MEDIA_OP_NEXT_SKIP) { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TrySkipNextAsync(sesh, &op); }
     else { hr = __x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TrySkipPreviousAsync(sesh, &op); }
 
     if (LDG_UNLIKELY(FAILED(hr) || !op)) { return LDG_ERR_NET_RPC_FAIL; }
@@ -577,11 +569,15 @@ static uint32_t sys_media_op_run(ldg_gsmtc_sesh_t *sesh, sys_media_op_t kind)
     return ret;
 }
 
-static uint32_t sys_media_transport(const char *player, sys_media_op_t kind)
+uint32_t ldg_sys_media_transport(const char *player, ldg_sys_media_op_t kind)
 {
     ldg_gsmtc_sesh_t *sesh = 0x0;
     uint8_t owned = LDG_TRUTH_FALSE;
     uint32_t ret = 0;
+
+    if (LDG_UNLIKELY((uint32_t)kind >= (uint32_t)LDG_SYS_MEDIA_OP_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(player && player[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = sys_media_apartment_enter(&owned);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -698,60 +694,4 @@ uint32_t ldg_sys_media_list(ldg_sys_media_info_t *out, uint32_t cap, uint32_t *o
     if (LDG_UNLIKELY(sys_media_list_sort(out, cunt) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
     return ret;
-}
-
-uint32_t ldg_sys_media_play(void)
-{
-    return sys_media_transport(0x0, SYS_MEDIA_OP_PLAY);
-}
-
-uint32_t ldg_sys_media_pause(void)
-{
-    return sys_media_transport(0x0, SYS_MEDIA_OP_PAUSE);
-}
-
-uint32_t ldg_sys_media_next_skip(void)
-{
-    return sys_media_transport(0x0, SYS_MEDIA_OP_NEXT);
-}
-
-uint32_t ldg_sys_media_prev_skip(void)
-{
-    return sys_media_transport(0x0, SYS_MEDIA_OP_PREV);
-}
-
-uint32_t ldg_sys_media_player_play(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    if (LDG_UNLIKELY(player[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    return sys_media_transport(player, SYS_MEDIA_OP_PLAY);
-}
-
-uint32_t ldg_sys_media_player_pause(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    if (LDG_UNLIKELY(player[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    return sys_media_transport(player, SYS_MEDIA_OP_PAUSE);
-}
-
-uint32_t ldg_sys_media_player_next_skip(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    if (LDG_UNLIKELY(player[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    return sys_media_transport(player, SYS_MEDIA_OP_NEXT);
-}
-
-uint32_t ldg_sys_media_player_prev_skip(const char *player)
-{
-    if (LDG_UNLIKELY(!player)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    if (LDG_UNLIKELY(player[0] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    return sys_media_transport(player, SYS_MEDIA_OP_PREV);
 }

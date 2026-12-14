@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(dangling VERSION 10.0.0 LANGUAGES C ASM_NASM)
+project(dangling VERSION 11.0.0 LANGUAGES C ASM_NASM)
 
 list(APPEND CMAKE_MODULE_PATH "$ENV{HOME}/.config/cmake")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -140,7 +140,7 @@ else()
 endif()
 
 if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows" OR LDG_ARCH STREQUAL "dangcsa")
-    list(APPEND LDG_OPT_SOURCES ${LDG_PLATFORM_DIR}/net/sock.c)
+    list(APPEND LDG_OPT_SOURCES ${LDG_PLATFORM_DIR}/net/sock.c src/none/none/net/addr.c)
     if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         list(APPEND LDG_OPT_SOURCES ${LDG_PLATFORM_DIR}/net/diag.c)
     endif()

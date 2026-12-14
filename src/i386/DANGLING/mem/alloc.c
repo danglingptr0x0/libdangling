@@ -68,7 +68,7 @@ static uint32_t ldg_mem_sentinel_wr(uint8_t *user_ptr, uint64_t size)
     return LDG_ERR_AOK;
 }
 
-static uint32_t ldg_mem_sentinel_back_check(const ldg_mem_hdr_t *hdr)
+static uint32_t ldg_mem_sentinel_back_ck(const ldg_mem_hdr_t *hdr)
 {
     uint8_t *user_ptr = 0x0;
     uint64_t sentinel = 0;
@@ -201,7 +201,7 @@ static uint32_t ldg_mem_unlocked_dealloc(void *ptr)
     ret = ldg_mem_hdr_find(ptr, &hdr);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_MEM_CORRUPTION; }
 
-    ret = ldg_mem_sentinel_back_check(hdr);
+    ret = ldg_mem_sentinel_back_ck(hdr);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_MEM_CORRUPTION; }
 
     if (LDG_UNLIKELY(hdr->size > g_mem.stats.bytes_alloc)) { return LDG_ERR_MEM_CORRUPTION; }
@@ -381,7 +381,7 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
         return LDG_ERR_MEM_CORRUPTION;
     }
 
-    ret = ldg_mem_sentinel_back_check(hdr);
+    ret = ldg_mem_sentinel_back_ck(hdr);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         ldg_mut_unlock(&g_mem_mut);
@@ -914,7 +914,7 @@ uint8_t ldg_mem_valid_is(const void *ptr)
         return LDG_TRUTH_FALSE;
     }
 
-    ret = ldg_mem_sentinel_back_check(hdr);
+    ret = ldg_mem_sentinel_back_ck(hdr);
 
     ldg_mut_unlock(&g_mem_mut);
 

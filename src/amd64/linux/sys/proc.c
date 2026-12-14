@@ -981,6 +981,8 @@ uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t b
     res = ldg_str_fmt(link, sizeof(link), &link_len, LDG_SYS_PROC_FMT_CWD, proc->pid);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
+    if (LDG_UNLIKELY(ldg_mem_secure_zero(buff, buff_size) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
+
     len = readlink(link, buff, buff_size);
     if (LDG_UNLIKELY(len < 0))
     {
@@ -997,7 +999,6 @@ uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t b
         return LDG_ERR_STR_TRUNC;
     }
 
-    buff[len] = LDG_STR_TERM;
     return LDG_ERR_AOK;
 }
 

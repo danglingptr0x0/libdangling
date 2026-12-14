@@ -197,7 +197,7 @@ typedef struct ldg_gpu_ctx
     ldg_gpu_frame_entry_t frames[LDG_GPU_FRAME_IN_FLIGHT];
     ldg_mut_t mut;
     volatile uint8_t is_init;
-    uint8_t pudding[31];
+    uint8_t pudding[23];
 } LDG_ALIGNED ldg_gpu_ctx_t;
 
 uint32_t ldg_gpu_slab_alloc(ldg_gpu_ctx_t *ctx, uint8_t want_dev_local, uint64_t size, uint64_t alignment, uint32_t mem_type_bits, uint32_t *out_slab_idx, uint64_t *out_offset);

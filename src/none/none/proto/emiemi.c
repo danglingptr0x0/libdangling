@@ -7,7 +7,7 @@
 #define LDG_EMIEMI_RESYNC_STEP 1
 #define LDG_EMIEMI_MARKER_UNMATCHED 0
 #define LDG_EMIEMI_ARCHIVE_NAME_LEN_OFF 0
-#define LDG_EMIEMI_ARCHIVE_CHECKSUM_OFF 2
+#define LDG_EMIEMI_ARCHIVE_CKSUM_OFF 2
 #define LDG_EMIEMI_ARCHIVE_SHIFT_MID 2
 #define LDG_EMIEMI_ARCHIVE_SHIFT_HI 3
 
@@ -128,7 +128,7 @@ LDG_EXPORT uint32_t ldg_emiemi_hdr_recv(ldg_emiemi_io_ctx_t *io, ldg_dword_t *pa
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_emiemi_payload_recv(ldg_emiemi_io_ctx_t *io, ldg_byte_t *buff, ldg_dword_t buff_len, ldg_dword_t payload_len, ldg_dword_t *checksum)
+LDG_EXPORT uint32_t ldg_emiemi_payload_recv(ldg_emiemi_io_ctx_t *io, ldg_byte_t *buff, ldg_dword_t buff_len, ldg_dword_t payload_len, ldg_dword_t *cksum)
 {
     const ldg_byte_t *end = (const ldg_byte_t *)LDG_EMIEMI_END_MARKER;
     ldg_dword_t hash = LDG_EMIEMI_FNV1A_OFFSET;
@@ -164,12 +164,12 @@ LDG_EXPORT uint32_t ldg_emiemi_payload_recv(ldg_emiemi_io_ctx_t *io, ldg_byte_t 
         if (LDG_UNLIKELY(ch != end[idx])) { return LDG_ERR_PROTO_EMIEMI_BAD_MARKER; }
     }
 
-    if (checksum) { *checksum = hash; }
+    if (cksum) { *cksum = hash; }
 
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_emiemi_recv(ldg_emiemi_io_ctx_t *io, ldg_byte_t *buff, ldg_dword_t buff_len, ldg_dword_t *payload_len, ldg_dword_t *checksum)
+LDG_EXPORT uint32_t ldg_emiemi_recv(ldg_emiemi_io_ctx_t *io, ldg_byte_t *buff, ldg_dword_t buff_len, ldg_dword_t *payload_len, ldg_dword_t *cksum)
 {
     ldg_dword_t len = 0;
     uint32_t ret = 0;
@@ -183,14 +183,14 @@ LDG_EXPORT uint32_t ldg_emiemi_recv(ldg_emiemi_io_ctx_t *io, ldg_byte_t *buff, l
 
     if (LDG_UNLIKELY(buff_len < len)) { return LDG_ERR_PROTO_EMIEMI_BUFF_TOO_SMALL; }
 
-    ret = ldg_emiemi_payload_recv(io, buff, buff_len, len, checksum);
+    ret = ldg_emiemi_payload_recv(io, buff, buff_len, len, cksum);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *payload_len = len;
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_emiemi_send(ldg_emiemi_io_ctx_t *io, const ldg_byte_t *payload, ldg_dword_t payload_len, ldg_dword_t *checksum)
+LDG_EXPORT uint32_t ldg_emiemi_send(ldg_emiemi_io_ctx_t *io, const ldg_byte_t *payload, ldg_dword_t payload_len, ldg_dword_t *cksum)
 {
     ldg_byte_t hdr[LDG_EMIEMI_HDR_LEN] = LDG_ARR_ZERO_INIT;
     const ldg_byte_t *end = (const ldg_byte_t *)LDG_EMIEMI_END_MARKER;
@@ -218,12 +218,12 @@ LDG_EXPORT uint32_t ldg_emiemi_send(ldg_emiemi_io_ctx_t *io, const ldg_byte_t *p
     ret = io->wr(end, LDG_EMIEMI_END_MARKER_LEN, io->ctx);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_PROTO_EMIEMI_IO_WR; }
 
-    if (checksum) { *checksum = ldg_emiemi_fnv1a_compute(payload, payload_len); }
+    if (cksum) { *cksum = ldg_emiemi_fnv1a_compute(payload, payload_len); }
 
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_emiemi_encode(const ldg_byte_t *payload, ldg_dword_t payload_len, ldg_byte_t *out, ldg_dword_t out_len, ldg_dword_t *checksum)
+LDG_EXPORT uint32_t ldg_emiemi_encode(const ldg_byte_t *payload, ldg_dword_t payload_len, ldg_byte_t *out, ldg_dword_t out_len, ldg_dword_t *cksum)
 {
     ldg_dword_t required = 0;
     ldg_dword_t offset = 0;
@@ -255,12 +255,12 @@ LDG_EXPORT uint32_t ldg_emiemi_encode(const ldg_byte_t *payload, ldg_dword_t pay
 
     if (LDG_UNLIKELY(ldg_mem_secure_cpy(out + offset, LDG_EMIEMI_END_MARKER, LDG_EMIEMI_END_MARKER_LEN) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-    if (checksum) { *checksum = ldg_emiemi_fnv1a_compute(payload, payload_len); }
+    if (cksum) { *cksum = ldg_emiemi_fnv1a_compute(payload, payload_len); }
 
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_emiemi_decode(const ldg_byte_t *frame, ldg_dword_t frame_len, const ldg_byte_t **payload, ldg_dword_t *payload_len, ldg_dword_t *checksum)
+LDG_EXPORT uint32_t ldg_emiemi_decode(const ldg_byte_t *frame, ldg_dword_t frame_len, const ldg_byte_t **payload, ldg_dword_t *payload_len, ldg_dword_t *cksum)
 {
     const ldg_byte_t *start = (const ldg_byte_t *)LDG_EMIEMI_START_MARKER;
     const ldg_byte_t *end = (const ldg_byte_t *)LDG_EMIEMI_END_MARKER;
@@ -298,7 +298,7 @@ LDG_EXPORT uint32_t ldg_emiemi_decode(const ldg_byte_t *frame, ldg_dword_t frame
     *payload = frame + LDG_EMIEMI_HDR_LEN;
     *payload_len = len;
 
-    if (checksum) { *checksum = ldg_emiemi_fnv1a_compute(frame + LDG_EMIEMI_HDR_LEN, len); }
+    if (cksum) { *cksum = ldg_emiemi_fnv1a_compute(frame + LDG_EMIEMI_HDR_LEN, len); }
 
     return LDG_ERR_AOK;
 }
@@ -387,7 +387,7 @@ LDG_EXPORT uint32_t ldg_emiemi_archive_member_add(ldg_emiemi_io_ctx_t *io, const
     payload_len = LDG_EMIEMI_ARCHIVE_HDR_LEN + name_len + len;
 
     emiemi_archive_word_put(arch_hdr + LDG_EMIEMI_ARCHIVE_NAME_LEN_OFF, name_len);
-    emiemi_archive_dword_put(arch_hdr + LDG_EMIEMI_ARCHIVE_CHECKSUM_OFF, ldg_emiemi_fnv1a_compute(data, len));
+    emiemi_archive_dword_put(arch_hdr + LDG_EMIEMI_ARCHIVE_CKSUM_OFF, ldg_emiemi_fnv1a_compute(data, len));
 
     if (LDG_UNLIKELY(ldg_mem_secure_cpy(frame_hdr, LDG_EMIEMI_START_MARKER, LDG_EMIEMI_START_MARKER_LEN) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
@@ -422,7 +422,7 @@ LDG_EXPORT uint32_t ldg_emiemi_archive_member_get(ldg_emiemi_io_ctx_t *io, ldg_e
     ldg_dword_t payload_len = 0;
     ldg_dword_t name_len = 0;
     ldg_dword_t data_len = 0;
-    ldg_dword_t checksum_rd = 0;
+    ldg_dword_t cksum_rd = 0;
     ldg_dword_t idx = 0;
     uint8_t ch = 0;
     uint32_t ret = 0;
@@ -440,7 +440,7 @@ LDG_EXPORT uint32_t ldg_emiemi_archive_member_get(ldg_emiemi_io_ctx_t *io, ldg_e
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     name_len = emiemi_archive_word_get(arch_hdr + LDG_EMIEMI_ARCHIVE_NAME_LEN_OFF);
-    checksum_rd = emiemi_archive_dword_get(arch_hdr + LDG_EMIEMI_ARCHIVE_CHECKSUM_OFF);
+    cksum_rd = emiemi_archive_dword_get(arch_hdr + LDG_EMIEMI_ARCHIVE_CKSUM_OFF);
 
     if (LDG_UNLIKELY(name_len == 0 || name_len > LDG_EMIEMI_ARCHIVE_NAME_MAX)) { return LDG_ERR_PROTO_EMIEMI_TRUNC; }
 
@@ -475,10 +475,10 @@ LDG_EXPORT uint32_t ldg_emiemi_archive_member_get(ldg_emiemi_io_ctx_t *io, ldg_e
         if (LDG_UNLIKELY(ch != end[idx])) { return LDG_ERR_PROTO_EMIEMI_BAD_MARKER; }
     }
 
-    if (LDG_UNLIKELY(ldg_emiemi_fnv1a_compute(buff, data_len) != checksum_rd)) { return LDG_ERR_PROTO_EMIEMI_BAD_CKSUM; }
+    if (LDG_UNLIKELY(ldg_emiemi_fnv1a_compute(buff, data_len) != cksum_rd)) { return LDG_ERR_PROTO_EMIEMI_BAD_CKSUM; }
 
     out->data_len = data_len;
-    out->checksum = checksum_rd;
+    out->cksum = cksum_rd;
 
     return LDG_ERR_AOK;
 }
