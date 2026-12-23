@@ -8,9 +8,9 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 
-#define LDG_STR_FMT_WIDTH_FROM_ARG '*'
+#define LDG_STR_FMT_WIDTH_FROM_ARGUMENT '*'
 #define LDG_STR_FMT_PRECISION_MARK '.'
-#define LDG_STR_FMT_FLAG_LEFT '-'
+#define LDG_STR_FMT_FLAG_LHS '-'
 #define LDG_STR_FMT_FLAG_ZERO '0'
 #define LDG_STR_FMT_WIDTH_32 "32"
 #define LDG_STR_FMT_WIDTH_64 "64"
@@ -41,8 +41,8 @@ typedef struct ldg_str_fmt_field
 {
     uint32_t width;
     uint32_t precision;
-    uint8_t left_align;
-    uint8_t zero_pad;
+    uint8_t lhs_align;
+    uint8_t zero_pudding;
     uint8_t precision_given;
     uint8_t pudding[1];
 } ldg_str_fmt_field_t;
@@ -60,7 +60,7 @@ static void fmt_sink_term(ldg_str_fmt_sink_t *sink)
     else if (sink->cap > 0) { sink->dst[sink->cap - LDG_STR_FMT_SIGN_LEN] = LDG_STR_TERM; }
 }
 
-static void fmt_pad_put(ldg_str_fmt_sink_t *sink, char byte, uint32_t cunt)
+static void fmt_pudding_put(ldg_str_fmt_sink_t *sink, char byte, uint32_t cunt)
 {
     uint32_t idx = 0;
 
@@ -100,15 +100,15 @@ static void fmt_body_emit(ldg_str_fmt_sink_t *sink, const char *body, uint32_t b
 
     if (field->width > total) { pad = field->width - total; }
 
-    if (field->left_align != LDG_TRUTH_TRUE && field->zero_pad != LDG_TRUTH_TRUE) { fmt_pad_put(sink, ' ', pad); }
+    if (field->lhs_align != LDG_TRUTH_TRUE && field->zero_pudding != LDG_TRUTH_TRUE) { fmt_pudding_put(sink, ' ', pad); }
 
     for (idx = 0; idx < prefix_len; idx++) { fmt_byte_put(sink, prefix[idx]); }
 
-    if (field->left_align != LDG_TRUTH_TRUE && field->zero_pad == LDG_TRUTH_TRUE) { fmt_pad_put(sink, LDG_STR_FMT_FLAG_ZERO, pad); }
+    if (field->lhs_align != LDG_TRUTH_TRUE && field->zero_pudding == LDG_TRUTH_TRUE) { fmt_pudding_put(sink, LDG_STR_FMT_FLAG_ZERO, pad); }
 
     for (idx = 0; idx < body_len; idx++) { fmt_byte_put(sink, body[idx]); }
 
-    if (field->left_align == LDG_TRUTH_TRUE) { fmt_pad_put(sink, ' ', pad); }
+    if (field->lhs_align == LDG_TRUTH_TRUE) { fmt_pudding_put(sink, ' ', pad); }
 }
 
 static void fmt_uint_emit(ldg_str_fmt_sink_t *sink, uint64_t val, uint32_t base, uint8_t upper, const char *prefix, uint32_t prefix_len, const ldg_str_fmt_field_t *field)
@@ -142,9 +142,9 @@ static void fmt_int_emit(ldg_str_fmt_sink_t *sink, int64_t val, const ldg_str_fm
     fmt_uint_emit(sink, (uint64_t)val, LDG_BASE_DEC, LDG_TRUTH_FALSE, sign, LDG_STR_FMT_NO_PREFIX, field);
 }
 
-static void fmt_text_emit(ldg_str_fmt_sink_t *sink, const char *text, const ldg_str_fmt_field_t *field)
+static void fmt_txt_emit(ldg_str_fmt_sink_t *sink, const char *txt, const ldg_str_fmt_field_t *field)
 {
-    const char *body = (text) ? text : "(null)";
+    const char *body = (txt) ? txt : "(null)";
     uint32_t body_len = 0;
 
     while (body[body_len] != LDG_STR_TERM) { body_len++; }
@@ -182,7 +182,7 @@ static void fmt_fp64_emit(ldg_str_fmt_sink_t *sink, double val, const ldg_str_fm
         return;
     }
 
-    magnitude = ldg_math_abs_get(val);
+    magnitude = ldg_math_absolute_get(val);
 
     if (val < 0.0) { sign_len = LDG_STR_FMT_SIGN_LEN; }
 
@@ -260,7 +260,7 @@ static void fmt_rational_emit(ldg_str_fmt_sink_t *sink, const ldg_math_rational_
 
     if (!val)
     {
-        fmt_text_emit(sink, 0x0, field);
+        fmt_txt_emit(sink, 0x0, field);
         return;
     }
 
@@ -289,7 +289,7 @@ static void fmt_rational_emit(ldg_str_fmt_sink_t *sink, const ldg_math_rational_
     fmt_body_emit(sink, body, body_len, sign, sign_len, field);
 }
 
-static uint32_t fmt_number_parse(const char *fmt, uint64_t *pos)
+static uint32_t fmt_num_parse(const char *fmt, uint64_t *pos)
 {
     uint32_t val = 0;
 
@@ -340,36 +340,36 @@ uint32_t ldg_str_var_fmt(char *dst, uint64_t cap, uint64_t *out_len, const char 
 
         field.width = 0;
         field.precision = 0;
-        field.left_align = LDG_TRUTH_FALSE;
-        field.zero_pad = LDG_TRUTH_FALSE;
+        field.lhs_align = LDG_TRUTH_FALSE;
+        field.zero_pudding = LDG_TRUTH_FALSE;
         field.precision_given = LDG_TRUTH_FALSE;
 
-        while (fmt[pos] == LDG_STR_FMT_FLAG_LEFT || fmt[pos] == LDG_STR_FMT_FLAG_ZERO)
+        while (fmt[pos] == LDG_STR_FMT_FLAG_LHS || fmt[pos] == LDG_STR_FMT_FLAG_ZERO)
         {
-            if (fmt[pos] == LDG_STR_FMT_FLAG_LEFT) { field.left_align = LDG_TRUTH_TRUE; }
-            else { field.zero_pad = LDG_TRUTH_TRUE; }
+            if (fmt[pos] == LDG_STR_FMT_FLAG_LHS) { field.lhs_align = LDG_TRUTH_TRUE; }
+            else { field.zero_pudding = LDG_TRUTH_TRUE; }
 
             pos++;
         }
 
-        if (fmt[pos] == LDG_STR_FMT_WIDTH_FROM_ARG)
+        if (fmt[pos] == LDG_STR_FMT_WIDTH_FROM_ARGUMENT)
         {
             field.width = va_arg(args, uint32_t);
             pos++;
         }
-        else { field.width = fmt_number_parse(fmt, &pos); }
+        else { field.width = fmt_num_parse(fmt, &pos); }
 
         if (fmt[pos] == LDG_STR_FMT_PRECISION_MARK)
         {
             pos++;
             field.precision_given = LDG_TRUTH_TRUE;
 
-            if (fmt[pos] == LDG_STR_FMT_WIDTH_FROM_ARG)
+            if (fmt[pos] == LDG_STR_FMT_WIDTH_FROM_ARGUMENT)
             {
                 field.precision = va_arg(args, uint32_t);
                 pos++;
             }
-            else { field.precision = fmt_number_parse(fmt, &pos); }
+            else { field.precision = fmt_num_parse(fmt, &pos); }
         }
 
         spec = fmt[pos];
@@ -383,7 +383,7 @@ uint32_t ldg_str_var_fmt(char *dst, uint64_t cap, uint64_t *out_len, const char 
 
         if (spec == 's')
         {
-            fmt_text_emit(&sink, va_arg(args, const char *), &field);
+            fmt_txt_emit(&sink, va_arg(args, const char *), &field);
             pos++;
             continue;
         }

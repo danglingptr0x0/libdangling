@@ -19,7 +19,7 @@
 #define LDG_TERM_LN_SEL_NONE UINT32_MAX
 
 typedef uint32_t (*ldg_term_ln_hist_cb_t)(void *user, uint32_t idx, const char **out);
-typedef uint32_t (*ldg_term_ln_candidate_cb_t)(void *user, const char *text, uint32_t len, char (*out)[LDG_TERM_LN_CANDIDATE_CAP], uint32_t cap, uint32_t *out_cunt, uint32_t *out_at, uint8_t *out_more);
+typedef uint32_t (*ldg_term_ln_candidate_cb_t)(void *user, const char *txt, uint32_t len, char (*out)[LDG_TERM_LN_CANDIDATE_CAP], uint32_t cap, uint32_t *out_cunt, uint32_t *out_at, uint8_t *out_more);
 
 typedef struct ldg_term_ln_conf
 {
@@ -30,12 +30,12 @@ typedef struct ldg_term_ln_conf
 typedef struct ldg_term_ln_view
 {
     const char *prompt;
-    const char *text;
+    const char *txt;
     const char *ghost;
     const char *hint;
     const char (*candidate)[LDG_TERM_LN_CANDIDATE_CAP];
     uint32_t prompt_len;
-    uint32_t text_len;
+    uint32_t txt_len;
     uint32_t ghost_len;
     uint32_t hint_len;
     uint32_t cursor;
@@ -49,7 +49,7 @@ typedef struct ldg_term_ln_view
 
 typedef struct ldg_term_ln
 {
-    char *text;
+    char *txt;
     char *ghost;
     char *draft;
     char *search;
@@ -88,8 +88,8 @@ LDG_EXPORT uint32_t ldg_term_ln_create(ldg_mem_pool_t *pool, const ldg_term_ln_c
 LDG_EXPORT uint32_t ldg_term_ln_uncreate(ldg_term_ln_t **ln);
 LDG_EXPORT uint32_t ldg_term_ln_rst(ldg_term_ln_t *ln);
 LDG_EXPORT uint32_t ldg_term_ln_key_put(ldg_term_ln_t *ln, const ldg_term_key_event_t *event, uint8_t *out_consumed);
-LDG_EXPORT uint32_t ldg_term_ln_text_get(const ldg_term_ln_t *ln, const char **out, uint32_t *out_len);
-LDG_EXPORT uint32_t ldg_term_ln_text_set(ldg_term_ln_t *ln, const char *text);
+LDG_EXPORT uint32_t ldg_term_ln_txt_get(const ldg_term_ln_t *ln, const char **out, uint32_t *out_len);
+LDG_EXPORT uint32_t ldg_term_ln_txt_set(ldg_term_ln_t *ln, const char *txt);
 LDG_EXPORT uint32_t ldg_term_ln_take(ldg_term_ln_t *ln, char *out, uint64_t cap);
 LDG_EXPORT uint32_t ldg_term_ln_prompt_set(ldg_term_ln_t *ln, const char *prompt);
 LDG_EXPORT uint32_t ldg_term_ln_hist_cb_set(ldg_term_ln_t *ln, ldg_term_ln_hist_cb_t cb, void *user);

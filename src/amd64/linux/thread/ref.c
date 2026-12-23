@@ -10,6 +10,7 @@
 
 #include <dangling/thread/ref.h>
 #include <dangling/arch/amd64/atomic.h>
+#include <dangling/arch/amd64/cpu.h>
 #include <dangling/arch/amd64/syscall.h>
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
@@ -29,6 +30,10 @@
 #define LDG_THREAD_REF_WAKE_ALL 0x7FFFFFFF
 #define LDG_THREAD_REF_WAIT_SLICE_NS 10000000
 #define LDG_THREAD_REF_WAIT_TRY_MAX 100
+#define LDG_THREAD_REF_INSTALL_NONE 0
+#define LDG_THREAD_REF_INSTALL_DONE 1
+#define LDG_THREAD_REF_INSTALL_BUSY 2
+#define LDG_THREAD_REF_INSTALL_SPIN_MAX 65536
 #define LDG_THREAD_REF_TASK_FMT "/proc/%u32/task"
 #define LDG_THREAD_REF_STATUS_FMT "/proc/%u32/status"
 #define LDG_THREAD_REF_PROC_PATH_CAP 32
@@ -37,7 +42,7 @@
 #define LDG_THREAD_REF_TRACER_KEY_LEN 10
 #define LDG_THREAD_REF_TRACER_NONE '0'
 #define LDG_THREAD_REF_TASK_NAME_MAX 32
-#define LDG_THREAD_REF_NO_ARG 0
+#define LDG_THREAD_REF_NO_ARGUMENT 0
 #define LDG_THREAD_REF_TRACE_REGS_GET 12
 #define LDG_THREAD_REF_TRACE_REGS_SET 13
 #define LDG_THREAD_REF_TRACE_DETACH 17
@@ -90,7 +95,7 @@ static int64_t thread_ref_word_wait(uint32_t *word, uint32_t seen)
 static uint8_t thread_ref_traced_is(uint32_t pid)
 {
     char path[LDG_THREAD_REF_PROC_PATH_CAP] = LDG_ARR_ZERO_INIT;
-    char text[LDG_THREAD_REF_STATUS_CAP] = LDG_ARR_ZERO_INIT;
+    char txt[LDG_THREAD_REF_STATUS_CAP] = LDG_ARR_ZERO_INIT;
     uint64_t path_len = 0;
     uint64_t key_idx = 0;
     uint64_t idx = 0;
@@ -102,17 +107,17 @@ static uint8_t thread_ref_traced_is(uint32_t pid)
     fd = (int32_t)open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) { return LDG_TRUTH_INDETERMINATE; }
 
-    got = (int64_t)read(fd, text, LDG_THREAD_REF_STATUS_CAP - LDG_STR_TERM_SIZE);
+    got = (int64_t)read(fd, txt, LDG_THREAD_REF_STATUS_CAP - LDG_STR_TERM_SIZE);
 
     if (close(fd) != 0 || got <= 0) { return LDG_TRUTH_INDETERMINATE; }
 
-    if (ldg_str_substring_find(text, LDG_THREAD_REF_TRACER_KEY, (uint64_t)got, &key_idx) != LDG_ERR_AOK) { return LDG_TRUTH_INDETERMINATE; }
+    if (ldg_str_substring_find(txt, LDG_THREAD_REF_TRACER_KEY, (uint64_t)got, &key_idx) != LDG_ERR_AOK) { return LDG_TRUTH_INDETERMINATE; }
 
     for (idx = key_idx + LDG_THREAD_REF_TRACER_KEY_LEN; idx < (uint64_t)got; idx++)
     {
-        if (ldg_char_space_is((uint8_t)text[idx]) == LDG_TRUTH_TRUE) { continue; }
+        if (ldg_char_space_is((uint8_t)txt[idx]) == LDG_TRUTH_TRUE) { continue; }
 
-        return (text[idx] != LDG_THREAD_REF_TRACER_NONE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+        return (txt[idx] != LDG_THREAD_REF_TRACER_NONE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     }
 
     return LDG_TRUTH_INDETERMINATE;
@@ -124,12 +129,12 @@ static uint32_t thread_ref_outside_suspend(ldg_thread_ref_t *ref)
     int32_t status = 0;
     int32_t waited = 0;
 
-    res = ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_SEIZE, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, LDG_THREAD_REF_NO_ARG);
+    res = ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_SEIZE, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, LDG_THREAD_REF_NO_ARGUMENT);
     if (res + (int64_t)ESRCH == 0) { return LDG_ERR_NOT_FOUND; }
 
     if (res < 0) { return (thread_ref_traced_is(ref->pid) == LDG_TRUTH_TRUE) ? LDG_ERR_BUSY : LDG_ERR_DENIED; }
 
-    res = ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_STOP, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, LDG_THREAD_REF_NO_ARG);
+    res = ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_STOP, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, LDG_THREAD_REF_NO_ARGUMENT);
 
     while (res == 0)
     {
@@ -145,7 +150,7 @@ static uint32_t thread_ref_outside_suspend(ldg_thread_ref_t *ref)
         break;
     }
 
-    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_DETACH, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, LDG_THREAD_REF_NO_ARG) < 0) { return LDG_ERR_NOT_FOUND; }
+    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_DETACH, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, LDG_THREAD_REF_NO_ARGUMENT) < 0) { return LDG_ERR_NOT_FOUND; }
 
     return LDG_ERR_DENIED;
 }
@@ -154,7 +159,7 @@ static uint32_t thread_ref_outside_resume(ldg_thread_ref_t *ref)
 {
     ref->suspended = LDG_TRUTH_FALSE;
 
-    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_DETACH, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, LDG_THREAD_REF_NO_ARG) < 0) { return LDG_ERR_NOT_FOUND; }
+    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_DETACH, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, LDG_THREAD_REF_NO_ARGUMENT) < 0) { return LDG_ERR_NOT_FOUND; }
 
     return LDG_ERR_AOK;
 }
@@ -163,7 +168,7 @@ static uint32_t thread_ref_outside_regs_get(const ldg_thread_ref_t *ref, ldg_thr
 {
     struct user_regs_struct raw = LDG_STRUCT_ZERO_INIT;
 
-    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_REGS_GET, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, (int64_t)(uintptr_t)&raw) < 0) { return LDG_ERR_DENIED; }
+    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_REGS_GET, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, (int64_t)(uintptr_t)&raw) < 0) { return LDG_ERR_DENIED; }
 
     out->gpr[LDG_THREAD_REG_RAX] = (uint64_t)raw.rax;
     out->gpr[LDG_THREAD_REG_RCX] = (uint64_t)raw.rcx;
@@ -191,7 +196,7 @@ static uint32_t thread_ref_outside_regs_set(const ldg_thread_ref_t *ref, const l
 {
     struct user_regs_struct raw = LDG_STRUCT_ZERO_INIT;
 
-    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_REGS_GET, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, (int64_t)(uintptr_t)&raw) < 0) { return LDG_ERR_DENIED; }
+    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_REGS_GET, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, (int64_t)(uintptr_t)&raw) < 0) { return LDG_ERR_DENIED; }
 
     raw.rax = regs->gpr[LDG_THREAD_REG_RAX];
     raw.rcx = regs->gpr[LDG_THREAD_REG_RCX];
@@ -212,7 +217,7 @@ static uint32_t thread_ref_outside_regs_set(const ldg_thread_ref_t *ref, const l
     raw.rip = regs->rip;
     raw.eflags = regs->rflags;
 
-    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_REGS_SET, (int64_t)ref->id, LDG_THREAD_REF_NO_ARG, (int64_t)(uintptr_t)&raw) < 0) { return LDG_ERR_DENIED; }
+    if (ldg_syscall4(LDG_SYS_PTRACE, LDG_THREAD_REF_TRACE_REGS_SET, (int64_t)ref->id, LDG_THREAD_REF_NO_ARGUMENT, (int64_t)(uintptr_t)&raw) < 0) { return LDG_ERR_DENIED; }
 
     return LDG_ERR_AOK;
 }
@@ -229,7 +234,7 @@ static void thread_ref_sig_cb(int32_t sig, siginfo_t *info, void *uc)
 
     for (idx = 0; idx < LDG_THREAD_REF_PARK_MAX; idx++)
     {
-        if (LDG_RD_ONCE(g_thread_ref.park[idx].id) != self || LDG_RD_ONCE(g_thread_ref.park[idx].state) != LDG_THREAD_REF_PARK_REQD) { continue; }
+        if (ldg_atomic_uint64_ld_get(&g_thread_ref.park[idx].id) != self || ldg_atomic_uint32_ld_get(&g_thread_ref.park[idx].state) != LDG_THREAD_REF_PARK_REQD) { continue; }
 
         park = &g_thread_ref.park[idx];
         break;
@@ -238,11 +243,11 @@ static void thread_ref_sig_cb(int32_t sig, siginfo_t *info, void *uc)
     if (!park) { return; }
 
     thread_uc_regs_ld(uc, &park->regs);
-    LDG_ST_RELEASE(park->state, LDG_THREAD_REF_PARK_PARKED);
+    ldg_atomic_uint32_st_set(&park->state, LDG_THREAD_REF_PARK_PARKED);
 
-    if (ldg_syscall4(LDG_SYS_FUTEX, (int64_t)(uintptr_t)&park->state, LDG_THREAD_REF_FUTEX_WAKE, LDG_THREAD_REF_WAKE_ALL, LDG_THREAD_REF_NO_ARG) < 0) { return; }
+    if (ldg_syscall4(LDG_SYS_FUTEX, (int64_t)(uintptr_t)&park->state, LDG_THREAD_REF_FUTEX_WAKE, LDG_THREAD_REF_WAKE_ALL, LDG_THREAD_REF_NO_ARGUMENT) < 0) { return; }
 
-    while (LDG_LD_ACQUIRE(park->state) == LDG_THREAD_REF_PARK_PARKED) { if (thread_ref_word_wait(&park->state, LDG_THREAD_REF_PARK_PARKED) < 0) { continue; } }
+    while (ldg_atomic_uint32_ld_get(&park->state) == LDG_THREAD_REF_PARK_PARKED) { if (thread_ref_word_wait(&park->state, LDG_THREAD_REF_PARK_PARKED) < 0) { continue; } }
 
     if (park->regs_dirty == LDG_TRUTH_TRUE)
     {
@@ -250,26 +255,39 @@ static void thread_ref_sig_cb(int32_t sig, siginfo_t *info, void *uc)
         park->regs_dirty = LDG_TRUTH_FALSE;
     }
 
-    LDG_ST_RELEASE(park->state, LDG_THREAD_REF_PARK_IDLE);
+    ldg_atomic_uint32_st_set(&park->state, LDG_THREAD_REF_PARK_IDLE);
 
-    if (ldg_syscall4(LDG_SYS_FUTEX, (int64_t)(uintptr_t)&park->state, LDG_THREAD_REF_FUTEX_WAKE, LDG_THREAD_REF_WAKE_ALL, LDG_THREAD_REF_NO_ARG) < 0) { return; }
+    if (ldg_syscall4(LDG_SYS_FUTEX, (int64_t)(uintptr_t)&park->state, LDG_THREAD_REF_FUTEX_WAKE, LDG_THREAD_REF_WAKE_ALL, LDG_THREAD_REF_NO_ARGUMENT) < 0) { return; }
 }
 
 static uint32_t thread_ref_handler_install(void)
 {
     struct sigaction act = LDG_STRUCT_ZERO_INIT;
-    uint32_t expected = LDG_TRUTH_FALSE;
+    uint32_t expected = 0;
+    uint32_t spin = 0;
 
-    if (!LDG_CAS(&g_thread_ref.installed, &expected, LDG_TRUTH_TRUE)) { return LDG_ERR_AOK; }
+    for (spin = 0; spin < LDG_THREAD_REF_INSTALL_SPIN_MAX; spin++)
+    {
+        expected = LDG_THREAD_REF_INSTALL_NONE;
+        if (ldg_atomic_uint32_cas_is(&g_thread_ref.installed, &expected, LDG_THREAD_REF_INSTALL_BUSY) == LDG_TRUTH_TRUE) { break; }
+
+        if (expected == LDG_THREAD_REF_INSTALL_DONE) { return LDG_ERR_AOK; }
+
+        ldg_cpu_spin();
+    }
+
+    if (LDG_UNLIKELY(spin >= LDG_THREAD_REF_INSTALL_SPIN_MAX)) { return LDG_ERR_BUSY; }
 
     act.sa_sigaction = thread_ref_sig_cb;
     act.sa_flags = SA_SIGINFO | SA_RESTART;
 
     if (LDG_UNLIKELY(sigemptyset(&act.sa_mask) != 0 || sigaction(thread_ref_sig_get(), &act, &g_thread_ref.prev) != 0))
     {
-        LDG_ST_RELEASE(g_thread_ref.installed, LDG_TRUTH_FALSE);
+        ldg_atomic_uint32_st_set(&g_thread_ref.installed, LDG_THREAD_REF_INSTALL_NONE);
         return LDG_ERR_DENIED;
     }
+
+    ldg_atomic_uint32_st_set(&g_thread_ref.installed, LDG_THREAD_REF_INSTALL_DONE);
 
     return LDG_ERR_AOK;
 }
@@ -280,12 +298,12 @@ static uint32_t thread_ref_state_await(ldg_thread_ref_park_t *park, uint32_t lea
 
     for (attempt = 0; attempt < LDG_THREAD_REF_WAIT_TRY_MAX; attempt++)
     {
-        if (LDG_LD_ACQUIRE(park->state) != leaving) { return LDG_ERR_AOK; }
+        if (ldg_atomic_uint32_ld_get(&park->state) != leaving) { return LDG_ERR_AOK; }
 
         if (thread_ref_word_wait(&park->state, leaving) < 0) { continue; }
     }
 
-    if (LDG_LD_ACQUIRE(park->state) != leaving) { return LDG_ERR_AOK; }
+    if (ldg_atomic_uint32_ld_get(&park->state) != leaving) { return LDG_ERR_AOK; }
 
     return LDG_ERR_TIMEOUT;
 }
@@ -386,10 +404,10 @@ uint32_t ldg_thread_ref_open(const ldg_sys_proc_t *proc, uint64_t id, ldg_thread
     for (idx = 0; idx < LDG_THREAD_REF_PARK_MAX; idx++)
     {
         expected = LDG_THREAD_REF_ID_NONE;
-        if (!LDG_CAS(&g_thread_ref.park[idx].id, &expected, id)) { continue; }
+        if (ldg_atomic_uint64_cas_is(&g_thread_ref.park[idx].id, &expected, id) != LDG_TRUTH_TRUE) { continue; }
 
         g_thread_ref.park[idx].regs_dirty = LDG_TRUTH_FALSE;
-        LDG_ST_RELEASE(g_thread_ref.park[idx].state, LDG_THREAD_REF_PARK_IDLE);
+        ldg_atomic_uint32_st_set(&g_thread_ref.park[idx].state, LDG_THREAD_REF_PARK_IDLE);
         out->id = id;
         out->handle = idx;
         out->live = LDG_TRUTH_TRUE;
@@ -429,18 +447,18 @@ uint32_t ldg_thread_ref_suspend(ldg_thread_ref_t *ref)
 
     if (LDG_UNLIKELY(ref->id == (uint64_t)ldg_syscall0(LDG_SYS_GETTID))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    LDG_ST_RELEASE(park->state, LDG_THREAD_REF_PARK_REQD);
+    ldg_atomic_uint32_st_set(&park->state, LDG_THREAD_REF_PARK_REQD);
 
     if (ldg_syscall3(LDG_SYS_TGKILL, (int64_t)ref->pid, (int64_t)ref->id, (int64_t)thread_ref_sig_get()) != 0)
     {
-        LDG_ST_RELEASE(park->state, LDG_THREAD_REF_PARK_IDLE);
+        ldg_atomic_uint32_st_set(&park->state, LDG_THREAD_REF_PARK_IDLE);
         return LDG_ERR_NOT_FOUND;
     }
 
     ret = thread_ref_state_await(park, LDG_THREAD_REF_PARK_REQD);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        LDG_ST_RELEASE(park->state, LDG_THREAD_REF_PARK_IDLE);
+        ldg_atomic_uint32_st_set(&park->state, LDG_THREAD_REF_PARK_IDLE);
         return ret;
     }
 
@@ -463,10 +481,10 @@ uint32_t ldg_thread_ref_resume(ldg_thread_ref_t *ref)
     ret = thread_ref_park_get(ref, &park);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    LDG_ST_RELEASE(park->state, LDG_THREAD_REF_PARK_RESUMING);
+    ldg_atomic_uint32_st_set(&park->state, LDG_THREAD_REF_PARK_RESUMING);
     ref->suspended = LDG_TRUTH_FALSE;
 
-    if (LDG_UNLIKELY(ldg_syscall4(LDG_SYS_FUTEX, (int64_t)(uintptr_t)&park->state, LDG_THREAD_REF_FUTEX_WAKE, LDG_THREAD_REF_WAKE_ALL, LDG_THREAD_REF_NO_ARG) < 0)) { return LDG_ERR_DENIED; }
+    if (LDG_UNLIKELY(ldg_syscall4(LDG_SYS_FUTEX, (int64_t)(uintptr_t)&park->state, LDG_THREAD_REF_FUTEX_WAKE, LDG_THREAD_REF_WAKE_ALL, LDG_THREAD_REF_NO_ARGUMENT) < 0)) { return LDG_ERR_DENIED; }
 
     return thread_ref_state_await(park, LDG_THREAD_REF_PARK_RESUMING);
 }
@@ -521,7 +539,7 @@ uint32_t ldg_thread_ref_close(ldg_thread_ref_t *ref)
 
     if (ref->suspended == LDG_TRUTH_TRUE) { ret = ldg_thread_ref_resume(ref); }
 
-    if (ref->outside != LDG_TRUTH_TRUE && thread_ref_park_get(ref, &park) == LDG_ERR_AOK) { LDG_ST_RELEASE(park->id, LDG_THREAD_REF_ID_NONE); }
+    if (ref->outside != LDG_TRUTH_TRUE && thread_ref_park_get(ref, &park) == LDG_ERR_AOK) { ldg_atomic_uint64_st_set(&park->id, LDG_THREAD_REF_ID_NONE); }
 
     ref->handle = LDG_THREAD_REF_HANDLE_NONE;
     ref->live = LDG_TRUTH_FALSE;

@@ -24,8 +24,8 @@ typedef struct ldg_math_crypto_sha256
 typedef struct ldg_math_crypto_sha512
 {
     uint64_t lane[LDG_MATH_CRYPTO_SHA_LANE_CUNT];
-    uint64_t len_lo;
-    uint64_t len_hi;
+    uint64_t len_low;
+    uint64_t len_high;
     uint8_t blk[LDG_MATH_CRYPTO_SHA512_BLK_SIZE];
     uint32_t blk_len;
     uint32_t out_size;

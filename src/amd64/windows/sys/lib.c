@@ -56,7 +56,7 @@ uint32_t ldg_sys_lib_sym_get(void *lib, const char *name, ldg_sys_lib_func_t *ou
     addr = GetProcAddress((HMODULE)lib, name);
     if (LDG_UNLIKELY(!addr)) { return LDG_ERR_NOT_FOUND; }
 
-    *out = (ldg_sys_lib_func_t)addr;
+    *out = (ldg_sys_lib_func_t)(uintptr_t)addr;
 
     return LDG_ERR_AOK;
 }

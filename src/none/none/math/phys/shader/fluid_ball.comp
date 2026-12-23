@@ -11,7 +11,7 @@ layout(std430, binding = 1) buffer ball_blk
     double ball_x;
     double ball_y;
     double ball_z;
-    double ball_vel;
+    double ball_velocity;
 };
 layout(std430, binding = 2) readonly buffer param_blk
 {
@@ -46,18 +46,18 @@ void main()
     double sub_vol = double(submerged) * spacing * spacing * spacing;
     if (sub_vol > ball_vol) { sub_vol = ball_vol; }
 
-    double accel = gravity * (1.0 - density * sub_vol / ball_mass) - 3.0 * ball_vel * (sub_vol / ball_vol);
-    ball_vel += accel * dt;
-    ball_z += ball_vel * dt;
+    double accel = gravity * (1.0 - density * sub_vol / ball_mass) - 3.0 * ball_velocity * (sub_vol / ball_vol);
+    ball_velocity += accel * dt;
+    ball_z += ball_velocity * dt;
     if (ball_z < spacing + ball_r)
     {
         ball_z = spacing + ball_r;
-        ball_vel = 0.0;
+        ball_velocity = 0.0;
     }
 
     if (ball_z > (double(nz) - 1.0) * spacing - ball_r)
     {
         ball_z = (double(nz) - 1.0) * spacing - ball_r;
-        ball_vel = 0.0;
+        ball_velocity = 0.0;
     }
 }

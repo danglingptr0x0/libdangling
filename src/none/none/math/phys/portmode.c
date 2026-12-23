@@ -122,7 +122,7 @@ static void portmode_mesh_fill(portmode_mesh_t *mesh, const uint8_t *pec)
                 }
 
                 area_sig = 0.5 * ((vert_x[1] - vert_x[0]) * (vert_y[2] - vert_y[0]) - (vert_x[2] - vert_x[0]) * (vert_y[1] - vert_y[0]));
-                mesh->tri_area[tri] = ldg_math_abs_get(area_sig);
+                mesh->tri_area[tri] = ldg_math_absolute_get(area_sig);
                 for (corner = 0; corner < 3; corner++)
                 {
                     mesh->bary_grad[tri * 6 + corner * 2 + 0] = (vert_y[(corner + 1) % 3] - vert_y[(corner + 2) % 3]) / (2.0 * area_sig);
@@ -429,7 +429,7 @@ uint32_t ldg_math_phys_portmode_solve(const double *eps_r, const double *mu_r, c
     double *e_dof = 0x0;
     double *z_dof = 0x0;
     void *blk = 0x0;
-    double beta_sq_norm = 0.0;
+    double beta_square_norm = 0.0;
     double best_mag = 0.0;
     double lam_scale = 0.0;
     uint64_t n_edge = 0;
@@ -620,13 +620,13 @@ uint32_t ldg_math_phys_portmode_solve(const double *eps_r, const double *mu_r, c
                 else
                 {
                     lam_scale = 0.0;
-                    for (idx = 0; idx < n_edge; idx++) { if (ldg_math_abs_get(lam[idx].re) > lam_scale) { lam_scale = ldg_math_abs_get(lam[idx].re); } }
+                    for (idx = 0; idx < n_edge; idx++) { if (ldg_math_absolute_get(lam[idx].re) > lam_scale) { lam_scale = ldg_math_absolute_get(lam[idx].re); } }
                     pick = UINT64_MAX;
                     rank = 0;
                     for (idx = 0; idx < n_edge; idx++)
                     {
                         row = n_edge - 1 - idx;
-                        if (lam[row].re > 0.0 && ldg_math_abs_get(lam[row].im) <= LDG_MATH_PHYS_PORTMODE_IM_TOL * lam_scale)
+                        if (lam[row].re > 0.0 && ldg_math_absolute_get(lam[row].im) <= LDG_MATH_PHYS_PORTMODE_IM_TOL * lam_scale)
                         {
                             if (rank == (uint64_t)mode_idx)
                             {
@@ -640,8 +640,8 @@ uint32_t ldg_math_phys_portmode_solve(const double *eps_r, const double *mu_r, c
                     if (pick == UINT64_MAX) { ret = LDG_ERR_NOT_FOUND; }
                     else
                     {
-                        beta_sq_norm = lam[pick].re;
-                        *out_beta = ldg_math_sqrt_get(beta_sq_norm);
+                        beta_square_norm = lam[pick].re;
+                        *out_beta = ldg_math_sqrt_get(beta_square_norm);
                         err = ldg_math_eigen_schur_vec_compute(schur, lu, pick, vec_c);
                         if (err != LDG_ERR_AOK) { ret = err; }
                         else

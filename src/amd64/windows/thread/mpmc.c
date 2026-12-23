@@ -8,6 +8,7 @@
 #include <dangling/core/macros.h>
 #include <dangling/arch/amd64/atomic.h>
 #include <dangling/arch/amd64/fence.h>
+#include <dangling/arch/amd64/cpu.h>
 
 #define MPMC_MAX_SPIN 1024
 #define MPMC_WAIT_MAX_ITER 4096
@@ -23,7 +24,7 @@ static uint32_t mpmc_slot_get(ldg_mpmc_queue_t *queue, uint64_t idx, ldg_mpmc_sl
 
     if (LDG_UNLIKELY(idx >= queue->cap)) { return LDG_ERR_BOUNDS; }
 
-    *out = (ldg_mpmc_slot_t *)(queue->buff + (idx * queue->slot_size));
+    *out = (ldg_mpmc_slot_t *)(void *)(queue->buff + (idx * queue->slot_size));
 
     return LDG_ERR_AOK;
 }
@@ -39,7 +40,7 @@ static uint8_t mpmc_cap_pow2_is(uint64_t cap)
 
 uint32_t ldg_mpmc_init(ldg_mpmc_queue_t *queue, uint64_t item_size, uint64_t cap)
 {
-    uint64_t i = 0;
+    uint64_t idx = 0;
     uint64_t slot_data_offset = 0;
     ldg_mpmc_slot_t *slot = 0x0;
     uint32_t ret = 0;
@@ -70,11 +71,11 @@ uint32_t ldg_mpmc_init(ldg_mpmc_queue_t *queue, uint64_t item_size, uint64_t cap
 
     if (LDG_UNLIKELY(memset(queue->buff, 0, queue->slot_size * cap) != queue->buff)) { ldg_mem_dealloc(queue->buff); queue->buff = 0x0; return LDG_ERR_MEM_BAD; }
 
-    for (i = 0; i < cap; i++)
+    for (idx = 0; idx < cap; idx++)
     {
-        if (LDG_UNLIKELY(mpmc_slot_get(queue, i, &slot) != LDG_ERR_AOK)) { ldg_mem_dealloc(queue->buff); queue->buff = 0x0; return LDG_ERR_MEM_BAD; }
+        if (LDG_UNLIKELY(mpmc_slot_get(queue, idx, &slot) != LDG_ERR_AOK)) { ldg_mem_dealloc(queue->buff); queue->buff = 0x0; return LDG_ERR_MEM_BAD; }
 
-        LDG_ST_RELEASE(slot->seq, i);
+        ldg_atomic_uint64_st_set(&slot->seq, idx);
     }
 
     queue->hd = 0;
@@ -138,23 +139,23 @@ uint32_t ldg_mpmc_push(ldg_mpmc_queue_t *queue, const void *item)
 
     for (spin = 0; spin < MPMC_MAX_SPIN; spin++)
     {
-        pos = LDG_LD_ACQUIRE(queue->hd);
+        pos = ldg_atomic_uint64_ld_get(&queue->hd);
         if (LDG_UNLIKELY(pos > UINT64_MAX - queue->cap)) { return LDG_ERR_OVERFLOW; }
 
         if (LDG_UNLIKELY(mpmc_slot_get(queue, pos & queue->mask, &slot) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-        seq = LDG_LD_ACQUIRE(slot->seq);
+        seq = ldg_atomic_uint64_ld_get(&slot->seq);
 
-        if (seq == pos) { if (LDG_CAS(&queue->hd, &pos, pos + 1)) { break; } }
+        if (seq == pos) { if (ldg_atomic_uint64_cas_is(&queue->hd, &pos, pos + 1) == LDG_TRUTH_TRUE) { break; } }
         else if (seq < pos) { return LDG_ERR_FULL; }
-        else { LDG_PAUSE; }
+        else { ldg_cpu_spin(); }
     }
 
     if (LDG_UNLIKELY(spin >= MPMC_MAX_SPIN)) { return LDG_ERR_AGAIN; }
 
     if (LDG_UNLIKELY(ldg_mem_secure_cpy(slot->data, item, queue->item_size) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-    LDG_ST_RELEASE(slot->seq, pos + 1);
+    ldg_atomic_uint64_st_set(&slot->seq, pos + 1);
 
     ldg_cond_sig(&queue->wait_cond);
 
@@ -172,23 +173,23 @@ uint32_t ldg_mpmc_pop(ldg_mpmc_queue_t *queue, void *item_out)
 
     for (spin = 0; spin < MPMC_MAX_SPIN; spin++)
     {
-        pos = LDG_LD_ACQUIRE(queue->tail);
+        pos = ldg_atomic_uint64_ld_get(&queue->tail);
         if (LDG_UNLIKELY(pos > UINT64_MAX - queue->cap)) { return LDG_ERR_OVERFLOW; }
 
         if (LDG_UNLIKELY(mpmc_slot_get(queue, pos & queue->mask, &slot) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-        seq = LDG_LD_ACQUIRE(slot->seq);
+        seq = ldg_atomic_uint64_ld_get(&slot->seq);
 
-        if (seq == pos + 1) { if (LDG_CAS(&queue->tail, &pos, pos + 1)) { break; } }
+        if (seq == pos + 1) { if (ldg_atomic_uint64_cas_is(&queue->tail, &pos, pos + 1) == LDG_TRUTH_TRUE) { break; } }
         else if (seq < pos + 1) { return LDG_ERR_EMPTY; }
-        else { LDG_PAUSE; }
+        else { ldg_cpu_spin(); }
     }
 
     if (LDG_UNLIKELY(spin >= MPMC_MAX_SPIN)) { return LDG_ERR_AGAIN; }
 
     if (LDG_UNLIKELY(ldg_mem_secure_cpy(item_out, slot->data, queue->item_size) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-    LDG_ST_RELEASE(slot->seq, pos + queue->cap);
+    ldg_atomic_uint64_st_set(&slot->seq, pos + queue->cap);
 
     return LDG_ERR_AOK;
 }
@@ -248,8 +249,8 @@ uint64_t ldg_mpmc_cunt_get(const ldg_mpmc_queue_t *queue)
 
     if (LDG_UNLIKELY(!queue)) { return UINT64_MAX; }
 
-    hd = LDG_LD_ACQUIRE(queue->hd);
-    tail = LDG_LD_ACQUIRE(queue->tail);
+    hd = ldg_atomic_uint64_ld_get(&queue->hd);
+    tail = ldg_atomic_uint64_ld_get(&queue->tail);
 
     if (hd >= tail) { return hd - tail; }
 
@@ -260,7 +261,7 @@ uint8_t ldg_mpmc_empty_is(const ldg_mpmc_queue_t *queue)
 {
     if (LDG_UNLIKELY(!queue)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_LD_ACQUIRE(queue->hd) == LDG_LD_ACQUIRE(queue->tail)) { return LDG_TRUTH_TRUE; }
+    if (ldg_atomic_uint64_ld_get(&queue->hd) == ldg_atomic_uint64_ld_get(&queue->tail)) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
@@ -272,8 +273,8 @@ uint8_t ldg_mpmc_full_is(const ldg_mpmc_queue_t *queue)
 
     if (LDG_UNLIKELY(!queue)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    hd = LDG_LD_ACQUIRE(queue->hd);
-    tail = LDG_LD_ACQUIRE(queue->tail);
+    hd = ldg_atomic_uint64_ld_get(&queue->hd);
+    tail = ldg_atomic_uint64_ld_get(&queue->tail);
 
     if (hd < tail) { return LDG_TRUTH_FALSE; }
 

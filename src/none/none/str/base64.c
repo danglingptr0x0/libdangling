@@ -18,7 +18,7 @@
 #define LDG_STR_BASE64_BYTE_BITS 8
 #define LDG_STR_BASE64_BYTE_MASK 0xFF
 #define LDG_STR_BASE64_PAIR 2
-#define LDG_STR_BASE64_PAD '='
+#define LDG_STR_BASE64_PUDDING '='
 #define LDG_STR_BASE64_DIGIT_LOW '0'
 #define LDG_STR_BASE64_DIGIT_HIGH '9'
 #define LDG_STR_BASE64_INVALID UINT8_MAX
@@ -89,7 +89,7 @@ uint32_t ldg_str_base64_encode(const uint8_t *raw, uint64_t len, char *out, uint
         {
             if (LDG_UNLIKELY(written >= cap)) { return LDG_ERR_FULL; }
 
-            if (span + part >= LDG_STR_BASE64_GROUP_OUT) { out[written] = LDG_STR_BASE64_PAD; }
+            if (span + part >= LDG_STR_BASE64_GROUP_OUT) { out[written] = LDG_STR_BASE64_PUDDING; }
             else { out[written] = (char)str_base64_sym_get((uint8_t)((blk >> ((LDG_STR_BASE64_GROUP_IN - span) * LDG_STR_BASE64_BITS)) & LDG_STR_BASE64_MASK)); }
 
             written++;
@@ -104,7 +104,7 @@ uint32_t ldg_str_base64_encode(const uint8_t *raw, uint64_t len, char *out, uint
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_str_base64_decode(const char *text, uint64_t len, uint8_t *out, uint64_t cap, uint64_t *out_len)
+uint32_t ldg_str_base64_decode(const char *txt, uint64_t len, uint8_t *out, uint64_t cap, uint64_t *out_len)
 {
     uint64_t idx = 0;
     uint64_t written = 0;
@@ -112,7 +112,7 @@ uint32_t ldg_str_base64_decode(const char *text, uint64_t len, uint8_t *out, uin
     uint32_t span = 0;
     uint8_t val = 0;
 
-    if (LDG_UNLIKELY(!text || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_len = 0;
 
@@ -120,9 +120,9 @@ uint32_t ldg_str_base64_decode(const char *text, uint64_t len, uint8_t *out, uin
 
     for (idx = 0; idx < len; idx++)
     {
-        if (text[idx] == LDG_STR_BASE64_PAD) { break; }
+        if (txt[idx] == LDG_STR_BASE64_PUDDING) { break; }
 
-        val = str_base64_val_get((uint8_t)text[idx]);
+        val = str_base64_val_get((uint8_t)txt[idx]);
         if (val == LDG_STR_BASE64_INVALID) { continue; }
 
         blk = (blk << LDG_STR_BASE64_BITS) | val;

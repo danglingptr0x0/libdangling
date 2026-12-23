@@ -1,9 +1,3 @@
-section .data
-    align 64
-
-section .bss
-    align 64
-
 section .text
 
 global ldg_rdtsc

@@ -1,6 +1,7 @@
 
 #include <dangling/sched/event.h>
 #include <dangling/arch/fence.h>
+#include <dangling/arch/cpu.h>
 #include <dangling/arch/atomic.h>
 #include <dangling/core/err.h>
 #include <dangling/mem/cpy.h>
@@ -21,12 +22,43 @@ static uint32_t sched_event_pool_lock(ldg_sched_event_pool_t *pool)
     for (spin = 0; spin < LDG_SCHED_EVENT_LOCK_SPIN_MAX; spin++)
     {
         expected = LDG_SCHED_EVENT_LOCK_FREE;
-        if (LDG_CAS(&pool->lock, &expected, LDG_SCHED_EVENT_LOCK_HELD)) { return LDG_ERR_AOK; }
+        if (ldg_atomic_uint32_cas_is(&pool->lock, &expected, LDG_SCHED_EVENT_LOCK_HELD) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-        LDG_PAUSE;
+        ldg_cpu_spin();
     }
 
     return LDG_ERR_BUSY;
+}
+
+static uint32_t sched_event_sub_reclaim(ldg_sched_event_pool_t *pool, uint32_t idx)
+{
+    ldg_sched_sub_t *sub = &pool->subs[idx];
+    uint64_t hd = 0;
+    uint32_t ret = 0;
+
+    if (sub->on_destroy) { sub->on_destroy(sub->event, sub->user_data); }
+
+    sub->handler = 0x0;
+    sub->filter_mask = 0;
+    sub->prio = 0;
+    sub->user_data = 0x0;
+
+    ret = sched_event_pool_lock(pool);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    hd = pool->sub_free_hd;
+
+    if (hd > 0)
+    {
+        pool->sub_free_hd = hd - LDG_SCHED_EVENT_STEP;
+        pool->sub_free_list[hd - LDG_SCHED_EVENT_STEP] = idx;
+    }
+
+    pool->sub_cunt--;
+
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+
+    return LDG_ERR_AOK;
 }
 
 LDG_EXPORT uint32_t ldg_sched_event_pool_init(ldg_sched_event_pool_t *pool)
@@ -92,15 +124,13 @@ LDG_EXPORT uint32_t ldg_sched_event_create(ldg_sched_event_pool_t *pool, uint64_
 
     if (LDG_UNLIKELY(hd >= LDG_SCHED_EVENT_MAX))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_FULL;
     }
 
     idx = pool->event_free_list[hd];
     pool->event_free_hd = hd + 1;
     pool->event_cunt++;
-
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     event = &pool->events[idx];
     event->desc.idx = idx;
@@ -109,11 +139,14 @@ LDG_EXPORT uint32_t ldg_sched_event_create(ldg_sched_event_pool_t *pool, uint64_
     event->ctx_size = 0;
     event->on_destroy = 0x0;
     event->user_data = 0x0;
-    event->is_active = LDG_TRUTH_TRUE;
 
-    LDG_SMP_WMB();
+    ldg_fence_ret();
+
+    ldg_atomic_uint8_st_set(&event->is_active, LDG_TRUTH_TRUE);
 
     *out_desc = event->desc;
+
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -137,20 +170,20 @@ LDG_EXPORT uint32_t ldg_sched_event_destroy(ldg_sched_event_pool_t *pool, ldg_sc
 
     if (LDG_UNLIKELY(event->is_active != LDG_TRUTH_TRUE))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_NOT_FOUND;
     }
 
     if (LDG_UNLIKELY(event->desc.generation != desc.generation))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_NOT_FOUND;
     }
 
     event->is_active = LDG_TRUTH_FALSE;
     event->desc.generation++;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     if (event->on_destroy) { event->on_destroy(desc, event->user_data); }
 
@@ -173,7 +206,7 @@ LDG_EXPORT uint32_t ldg_sched_event_destroy(ldg_sched_event_pool_t *pool, ldg_sc
 
     pool->event_cunt--;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -228,7 +261,7 @@ LDG_EXPORT uint32_t ldg_sched_event_ctx_set(ldg_sched_event_pool_t *pool, ldg_sc
     {
         sub = &pool->subs[scan];
 
-        if (LDG_LD_ACQUIRE(sub->is_active) != LDG_TRUTH_TRUE || !sub->on_owner_change) { continue; }
+        if (ldg_atomic_uint8_ld_get(&sub->is_active) != LDG_TRUTH_TRUE || !sub->on_owner_change) { continue; }
 
         if (sub->event.idx != desc.idx || sub->event.generation != desc.generation) { continue; }
 
@@ -256,14 +289,14 @@ LDG_EXPORT uint32_t ldg_sched_event_sub_cb_set(ldg_sched_event_pool_t *pool, uin
 
     if (LDG_UNLIKELY(sub->is_active != LDG_TRUTH_TRUE))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_NOT_FOUND;
     }
 
     sub->on_destroy = on_destroy;
     sub->on_owner_change = on_owner_change;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -339,7 +372,7 @@ LDG_EXPORT uint32_t ldg_sched_event_sub(ldg_sched_event_pool_t *pool, ldg_sched_
 
     if (LDG_UNLIKELY(event_sub_cunt >= LDG_SCHED_EVENT_HANDLER_MAX))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_FULL;
     }
 
@@ -347,7 +380,7 @@ LDG_EXPORT uint32_t ldg_sched_event_sub(ldg_sched_event_pool_t *pool, ldg_sched_
 
     if (LDG_UNLIKELY(hd >= LDG_SCHED_SUB_MAX))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_FULL;
     }
 
@@ -366,11 +399,11 @@ LDG_EXPORT uint32_t ldg_sched_event_sub(ldg_sched_event_pool_t *pool, ldg_sched_
     sub->on_owner_change = 0x0;
     sub->in_flight = 0;
 
-    LDG_ST_RELEASE(sub->is_active, LDG_TRUTH_TRUE);
+    ldg_atomic_uint8_st_set(&sub->is_active, LDG_TRUTH_TRUE);
 
     *out_sub_id = sub->id;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -378,10 +411,9 @@ LDG_EXPORT uint32_t ldg_sched_event_sub(ldg_sched_event_pool_t *pool, ldg_sched_
 LDG_EXPORT uint32_t ldg_sched_event_unsub(ldg_sched_event_pool_t *pool, uint32_t sub_id)
 {
     ldg_sched_sub_t *sub = 0x0;
-    uint64_t hd = 0;
     uint32_t idx = 0;
-    uint32_t spin = 0;
     uint32_t ret = 0;
+    uint8_t expected = LDG_TRUTH_TRUE;
 
     if (LDG_UNLIKELY(!pool)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -397,48 +429,25 @@ LDG_EXPORT uint32_t ldg_sched_event_unsub(ldg_sched_event_pool_t *pool, uint32_t
 
     if (LDG_UNLIKELY(sub->is_active != LDG_TRUTH_TRUE))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
         return LDG_ERR_NOT_FOUND;
     }
 
-    sub->generation++;
+    ldg_atomic_uint32_st_set(&sub->generation, sub->generation + LDG_SCHED_EVENT_STEP);
 
-    LDG_ST_RELEASE(sub->is_active, LDG_TRUTH_FALSE);
+    ldg_atomic_uint8_st_set(&sub->is_active, LDG_TRUTH_FALSE);
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+    ldg_atomic_uint8_st_set(&sub->is_reclaim, LDG_TRUTH_TRUE);
 
-    for (spin = 0; spin < LDG_SCHED_EVENT_DRAIN_SPIN_MAX; spin++)
-    {
-        if (LDG_LD_ACQUIRE(sub->in_flight) == 0) { break; }
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
-        LDG_PAUSE;
-    }
+    ldg_fence_full();
 
-    if (LDG_UNLIKELY(spin >= LDG_SCHED_EVENT_DRAIN_SPIN_MAX)) { return LDG_ERR_TIMEOUT; }
+    if (ldg_atomic_uint32_ld_get(&sub->in_flight) != 0) { return LDG_ERR_AOK; }
 
-    if (sub->on_destroy) { sub->on_destroy(sub->event, sub->user_data); }
+    if (ldg_atomic_uint8_cas_is(&sub->is_reclaim, &expected, LDG_TRUTH_FALSE) != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-    sub->handler = 0x0;
-    sub->filter_mask = 0;
-    sub->prio = 0;
-    sub->user_data = 0x0;
-
-    ret = sched_event_pool_lock(pool);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    hd = pool->sub_free_hd;
-
-    if (hd > 0)
-    {
-        pool->sub_free_hd = hd - LDG_SCHED_EVENT_STEP;
-        pool->sub_free_list[hd - LDG_SCHED_EVENT_STEP] = idx;
-    }
-
-    pool->sub_cunt--;
-
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
-
-    return LDG_ERR_AOK;
+    return sched_event_sub_reclaim(pool, idx);
 }
 
 LDG_EXPORT uint32_t ldg_sched_event_emit(ldg_sched_event_pool_t *pool, ldg_sched_event_desc_t desc)
@@ -469,6 +478,8 @@ LDG_EXPORT uint32_t ldg_sched_event_ctx_emit(ldg_sched_event_pool_t *pool, ldg_s
     uint32_t idx = 0;
     uint32_t pos = 0;
     uint32_t ret = 0;
+    uint32_t res = 0;
+    uint8_t expected = LDG_TRUTH_TRUE;
 
     if (LDG_UNLIKELY(!pool)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -503,7 +514,7 @@ LDG_EXPORT uint32_t ldg_sched_event_ctx_emit(ldg_sched_event_pool_t *pool, ldg_s
             if (cand->prio >= sorted_prio[LDG_SCHED_EVENT_HANDLER_MAX - LDG_SCHED_EVENT_STEP]) { continue; }
 
             pos = LDG_SCHED_EVENT_HANDLER_MAX - LDG_SCHED_EVENT_STEP;
-            LDG_FETCH_SUB(pool->subs[sorted_idx[pos]].in_flight, LDG_SCHED_EVENT_STEP);
+            ldg_atomic_uint32_sub_get(&pool->subs[sorted_idx[pos]].in_flight, LDG_SCHED_EVENT_STEP);
         }
 
         while (pos > 0 && sorted_prio[pos - LDG_SCHED_EVENT_STEP] > cand->prio)
@@ -517,10 +528,10 @@ LDG_EXPORT uint32_t ldg_sched_event_ctx_emit(ldg_sched_event_pool_t *pool, ldg_s
         sorted_idx[pos] = idx;
         sorted_generation[pos] = cand->generation;
         sorted_prio[pos] = cand->prio;
-        LDG_FETCH_ADD(cand->in_flight, LDG_SCHED_EVENT_STEP);
+        ldg_atomic_uint32_add_get(&cand->in_flight, LDG_SCHED_EVENT_STEP);
     }
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_EVENT_LOCK_FREE);
 
     for (idx = 0; idx < sorted_cunt; idx++)
     {
@@ -529,12 +540,20 @@ LDG_EXPORT uint32_t ldg_sched_event_ctx_emit(ldg_sched_event_pool_t *pool, ldg_s
         handler = cand->handler;
         user_data = cand->user_data;
 
-        if (LDG_LD_ACQUIRE(cand->is_active) == LDG_TRUTH_TRUE && cand->generation == sorted_generation[idx] && handler) { handler(desc, ctx, ctx_size, user_data); }
+        if (ldg_atomic_uint8_ld_get(&cand->is_active) == LDG_TRUTH_TRUE && ldg_atomic_uint32_ld_get(&cand->generation) == sorted_generation[idx] && handler) { handler(desc, ctx, ctx_size, user_data); }
 
-        LDG_FETCH_SUB(cand->in_flight, LDG_SCHED_EVENT_STEP);
+        if (ldg_atomic_uint32_sub_get(&cand->in_flight, LDG_SCHED_EVENT_STEP) != LDG_SCHED_EVENT_STEP) { continue; }
+
+        if (ldg_atomic_uint8_ld_get(&cand->is_reclaim) != LDG_TRUTH_TRUE) { continue; }
+
+        expected = LDG_TRUTH_TRUE;
+        if (ldg_atomic_uint8_cas_is(&cand->is_reclaim, &expected, LDG_TRUTH_FALSE) != LDG_TRUTH_TRUE) { continue; }
+
+        res = sched_event_sub_reclaim(pool, sorted_idx[idx]);
+        if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { ret = res; }
     }
 
-    return LDG_ERR_AOK;
+    return ret;
 }
 
 LDG_EXPORT uint32_t ldg_sched_event_on_destroy_set(ldg_sched_event_pool_t *pool, ldg_sched_event_desc_t desc, ldg_sched_event_on_destroy_cb_t cb, void *user_data)

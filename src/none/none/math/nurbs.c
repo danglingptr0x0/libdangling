@@ -35,8 +35,8 @@ static void nurbs_basis_fill(uint32_t degree, const double *knot, uint32_t span,
 static void nurbs_basis_derivative_fill(uint32_t degree, const double *knot, uint32_t span, double param, double *basis_out, double *derivative_out)
 {
     double basis_low[LDG_MATH_NURBS_MAX_DEGREE + 1] = { 0.0 };
-    double denom_a = 0.0;
-    double denom_b = 0.0;
+    double denominator_a = 0.0;
+    double denominator_b = 0.0;
     double term_a = 0.0;
     double term_b = 0.0;
     uint32_t idx = 0;
@@ -45,10 +45,10 @@ static void nurbs_basis_derivative_fill(uint32_t degree, const double *knot, uin
     nurbs_basis_fill(degree - 1, knot, span, param, basis_low);
     for (idx = 0; idx <= degree; idx++)
     {
-        denom_a = knot[span + idx] - knot[span - degree + idx];
-        denom_b = knot[span + idx + 1] - knot[span - degree + idx + 1];
-        term_a = (idx >= 1 && denom_a > 0.0) ? basis_low[idx - 1] / denom_a : 0.0;
-        term_b = (idx <= degree - 1 && denom_b > 0.0) ? basis_low[idx] / denom_b : 0.0;
+        denominator_a = knot[span + idx] - knot[span - degree + idx];
+        denominator_b = knot[span + idx + 1] - knot[span - degree + idx + 1];
+        term_a = (idx >= 1 && denominator_a > 0.0) ? basis_low[idx - 1] / denominator_a : 0.0;
+        term_b = (idx <= degree - 1 && denominator_b > 0.0) ? basis_low[idx] / denominator_b : 0.0;
         derivative_out[idx] = (double)degree * (term_a - term_b);
     }
 }
@@ -403,7 +403,7 @@ uint32_t ldg_math_nurbs_surface_derivative_eval(uint32_t degree_u, const double 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_nurbs_curve_point_invert(uint32_t degree, const double *knot, uint32_t knot_cunt, const double *control, const double *weight, uint32_t control_cunt, const double *target, double param_init, double tol, uint32_t max_iter, double *out)
+uint32_t ldg_math_nurbs_curve_point_invert(uint32_t degree, const double *knot, uint32_t knot_cunt, const double *control, const double *weight, uint32_t control_cunt, const double *tgt, double param_init, double tol, uint32_t max_iter, double *out)
 {
     double point[3] = { 0.0, 0.0, 0.0 };
     double derivative[3] = { 0.0, 0.0, 0.0 };
@@ -420,7 +420,7 @@ uint32_t ldg_math_nurbs_curve_point_invert(uint32_t degree, const double *knot, 
     uint32_t coord = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!knot || !control || !target || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!knot || !control || !tgt || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out = 0.0;
 
@@ -447,7 +447,7 @@ uint32_t ldg_math_nurbs_curve_point_invert(uint32_t degree, const double *knot, 
         denominator = 0.0;
         for (coord = 0; coord < 3; coord++)
         {
-            residual[coord] = target[coord] - point[coord];
+            residual[coord] = tgt[coord] - point[coord];
             dist += residual[coord] * residual[coord];
             numerator += derivative[coord] * residual[coord];
             denominator += derivative[coord] * derivative[coord];
@@ -480,7 +480,7 @@ uint32_t ldg_math_nurbs_curve_point_invert(uint32_t degree, const double *knot, 
     return LDG_ERR_MATH_NOT_CONVERGED;
 }
 
-uint32_t ldg_math_nurbs_surface_point_invert(uint32_t degree_u, const double *knot_u, uint32_t knot_u_cunt, uint32_t degree_v, const double *knot_v, uint32_t knot_v_cunt, const double *control, const double *weight, uint32_t cunt_u, uint32_t cunt_v, const double *target, double param_u_init, double param_v_init, double tol, uint32_t max_iter, double *out_u, double *out_v)
+uint32_t ldg_math_nurbs_surface_point_invert(uint32_t degree_u, const double *knot_u, uint32_t knot_u_cunt, uint32_t degree_v, const double *knot_v, uint32_t knot_v_cunt, const double *control, const double *weight, uint32_t cunt_u, uint32_t cunt_v, const double *tgt, double param_u_init, double param_v_init, double tol, uint32_t max_iter, double *out_u, double *out_v)
 {
     double point[3] = { 0.0, 0.0, 0.0 };
     double derivative_u[3] = { 0.0, 0.0, 0.0 };
@@ -497,18 +497,18 @@ uint32_t ldg_math_nurbs_surface_point_invert(uint32_t degree_u, const double *kn
     double metric_vv = 0.0;
     double proj_u = 0.0;
     double proj_v = 0.0;
-    double det = 0.0;
+    double determinant = 0.0;
     double step_u = 0.0;
     double step_v = 0.0;
     double prev_u = 0.0;
     double prev_v = 0.0;
-    double move = 0.0;
+    double mov = 0.0;
     double dist = 0.0;
     uint32_t iter = 0;
     uint32_t coord = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!knot_u || !knot_v || !control || !target || !out_u || !out_v)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!knot_u || !knot_v || !control || !tgt || !out_u || !out_v)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_u = 0.0;
     *out_v = 0.0;
@@ -546,7 +546,7 @@ uint32_t ldg_math_nurbs_surface_point_invert(uint32_t degree_u, const double *kn
         proj_v = 0.0;
         for (coord = 0; coord < 3; coord++)
         {
-            residual[coord] = target[coord] - point[coord];
+            residual[coord] = tgt[coord] - point[coord];
             dist += residual[coord] * residual[coord];
             metric_uu += derivative_u[coord] * derivative_u[coord];
             metric_uv += derivative_u[coord] * derivative_v[coord];
@@ -562,11 +562,11 @@ uint32_t ldg_math_nurbs_surface_point_invert(uint32_t degree_u, const double *kn
             return LDG_ERR_AOK;
         }
 
-        det = metric_uu * metric_vv - metric_uv * metric_uv;
-        if (LDG_UNLIKELY(det <= 0.0)) { return LDG_ERR_MATH_PIVOT; }
+        determinant = metric_uu * metric_vv - metric_uv * metric_uv;
+        if (LDG_UNLIKELY(determinant <= 0.0)) { return LDG_ERR_MATH_PIVOT; }
 
-        step_u = (metric_vv * proj_u - metric_uv * proj_v) / det;
-        step_v = (metric_uu * proj_v - metric_uv * proj_u) / det;
+        step_u = (metric_vv * proj_u - metric_uv * proj_v) / determinant;
+        step_v = (metric_uu * proj_v - metric_uv * proj_u) / determinant;
         prev_u = param_u;
         prev_v = param_v;
         param_u += step_u;
@@ -581,8 +581,8 @@ uint32_t ldg_math_nurbs_surface_point_invert(uint32_t degree_u, const double *kn
 
         step_u = param_u - prev_u;
         step_v = param_v - prev_v;
-        move = step_u * step_u * metric_uu + 2.0 * step_u * step_v * metric_uv + step_v * step_v * metric_vv;
-        if (move <= tol * tol)
+        mov = step_u * step_u * metric_uu + 2.0 * step_u * step_v * metric_uv + step_v * step_v * metric_vv;
+        if (mov <= tol * tol)
         {
             *out_u = param_u;
             *out_v = param_v;

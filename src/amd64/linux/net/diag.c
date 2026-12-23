@@ -33,13 +33,13 @@
 
 static uint32_t net_diag_resolve(const char *host, struct sockaddr_in *out)
 {
-    struct addrinfo hints = LDG_STRUCT_ZERO_INIT;
+    struct addrinfo hint = LDG_STRUCT_ZERO_INIT;
     struct addrinfo *res = 0x0;
 
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_DGRAM;
+    hint.ai_family = AF_INET;
+    hint.ai_socktype = SOCK_DGRAM;
 
-    if (getaddrinfo(host, 0x0, &hints, &res) != 0 || !res) { return LDG_ERR_NET_DNS; }
+    if (getaddrinfo(host, 0x0, &hint, &res) != 0 || !res) { return LDG_ERR_NET_DNS; }
 
     if (res->ai_addrlen < sizeof(struct sockaddr_in))
     {
@@ -154,9 +154,9 @@ static void net_diag_resolv_ln_parse(const char *ln, uint64_t len, ldg_net_diag_
 
     if (pos == start || pos - start >= LDG_NET_DIAG_ADDR_CAP || *cunt >= cap) { return; }
 
-    if (ldg_mem_secure_cpy(out[*cunt].text, ln + start, pos - start) != LDG_ERR_AOK) { return; }
+    if (ldg_mem_secure_cpy(out[*cunt].txt, ln + start, pos - start) != LDG_ERR_AOK) { return; }
 
-    out[*cunt].text[pos - start] = LDG_STR_TERM;
+    out[*cunt].txt[pos - start] = LDG_STR_TERM;
     (*cunt)++;
 }
 

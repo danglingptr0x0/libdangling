@@ -9,7 +9,7 @@
 #define LDG_MATH_FP64_EXP_MASK 0x7FFULL
 #define LDG_MATH_FP64_MANT_MASK 0xFFFFFFFFFFFFFULL
 #define LDG_MATH_FP64_SIGN_MASK 0x8000000000000000ULL
-#define LDG_MATH_FP64_ABS_MASK 0x7FFFFFFFFFFFFFFFULL
+#define LDG_MATH_FP64_ABSOLUTE_MASK 0x7FFFFFFFFFFFFFFFULL
 #define LDG_MATH_FP64_SIGN_SHIFT 63
 #define LDG_MATH_FP64_EXP_MAX 2047
 #define LDG_MATH_FP64_NAN_BITS 0x7FF8000000000000ULL
@@ -23,17 +23,17 @@
 #define LDG_MATH_ROUND_NEAREST_BIAS 0.5
 #define LDG_MATH_EXP_ODD_MASK 1
 
-#define LDG_MATH_LN2_HI 0.693147180369123816490
-#define LDG_MATH_LN2_LO 1.90821492927058770002e-10
+#define LDG_MATH_LN2_HIGH 0.693147180369123816490
+#define LDG_MATH_LN2_LOW 1.90821492927058770002e-10
 #define LDG_MATH_EXP_TERM_CUNT 13
 
 #define LDG_MATH_LOG_SERIES_CUNT 8
-#define LDG_MATH_ODD_DENOM_STEP 2.0
-#define LDG_MATH_ODD_DENOM_BASE 1.0
+#define LDG_MATH_ODD_DENOMINATOR_STEP 2.0
+#define LDG_MATH_ODD_DENOMINATOR_BASE 1.0
 
-#define LDG_MATH_HALF_PI_HI 1.57079632673412561417
+#define LDG_MATH_HALF_PI_HIGH 1.57079632673412561417
 #define LDG_MATH_HALF_PI_MID 6.07710050650619224932e-11
-#define LDG_MATH_HALF_PI_LO 2.02226624879595063154e-21
+#define LDG_MATH_HALF_PI_LOW 2.02226624879595063154e-21
 #define LDG_MATH_QUADRANT_MASK 3
 #define LDG_MATH_QUADRANT_COS_POS 1
 #define LDG_MATH_QUADRANT_SIN_NEG 2
@@ -105,12 +105,12 @@ uint8_t ldg_math_finite_is(double val)
     return LDG_TRUTH_TRUE;
 }
 
-double ldg_math_abs_get(double val)
+double ldg_math_absolute_get(double val)
 {
     ldg_math_fp64_bits_t split = LDG_STRUCT_ZERO_INIT;
 
     split.val = val;
-    split.bits &= LDG_MATH_FP64_ABS_MASK;
+    split.bits &= LDG_MATH_FP64_ABSOLUTE_MASK;
 
     return split.val;
 }
@@ -190,11 +190,11 @@ double ldg_math_next_toward_get(double val, double toward)
 
     if (ldg_math_nan_is(toward) == LDG_TRUTH_TRUE) { return toward; }
 
-    if (ldg_math_abs_get(val - toward) < LDG_MATH_EPSILON) { return toward; }
+    if (ldg_math_absolute_get(val - toward) < LDG_MATH_EPSILON) { return toward; }
 
     split.val = val;
 
-    if ((split.bits & LDG_MATH_FP64_ABS_MASK) == 0)
+    if ((split.bits & LDG_MATH_FP64_ABSOLUTE_MASK) == 0)
     {
         split.bits = LDG_MATH_FP64_TINIEST;
 
@@ -221,7 +221,7 @@ double ldg_math_sqrt_get(double val)
 
     split.val = val;
 
-    if ((split.bits & LDG_MATH_FP64_ABS_MASK) == 0) { return val; }
+    if ((split.bits & LDG_MATH_FP64_ABSOLUTE_MASK) == 0) { return val; }
 
     if ((split.bits & LDG_MATH_FP64_SIGN_MASK) != 0)
     {
@@ -232,7 +232,12 @@ double ldg_math_sqrt_get(double val)
 
     if (ldg_math_inf_is(val) == LDG_TRUTH_TRUE) { return val; }
 
-    exponent = (int32_t)fp64_exp_get(val) - LDG_MATH_FP64_EXP_BIAS;
+    if (fp64_exp_get(val) == 0)
+    {
+        split.val = val * LDG_MATH_SUBNORMAL_SCALE;
+        exponent = (int32_t)fp64_exp_get(split.val) - LDG_MATH_FP64_EXP_BIAS - LDG_MATH_SUBNORMAL_SCALE_BITS;
+    }
+    else { exponent = (int32_t)fp64_exp_get(val) - LDG_MATH_FP64_EXP_BIAS; }
 
     split.bits &= ~(LDG_MATH_FP64_EXP_MASK << LDG_MATH_FP64_MANT_BITS);
     split.bits |= (uint64_t)LDG_MATH_FP64_EXP_BIAS << LDG_MATH_FP64_MANT_BITS;
@@ -256,14 +261,14 @@ double ldg_math_hypotenuse_get(double lhs, double rhs)
     double small = 0.0;
     double ratio = 0.0;
 
-    if (ldg_math_inf_is(lhs) == LDG_TRUTH_TRUE || ldg_math_inf_is(rhs) == LDG_TRUTH_TRUE) { return ldg_math_abs_get(lhs) + ldg_math_abs_get(rhs); }
+    if (ldg_math_inf_is(lhs) == LDG_TRUTH_TRUE || ldg_math_inf_is(rhs) == LDG_TRUTH_TRUE) { return ldg_math_absolute_get(lhs) + ldg_math_absolute_get(rhs); }
 
     if (ldg_math_nan_is(lhs) == LDG_TRUTH_TRUE) { return lhs; }
 
     if (ldg_math_nan_is(rhs) == LDG_TRUTH_TRUE) { return rhs; }
 
-    big = ldg_math_abs_get(lhs);
-    small = ldg_math_abs_get(rhs);
+    big = ldg_math_absolute_get(lhs);
+    small = ldg_math_absolute_get(rhs);
 
     if (small > big)
     {
@@ -272,7 +277,7 @@ double ldg_math_hypotenuse_get(double lhs, double rhs)
         small = ratio;
     }
 
-    if (ldg_math_abs_get(big) < LDG_MATH_EPSILON) { return big; }
+    if (ldg_math_absolute_get(big) < LDG_MATH_EPSILON) { return big; }
 
     ratio = small / big;
 
@@ -290,18 +295,18 @@ double ldg_math_exp_get(double val)
 
     if (ldg_math_nan_is(val) == LDG_TRUTH_TRUE) { return val; }
 
-    if (val > LDG_MATH_EXP_ARG_MAX)
+    if (val > LDG_MATH_EXP_ARGUMENT_MAX)
     {
         split.bits = (uint64_t)LDG_MATH_FP64_EXP_MAX << LDG_MATH_FP64_MANT_BITS;
 
         return split.val;
     }
 
-    if (val < LDG_MATH_EXP_ARG_MIN) { return 0.0; }
+    if (val < LDG_MATH_EXP_ARGUMENT_MIN) { return 0.0; }
 
     whole = (int32_t)ldg_math_floor_get((val * LDG_MATH_LOG2_E) + LDG_MATH_ROUND_NEAREST_BIAS);
-    rest = val - ((double)whole * LDG_MATH_LN2_HI);
-    rest -= (double)whole * LDG_MATH_LN2_LO;
+    rest = val - ((double)whole * LDG_MATH_LN2_HIGH);
+    rest -= (double)whole * LDG_MATH_LN2_LOW;
 
     sum = 1.0;
     term = 1.0;
@@ -319,10 +324,10 @@ double ldg_math_log_get(double val)
     ldg_math_fp64_bits_t split = LDG_STRUCT_ZERO_INIT;
     double mant = 0.0;
     double ratio = 0.0;
-    double sq = 0.0;
+    double square = 0.0;
     double sum = 0.0;
-    double power = 0.0;
-    double denom = 0.0;
+    double pwr = 0.0;
+    double denominator = 0.0;
     int32_t exponent = 0;
     uint32_t idx = 0;
 
@@ -330,7 +335,7 @@ double ldg_math_log_get(double val)
 
     split.val = val;
 
-    if ((split.bits & LDG_MATH_FP64_SIGN_MASK) != 0 || (split.bits & LDG_MATH_FP64_ABS_MASK) == 0)
+    if ((split.bits & LDG_MATH_FP64_SIGN_MASK) != 0 || (split.bits & LDG_MATH_FP64_ABSOLUTE_MASK) == 0)
     {
         split.bits = LDG_MATH_FP64_NAN_BITS;
 
@@ -339,7 +344,12 @@ double ldg_math_log_get(double val)
 
     if (ldg_math_inf_is(val) == LDG_TRUTH_TRUE) { return val; }
 
-    exponent = (int32_t)fp64_exp_get(val) - LDG_MATH_FP64_EXP_BIAS;
+    if (fp64_exp_get(val) == 0)
+    {
+        split.val = val * LDG_MATH_SUBNORMAL_SCALE;
+        exponent = (int32_t)fp64_exp_get(split.val) - LDG_MATH_FP64_EXP_BIAS - LDG_MATH_SUBNORMAL_SCALE_BITS;
+    }
+    else { exponent = (int32_t)fp64_exp_get(val) - LDG_MATH_FP64_EXP_BIAS; }
 
     split.bits &= ~(LDG_MATH_FP64_EXP_MASK << LDG_MATH_FP64_MANT_BITS);
     split.bits |= (uint64_t)LDG_MATH_FP64_EXP_BIAS << LDG_MATH_FP64_MANT_BITS;
@@ -352,19 +362,19 @@ double ldg_math_log_get(double val)
     }
 
     ratio = (mant - 1.0) / (mant + 1.0);
-    sq = ratio * ratio;
-    power = ratio;
+    square = ratio * ratio;
+    pwr = ratio;
     sum = ratio;
-    denom = LDG_MATH_ODD_DENOM_BASE;
+    denominator = LDG_MATH_ODD_DENOMINATOR_BASE;
 
     for (idx = 0; idx < LDG_MATH_LOG_SERIES_CUNT; idx++)
     {
-        power *= sq;
-        denom += LDG_MATH_ODD_DENOM_STEP;
-        sum += power / denom;
+        pwr *= square;
+        denominator += LDG_MATH_ODD_DENOMINATOR_STEP;
+        sum += pwr / denominator;
     }
 
-    return (sum * 2.0) + ((double)exponent * (LDG_MATH_LN2_HI + LDG_MATH_LN2_LO));
+    return (sum * 2.0) + ((double)exponent * (LDG_MATH_LN2_HIGH + LDG_MATH_LN2_LOW));
 }
 
 double ldg_math_pwr_get(double base, double exponent)
@@ -378,17 +388,17 @@ double ldg_math_pwr_get(double base, double exponent)
 
     if (ldg_math_nan_is(exponent) == LDG_TRUTH_TRUE) { return exponent; }
 
-    if (ldg_math_abs_get(exponent) < LDG_MATH_EPSILON) { return 1.0; }
+    if (ldg_math_absolute_get(exponent) < LDG_MATH_EPSILON) { return 1.0; }
 
     split.val = base;
 
-    if ((split.bits & LDG_MATH_FP64_ABS_MASK) == 0) { return 0.0; }
+    if ((split.bits & LDG_MATH_FP64_ABSOLUTE_MASK) == 0) { return 0.0; }
 
     if ((split.bits & LDG_MATH_FP64_SIGN_MASK) == 0) { return ldg_math_exp_get(exponent * ldg_math_log_get(base)); }
 
     whole = ldg_math_trunc_get(exponent);
 
-    if (ldg_math_abs_get(whole - exponent) > LDG_MATH_EPSILON)
+    if (ldg_math_absolute_get(whole - exponent) > LDG_MATH_EPSILON)
     {
         split.bits = LDG_MATH_FP64_NAN_BITS;
 
@@ -398,37 +408,37 @@ double ldg_math_pwr_get(double base, double exponent)
     magnitude = ldg_math_exp_get(exponent * ldg_math_log_get(-base));
     parity = whole * LDG_MATH_NEWTON_MEAN;
 
-    if (ldg_math_abs_get(ldg_math_trunc_get(parity) - parity) > LDG_MATH_EPSILON) { return -magnitude; }
+    if (ldg_math_absolute_get(ldg_math_trunc_get(parity) - parity) > LDG_MATH_EPSILON) { return -magnitude; }
 
     return magnitude;
 }
 
 static double sin_poly_get(double val)
 {
-    double sq = val * val;
+    double square = val * val;
     double sum = LDG_MATH_SIN_COEF13;
 
-    sum = (sum * sq) + LDG_MATH_SIN_COEF11;
-    sum = (sum * sq) + LDG_MATH_SIN_COEF9;
-    sum = (sum * sq) + LDG_MATH_SIN_COEF7;
-    sum = (sum * sq) + LDG_MATH_SIN_COEF5;
-    sum = (sum * sq) + LDG_MATH_SIN_COEF3;
+    sum = (sum * square) + LDG_MATH_SIN_COEF11;
+    sum = (sum * square) + LDG_MATH_SIN_COEF9;
+    sum = (sum * square) + LDG_MATH_SIN_COEF7;
+    sum = (sum * square) + LDG_MATH_SIN_COEF5;
+    sum = (sum * square) + LDG_MATH_SIN_COEF3;
 
-    return val + (val * sq * sum);
+    return val + (val * square * sum);
 }
 
 static double cos_poly_get(double val)
 {
-    double sq = val * val;
+    double square = val * val;
     double sum = LDG_MATH_COS_COEF12;
 
-    sum = (sum * sq) + LDG_MATH_COS_COEF10;
-    sum = (sum * sq) + LDG_MATH_COS_COEF8;
-    sum = (sum * sq) + LDG_MATH_COS_COEF6;
-    sum = (sum * sq) + LDG_MATH_COS_COEF4;
-    sum = (sum * sq) + LDG_MATH_COS_COEF2;
+    sum = (sum * square) + LDG_MATH_COS_COEF10;
+    sum = (sum * square) + LDG_MATH_COS_COEF8;
+    sum = (sum * square) + LDG_MATH_COS_COEF6;
+    sum = (sum * square) + LDG_MATH_COS_COEF4;
+    sum = (sum * square) + LDG_MATH_COS_COEF2;
 
-    return 1.0 + (sq * sum);
+    return 1.0 + (square * sum);
 }
 
 static double trig_reduce(double val, uint32_t *quadrant)
@@ -438,9 +448,9 @@ static double trig_reduce(double val, uint32_t *quadrant)
 
     whole = ldg_math_floor_get((val * LDG_MATH_TWO_OVER_PI) + LDG_MATH_ROUND_NEAREST_BIAS);
 
-    rest = val - (whole * LDG_MATH_HALF_PI_HI);
+    rest = val - (whole * LDG_MATH_HALF_PI_HIGH);
     rest -= whole * LDG_MATH_HALF_PI_MID;
-    rest -= whole * LDG_MATH_HALF_PI_LO;
+    rest -= whole * LDG_MATH_HALF_PI_LOW;
 
     *quadrant = (uint32_t)((int32_t)whole & LDG_MATH_QUADRANT_MASK);
 
@@ -485,21 +495,21 @@ double ldg_math_cos_get(double val)
 
 static double arctan_series_get(double val)
 {
-    double sq = val * val;
-    double power = val;
+    double square = val * val;
+    double pwr = val;
     double sum = val;
-    double denom = 0.0;
+    double denominator = 0.0;
     uint32_t idx = 0;
 
-    denom = LDG_MATH_ODD_DENOM_BASE;
+    denominator = LDG_MATH_ODD_DENOMINATOR_BASE;
 
     for (idx = 0; idx < LDG_MATH_ARCTAN_SERIES_CUNT; idx++)
     {
-        power *= sq;
-        denom += LDG_MATH_ODD_DENOM_STEP;
+        pwr *= square;
+        denominator += LDG_MATH_ODD_DENOMINATOR_STEP;
 
-        if ((idx & LDG_MATH_EXP_ODD_MASK) == 0) { sum -= power / denom; }
-        else { sum += power / denom; }
+        if ((idx & LDG_MATH_EXP_ODD_MASK) == 0) { sum -= pwr / denominator; }
+        else { sum += pwr / denominator; }
     }
 
     return sum;
@@ -513,7 +523,7 @@ double ldg_math_arctan_get(double val)
 
     if (ldg_math_nan_is(val) == LDG_TRUTH_TRUE) { return val; }
 
-    magnitude = ldg_math_abs_get(val);
+    magnitude = ldg_math_absolute_get(val);
 
     if (ldg_math_inf_is(val) == LDG_TRUTH_TRUE) { res = LDG_MATH_HALF_PI; }
     else if (magnitude > 1.0)
@@ -539,26 +549,26 @@ double ldg_math_arctan_get(double val)
     return res;
 }
 
-double ldg_math_arctan2_get(double num, double den)
+double ldg_math_arctan2_get(double num, double denominator)
 {
     double angle = 0.0;
 
     if (ldg_math_nan_is(num) == LDG_TRUTH_TRUE) { return num; }
 
-    if (ldg_math_nan_is(den) == LDG_TRUTH_TRUE) { return den; }
+    if (ldg_math_nan_is(denominator) == LDG_TRUTH_TRUE) { return denominator; }
 
-    if (ldg_math_abs_get(den) < LDG_MATH_EPSILON)
+    if (ldg_math_absolute_get(denominator) < LDG_MATH_EPSILON)
     {
-        if (ldg_math_abs_get(num) < LDG_MATH_EPSILON) { return 0.0; }
+        if (ldg_math_absolute_get(num) < LDG_MATH_EPSILON) { return 0.0; }
 
         if (num > 0.0) { return LDG_MATH_HALF_PI; }
 
         return LDG_MATH_NEG_HALF_PI;
     }
 
-    angle = ldg_math_arctan_get(num / den);
+    angle = ldg_math_arctan_get(num / denominator);
 
-    if (den > 0.0) { return angle; }
+    if (denominator > 0.0) { return angle; }
 
     if (num < 0.0) { return angle - LDG_MATH_PI; }
 
@@ -571,7 +581,7 @@ double ldg_math_arcsin_get(double val)
 
     if (ldg_math_nan_is(val) == LDG_TRUTH_TRUE) { return val; }
 
-    if (ldg_math_abs_get(val) > 1.0)
+    if (ldg_math_absolute_get(val) > 1.0)
     {
         split.bits = LDG_MATH_FP64_NAN_BITS;
 
@@ -587,7 +597,7 @@ double ldg_math_arccos_get(double val)
 
     if (ldg_math_nan_is(val) == LDG_TRUTH_TRUE) { return val; }
 
-    if (ldg_math_abs_get(val) > 1.0)
+    if (ldg_math_absolute_get(val) > 1.0)
     {
         split.bits = LDG_MATH_FP64_NAN_BITS;
 
@@ -597,7 +607,7 @@ double ldg_math_arccos_get(double val)
     return ldg_math_arctan2_get(ldg_math_sqrt_get(1.0 - (val * val)), val);
 }
 
-uint32_t ldg_math_int64_abs_get(int64_t val, int64_t *out)
+uint32_t ldg_math_int64_absolute_get(int64_t val, int64_t *out)
 {
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -621,7 +631,7 @@ double ldg_math_tan_get(double val)
     sine = ldg_math_sin_get(val);
     cosine = ldg_math_cos_get(val);
 
-    if (ldg_math_abs_get(cosine) < LDG_MATH_EPSILON)
+    if (ldg_math_absolute_get(cosine) < LDG_MATH_EPSILON)
     {
         split.bits = LDG_MATH_FP64_NAN_BITS;
 
@@ -636,27 +646,27 @@ double ldg_math_log10_get(double val)
     return ldg_math_log_get(val) / LDG_MATH_LN10;
 }
 
-double ldg_math_remainder_get(double numer, double denom)
+double ldg_math_remainder_get(double numer, double denominator)
 {
     ldg_math_fp64_bits_t split = LDG_STRUCT_ZERO_INIT;
     double quotient = 0.0;
 
     if (ldg_math_nan_is(numer) == LDG_TRUTH_TRUE) { return numer; }
 
-    if (ldg_math_nan_is(denom) == LDG_TRUTH_TRUE) { return denom; }
+    if (ldg_math_nan_is(denominator) == LDG_TRUTH_TRUE) { return denominator; }
 
-    if (ldg_math_abs_get(denom) < LDG_MATH_EPSILON || ldg_math_inf_is(numer) == LDG_TRUTH_TRUE)
+    if (ldg_math_absolute_get(denominator) < LDG_MATH_EPSILON || ldg_math_inf_is(numer) == LDG_TRUTH_TRUE)
     {
         split.bits = LDG_MATH_FP64_NAN_BITS;
 
         return split.val;
     }
 
-    if (ldg_math_inf_is(denom) == LDG_TRUTH_TRUE) { return numer; }
+    if (ldg_math_inf_is(denominator) == LDG_TRUTH_TRUE) { return numer; }
 
-    quotient = ldg_math_trunc_get(numer / denom);
+    quotient = ldg_math_trunc_get(numer / denominator);
 
-    return numer - (quotient * denom);
+    return numer - (quotient * denominator);
 }
 
 uint32_t ldg_math_fraction_split(double val, double *out_fraction, int32_t *out_exponent)
@@ -673,7 +683,7 @@ uint32_t ldg_math_fraction_split(double val, double *out_fraction, int32_t *out_
 
     split.val = val;
 
-    if ((split.bits & LDG_MATH_FP64_ABS_MASK) == 0) { return LDG_ERR_AOK; }
+    if ((split.bits & LDG_MATH_FP64_ABSOLUTE_MASK) == 0) { return LDG_ERR_AOK; }
 
     biased = (int32_t)fp64_exp_get(val);
 

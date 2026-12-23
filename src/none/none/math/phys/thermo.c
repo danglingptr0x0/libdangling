@@ -178,7 +178,7 @@ uint32_t ldg_math_phys_thermo_pwr_advance(double *temp_next, const uint16_t *mtl
     cell_vol = spacing * spacing * spacing;
     for (cell = 0; cell < cell_cunt; cell++)
     {
-        if (!(ldg_math_abs_get(pwr[cell]) > 0.0)) { continue; }
+        if (!(ldg_math_absolute_get(pwr[cell]) > 0.0)) { continue; }
 
         heat_cap = ldg_math_phys_thermo_cell_heat_cap_get(mtl, coeff, cell);
         if (heat_cap <= 0.0) { continue; }
@@ -194,7 +194,7 @@ uint32_t ldg_math_phys_thermo_emission_build(double *emission, const double *tem
 {
     const double *row = 0x0;
     double emit_val = 0.0;
-    double temp_sq = 0.0;
+    double temp_square = 0.0;
     double exposed_cunt = 0.0;
     uint64_t plane = 0;
     uint64_t center = 0;
@@ -240,8 +240,8 @@ uint32_t ldg_math_phys_thermo_emission_build(double *emission, const double *tem
 
                 if (exposed_cunt <= 0.0) { continue; }
 
-                temp_sq = temp[center] * temp[center];
-                emit_val = row[LDG_MATH_PHYS_THERMO_COEFF_EMIT] * LDG_MATH_PHYS_STEFAN_BOLTZMANN * temp_sq * temp_sq;
+                temp_square = temp[center] * temp[center];
+                emit_val = row[LDG_MATH_PHYS_THERMO_COEFF_EMIT] * LDG_MATH_PHYS_STEFAN_BOLTZMANN * temp_square * temp_square;
                 emission[center] = emit_val * exposed_cunt / (4.0 * LDG_MATH_PI * spacing);
             }
         }

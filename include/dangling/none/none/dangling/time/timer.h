@@ -40,8 +40,8 @@ typedef struct ldg_time_timer_wheel
     ldg_time_timer_bkt_t bkts[LDG_TIME_TIMER_WHEEL_SIZE];
     uint32_t free_list[LDG_TIME_TIMER_MAX];
     volatile uint64_t free_hd;
-    uint64_t current_tick;
-    uint64_t current_time_ns;
+    uint64_t curr_tick;
+    uint64_t curr_time_ns;
     uint64_t tick_interval_ns;
     uint64_t base_time_ns;
     uint32_t timer_cunt;
@@ -57,7 +57,7 @@ LDG_EXPORT uint32_t ldg_time_timer_destroy(ldg_time_timer_wheel_t *wheel, ldg_ti
 LDG_EXPORT uint8_t ldg_time_timer_active_is(ldg_time_timer_wheel_t *wheel, ldg_time_timer_id_t id);
 LDG_EXPORT uint32_t ldg_time_timer_rst(ldg_time_timer_wheel_t *wheel, ldg_time_timer_id_t id);
 LDG_EXPORT uint32_t ldg_time_timer_interval_set(ldg_time_timer_wheel_t *wheel, ldg_time_timer_id_t id, uint64_t interval_ns);
-LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uint64_t current_time_ns);
+LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uint64_t curr_time_ns);
 LDG_EXPORT uint64_t ldg_time_timer_remaining_get(ldg_time_timer_wheel_t *wheel, ldg_time_timer_id_t id);
 LDG_EXPORT uint64_t ldg_time_timer_cunt_get(ldg_time_timer_wheel_t *wheel);
 

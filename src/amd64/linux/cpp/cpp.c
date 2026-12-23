@@ -26,7 +26,7 @@ typedef union cpp_bits
     float fp32;
 } cpp_bits_t;
 
-static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_t *out_fp)
+static uint32_t cpp_argument_bits_get(const ldg_cpp_argument_t *arg, uint64_t *out, uint8_t *out_fp)
 {
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     const uint8_t *src = 0x0;
@@ -35,19 +35,19 @@ static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_
     *out = 0;
     *out_fp = LDG_TRUTH_FALSE;
 
-    if (arg->kind == LDG_CPP_ARG_KIND_INT)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_INT)
     {
         *out = arg->val;
         return LDG_ERR_AOK;
     }
 
-    if (arg->kind == LDG_CPP_ARG_KIND_PTR)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_PTR)
     {
         *out = (uint64_t)(uintptr_t)arg->ptr;
         return LDG_ERR_AOK;
     }
 
-    if (arg->kind == LDG_CPP_ARG_KIND_FP32)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_FP32)
     {
         bits.fp32 = arg->fp32;
         *out = bits.val;
@@ -55,7 +55,7 @@ static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_
         return LDG_ERR_AOK;
     }
 
-    if (arg->kind == LDG_CPP_ARG_KIND_FP64)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_FP64)
     {
         bits.fp64 = arg->fp64;
         *out = bits.val;
@@ -63,7 +63,7 @@ static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_
         return LDG_ERR_AOK;
     }
 
-    if (LDG_UNLIKELY(arg->kind != LDG_CPP_ARG_KIND_STRUCT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(arg->kind != LDG_CPP_ARGUMENT_KIND_STRUCT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(!arg->ptr)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -91,14 +91,14 @@ static uint32_t cpp_entry_get(void *obj, uint32_t slot, cpp_func_t *out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint8_t ret_fp, uint64_t *out)
+static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint8_t ret_fp, uint64_t *out)
 {
-    uint64_t val[LDG_CPP_ARG_MAX] = LDG_ARR_ZERO_INIT;
+    uint64_t val[LDG_CPP_ARGUMENT_MAX] = LDG_ARR_ZERO_INIT;
     double fp64[LDG_CPP_SYSV_FP_REG_MAX] = LDG_ARR_ZERO_INIT;
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     cpp_func_t entry = 0x0;
-    cpp_sysv_fp64_t fp_fn = 0x0;
-    cpp_sysv_uint64_t uint_fn = 0x0;
+    cpp_sysv_fp64_t fp_func = 0x0;
+    cpp_sysv_uint64_t uint_func = 0x0;
     uint64_t word = 0;
     uint32_t val_cunt = 0;
     uint32_t fp_cunt = 0;
@@ -110,13 +110,13 @@ static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     if (LDG_UNLIKELY(!obj)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!arg && arg_cunt > 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!arg && argument_cunt > 0)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt > LDG_CPP_ARG_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt > LDG_CPP_ARGUMENT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    for (idx = 0; idx < arg_cunt; idx++)
+    for (idx = 0; idx < argument_cunt; idx++)
     {
-        ret = cpp_arg_bits_get(&arg[idx], &word, &is_fp);
+        ret = cpp_argument_bits_get(&arg[idx], &word, &is_fp);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         if (is_fp == LDG_TRUTH_TRUE)
@@ -139,18 +139,18 @@ static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     if (ret_fp == LDG_TRUTH_TRUE)
     {
-        ret = ldg_mem_cpy(&fp_fn, &entry, sizeof(fp_fn));
+        ret = ldg_mem_cpy(&fp_func, &entry, sizeof(fp_func));
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        bits.fp64 = fp_fn(obj, LDG_CPP_SYSV_VAL_LIST(val), LDG_CPP_SYSV_FP_LIST(fp64));
+        bits.fp64 = fp_func(obj, LDG_CPP_SYSV_VAL_LIST(val), LDG_CPP_SYSV_FP_LIST(fp64));
         *out = bits.val;
         return LDG_ERR_AOK;
     }
 
-    ret = ldg_mem_cpy(&uint_fn, &entry, sizeof(uint_fn));
+    ret = ldg_mem_cpy(&uint_func, &entry, sizeof(uint_func));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    *out = uint_fn(obj, LDG_CPP_SYSV_VAL_LIST(val), LDG_CPP_SYSV_FP_LIST(fp64));
+    *out = uint_func(obj, LDG_CPP_SYSV_VAL_LIST(val), LDG_CPP_SYSV_FP_LIST(fp64));
 
     return LDG_ERR_AOK;
 }
@@ -178,14 +178,14 @@ uint32_t ldg_cpp_slot_get(const ldg_cpp_class_desc_t *desc, uint32_t method_idx,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_void_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt)
+uint32_t ldg_cpp_void_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt)
 {
     uint64_t raw = 0;
 
-    return cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_FALSE, &raw);
+    return cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_FALSE, &raw);
 }
 
-uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint8_t *out)
+uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint8_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -194,7 +194,7 @@ uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, 
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = (uint8_t)raw;
@@ -202,7 +202,7 @@ uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint16_t *out)
+uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint16_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -211,7 +211,7 @@ uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = (uint16_t)raw;
@@ -219,7 +219,7 @@ uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint32_t *out)
+uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint32_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -228,7 +228,7 @@ uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = (uint32_t)raw;
@@ -236,7 +236,7 @@ uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint64_t *out)
+uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint64_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -245,7 +245,7 @@ uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = raw;
@@ -253,7 +253,7 @@ uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, float *out)
+uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, float *out)
 {
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
@@ -262,7 +262,7 @@ uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_TRUE, &bits.val);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_TRUE, &bits.val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = bits.fp32;
@@ -270,7 +270,7 @@ uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, double *out)
+uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, double *out)
 {
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
@@ -279,7 +279,7 @@ uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_TRUE, &bits.val);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_TRUE, &bits.val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = bits.fp64;
@@ -287,7 +287,7 @@ uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_struct_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, void *out, uint32_t out_size)
+uint32_t ldg_cpp_struct_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, void *out, uint32_t out_size)
 {
     uint8_t *dst = 0x0;
     uint64_t raw = 0;
@@ -302,7 +302,7 @@ uint32_t ldg_cpp_struct_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     for (idx = 0; idx < out_size; idx++) { dst[idx] = 0; }
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (idx = 0; idx < out_size; idx++) { dst[idx] = (uint8_t)(raw >> (idx * LDG_BYTE_BITS)); }

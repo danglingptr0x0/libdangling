@@ -17,8 +17,8 @@ typedef struct ldg_math_fft_ctx
     ldg_math_complex_t *twiddle_real;
     ldg_math_complex_t *chirp;
     ldg_math_complex_t *chirp_fft;
-    ldg_math_complex_t *scratch_a;
-    ldg_math_complex_t *scratch_b;
+    ldg_math_complex_t *buff_a;
+    ldg_math_complex_t *buff_b;
     struct ldg_math_fft_ctx *half;
     uint64_t len;
     uint64_t engine_len;

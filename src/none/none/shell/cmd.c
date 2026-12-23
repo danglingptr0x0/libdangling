@@ -36,7 +36,7 @@ uint32_t ldg_shell_cmd_reg(ldg_shell_t *shell, const ldg_shell_cmd_t *cmd)
 
     if (LDG_UNLIKELY(!cmd->name || !cmd->help || !cmd->cb)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(cmd->kind >= LDG_SHELL_CMD_KIND_CUNT || cmd->remainder > LDG_TRUTH_TRUE || cmd->arg_min > cmd->arg_max)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(cmd->kind >= LDG_SHELL_CMD_KIND_CUNT || cmd->remainder > LDG_TRUTH_TRUE || cmd->argument_min > cmd->argument_max)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = ldg_str_len_get(cmd->name, LDG_SHELL_NAME_CAP, &name_len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }

@@ -29,27 +29,27 @@ static void midi_ring_push(ldg_io_midi_in_t *midi, const ldg_io_midi_msg_t *msg)
     uint64_t hd = 0;
     uint64_t next = 0;
 
-    hd = LDG_RD_ONCE(midi->hd);
+    hd = ldg_atomic_uint64_ld_get(&midi->hd);
     next = midi_ring_next_get(hd);
 
-    if (next == LDG_LD_ACQUIRE(midi->tail)) { return; }
+    if (next == ldg_atomic_uint64_ld_get(&midi->tail)) { return; }
 
     midi->msg[hd] = *msg;
 
-    LDG_ST_RELEASE(midi->hd, next);
+    ldg_atomic_uint64_st_set(&midi->hd, next);
 }
 
 static uint32_t midi_ring_pop(ldg_io_midi_in_t *midi, ldg_io_midi_msg_t *out)
 {
     uint64_t tail = 0;
 
-    tail = LDG_RD_ONCE(midi->tail);
+    tail = ldg_atomic_uint64_ld_get(&midi->tail);
 
-    if (tail == LDG_LD_ACQUIRE(midi->hd)) { return LDG_ERR_EMPTY; }
+    if (tail == ldg_atomic_uint64_ld_get(&midi->hd)) { return LDG_ERR_EMPTY; }
 
     *out = midi->msg[tail];
 
-    LDG_ST_RELEASE(midi->tail, midi_ring_next_get(tail));
+    ldg_atomic_uint64_st_set(&midi->tail, midi_ring_next_get(tail));
 
     return LDG_ERR_AOK;
 }
@@ -91,24 +91,30 @@ static void CALLBACK midi_in_cb(HMIDIIN handle, UINT kind, DWORD_PTR user, DWORD
 uint32_t ldg_io_midi_in_port_list(ldg_io_midi_port_t *out, uint64_t cap, uint64_t *out_cunt)
 {
     MIDIINCAPSA caps = LDG_STRUCT_ZERO_INIT;
+    char name[LDG_IO_MIDI_PORT_NAME_MAX] = LDG_ARR_ZERO_INIT;
+    char *dst = 0x0;
     uint64_t found = 0;
     uint64_t len = 0;
     UINT total = 0;
     UINT idx = 0;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     total = midiInGetNumDevs();
 
-    for (idx = 0; idx < total && found < cap; idx++)
+    for (idx = 0; idx < total && (!out || found < cap); idx++)
     {
         if (midiInGetDevCapsA(idx, &caps, (UINT)sizeof(MIDIINCAPSA)) != MMSYSERR_NOERROR) { continue; }
 
-        if (ldg_str_fmt(out[found].name, LDG_IO_MIDI_PORT_NAME_MAX, &len, LDG_IO_MIDI_NAME_FMT, caps.szPname) != LDG_ERR_AOK || len == 0) { continue; }
+        dst = out ? out[found].name : name;
+
+        if (ldg_str_fmt(dst, LDG_IO_MIDI_PORT_NAME_MAX, &len, LDG_IO_MIDI_NAME_FMT, caps.szPname) != LDG_ERR_AOK || len == 0) { continue; }
 
         found++;
     }
@@ -121,24 +127,30 @@ uint32_t ldg_io_midi_in_port_list(ldg_io_midi_port_t *out, uint64_t cap, uint64_
 uint32_t ldg_io_midi_out_port_list(ldg_io_midi_port_t *out, uint64_t cap, uint64_t *out_cunt)
 {
     MIDIOUTCAPSA caps = LDG_STRUCT_ZERO_INIT;
+    char name[LDG_IO_MIDI_PORT_NAME_MAX] = LDG_ARR_ZERO_INIT;
+    char *dst = 0x0;
     uint64_t found = 0;
     uint64_t len = 0;
     UINT total = 0;
     UINT idx = 0;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     total = midiOutGetNumDevs();
 
-    for (idx = 0; idx < total && found < cap; idx++)
+    for (idx = 0; idx < total && (!out || found < cap); idx++)
     {
         if (midiOutGetDevCapsA(idx, &caps, (UINT)sizeof(MIDIOUTCAPSA)) != MMSYSERR_NOERROR) { continue; }
 
-        if (ldg_str_fmt(out[found].name, LDG_IO_MIDI_PORT_NAME_MAX, &len, LDG_IO_MIDI_NAME_FMT, caps.szPname) != LDG_ERR_AOK || len == 0) { continue; }
+        dst = out ? out[found].name : name;
+
+        if (ldg_str_fmt(dst, LDG_IO_MIDI_PORT_NAME_MAX, &len, LDG_IO_MIDI_NAME_FMT, caps.szPname) != LDG_ERR_AOK || len == 0) { continue; }
 
         found++;
     }
@@ -164,7 +176,7 @@ uint32_t ldg_io_midi_in_open(uint64_t idx, ldg_io_midi_in_t *out)
 
     out->handle = (uint64_t)(uintptr_t)handle;
 
-    LDG_SMP_MB();
+    ldg_fence_full();
 
     if (midiInStart(handle) != MMSYSERR_NOERROR)
     {
@@ -215,7 +227,7 @@ uint32_t ldg_io_midi_in_close(ldg_io_midi_in_t *midi)
 
     midi->open = LDG_TRUTH_FALSE;
 
-    LDG_SMP_MB();
+    ldg_fence_full();
 
     if (midiInStop(handle) != MMSYSERR_NOERROR) { ret = LDG_ERR_IO_CLOSE; }
 

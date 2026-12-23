@@ -2,7 +2,7 @@
 
 section .text
 
-global ldg_cpuid
+global ldg_cpuid:function (ldg_cpuid.end - ldg_cpuid)
 ldg_cpuid:
     test rdx, rdx
     jz .cpuid_null_err
@@ -25,8 +25,9 @@ ldg_cpuid:
 .cpuid_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_cpuid_vendor_get
+global ldg_cpuid_vendor_get:function (ldg_cpuid_vendor_get.end - ldg_cpuid_vendor_get)
 ldg_cpuid_vendor_get:
     test rdi, rdi
     jz .vendor_null_err
@@ -48,8 +49,9 @@ ldg_cpuid_vendor_get:
 .vendor_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_cpuid_brand_get
+global ldg_cpuid_brand_get:function (ldg_cpuid_brand_get.end - ldg_cpuid_brand_get)
 ldg_cpuid_brand_get:
     test rdi, rdi
     jz .brand_null_err
@@ -98,10 +100,17 @@ ldg_cpuid_brand_get:
 .brand_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
 %define FEAT_PACK_SHIFT 10
+%define FEAT_OSXSAVE_BIT 27
+%define FEAT_XCR0_AVX_MASK 0x6
+%define FEAT_XCR0_AVX512_MASK 0xE6
+%define FEAT_LEAF1_AVX_BITS ((1 << 28) | (1 << 12) | (1 << 29))
+%define FEAT_LEAF7_AVX2_BIT (1 << 5)
+%define FEAT_LEAF7_AVX512F_BIT (1 << 16)
 
-global ldg_cpuid_feat_get
+global ldg_cpuid_feat_get:function (ldg_cpuid_feat_get.end - ldg_cpuid_feat_get)
 ldg_cpuid_feat_get:
     test rdi, rdi
     jz .feat_null_err
@@ -114,6 +123,24 @@ ldg_cpuid_feat_get:
 
     mov eax, 1
     cpuid
+
+    mov r9d, ecx
+    mov r10d, edx
+    xor r11d, r11d
+    bt r9d, FEAT_OSXSAVE_BIT
+    jnc .feat_xcr0_skip
+    xor ecx, ecx
+    xgetbv
+    mov r11d, eax
+.feat_xcr0_skip:
+    mov eax, r11d
+    and eax, FEAT_XCR0_AVX_MASK
+    cmp eax, FEAT_XCR0_AVX_MASK
+    je .feat_avx_os
+    and r9d, ~FEAT_LEAF1_AVX_BITS
+.feat_avx_os:
+    mov ecx, r9d
+    mov edx, r10d
 
     xor r8d, r8d
 
@@ -132,9 +159,6 @@ ldg_cpuid_feat_get:
     bt ecx, 28
     rcr r8d, 1
 
-    mov r9d, ecx
-    mov r10d, edx
-
     xor eax, eax
     cpuid
     xor ebx, ebx
@@ -144,6 +168,18 @@ ldg_cpuid_feat_get:
     xor ecx, ecx
     cpuid
 .feat_ext_skip:
+    mov eax, r11d
+    and eax, FEAT_XCR0_AVX_MASK
+    cmp eax, FEAT_XCR0_AVX_MASK
+    je .feat_avx2_os
+    and ebx, ~FEAT_LEAF7_AVX2_BIT
+.feat_avx2_os:
+    mov eax, r11d
+    and eax, FEAT_XCR0_AVX512_MASK
+    cmp eax, FEAT_XCR0_AVX512_MASK
+    je .feat_avx512_os
+    and ebx, ~FEAT_LEAF7_AVX512F_BIT
+.feat_avx512_os:
 
     bt ebx, 5
     rcr r8d, 1
@@ -197,33 +233,52 @@ ldg_cpuid_feat_get:
 .feat_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_cpuid_max_leaf_get
+global ldg_cpuid_max_leaf_get:function (ldg_cpuid_max_leaf_get.end - ldg_cpuid_max_leaf_get)
 ldg_cpuid_max_leaf_get:
     push rbx
     xor eax, eax
     cpuid
     pop rbx
     ret
+.end:
 
-global ldg_cpuid_max_ext_leaf_get
+global ldg_cpuid_max_ext_leaf_get:function (ldg_cpuid_max_ext_leaf_get.end - ldg_cpuid_max_ext_leaf_get)
 ldg_cpuid_max_ext_leaf_get:
     push rbx
     mov eax, 0x80000000
     cpuid
     pop rbx
     ret
+.end:
 
-global ldg_cpu_core_id_get
+%define CPUID_LEAF_EXT_MAX 0x80000000
+%define CPUID_LEAF_EXT_FEAT 0x80000001
+%define CPUID_EXT_FEAT_RDTSCP_BIT 27
+%define CORE_ID_NONE 0xFFFFFFFF
+%define TSC_AUX_CPU_MASK 0xFFF
+
+global ldg_cpu_core_id_get:function (ldg_cpu_core_id_get.end - ldg_cpu_core_id_get)
 ldg_cpu_core_id_get:
+    push rbx
+    mov r8d, CORE_ID_NONE
+    mov eax, CPUID_LEAF_EXT_MAX
+    cpuid
+    cmp eax, CPUID_LEAF_EXT_FEAT
+    jb .core_id_exit
+    mov eax, CPUID_LEAF_EXT_FEAT
+    cpuid
+    bt edx, CPUID_EXT_FEAT_RDTSCP_BIT
+    jnc .core_id_exit
     rdtscp
-    mov eax, ecx
+    mov r8d, ecx
+    and r8d, TSC_AUX_CPU_MASK
+.core_id_exit:
+    mov eax, r8d
+    pop rbx
     ret
-
-global ldg_cpu_relax
-ldg_cpu_relax:
-    pause
-    ret
+.end:
 
 %define TOPOLOGY_LVL_MAX 8
 %define TOPOLOGY_QWORD_CUNT 19
@@ -250,7 +305,7 @@ ldg_cpu_relax:
 %define FREQ_LEAF_TSC 0x15
 %define FREQ_LEAF_BASE 0x16
 
-global ldg_cpuid_topology_get
+global ldg_cpuid_topology_get:function (ldg_cpuid_topology_get.end - ldg_cpuid_topology_get)
 ldg_cpuid_topology_get:
     test rdi, rdi
     jz .topology_null_err
@@ -370,8 +425,9 @@ ldg_cpuid_topology_get:
 .topology_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_cpuid_freq_get
+global ldg_cpuid_freq_get:function (ldg_cpuid_freq_get.end - ldg_cpuid_freq_get)
 ldg_cpuid_freq_get:
     test rdi, rdi
     jz .freq_null_err
@@ -386,7 +442,6 @@ ldg_cpuid_freq_get:
     mov [r12 + 24], rax
     cpuid
     mov r13d, eax
-    xor r8d, r8d
     cmp r13d, FREQ_LEAF_TSC
     jb .freq_done
     mov eax, FREQ_LEAF_TSC
@@ -399,7 +454,6 @@ ldg_cpuid_freq_get:
     jz .freq_base
     test ebx, ebx
     jz .freq_base
-    mov r8d, 1
     test ecx, ecx
     jz .freq_base
     mov r9d, eax
@@ -419,13 +473,10 @@ ldg_cpuid_freq_get:
     mov [r12 + FREQ_BASE_MHZ], eax
     mov [r12 + FREQ_MAX_MHZ], ebx
     mov [r12 + FREQ_BUS_MHZ], ecx
-    test eax, eax
-    jz .freq_done
-    mov r8d, 1
 .freq_done:
     xor eax, eax
-    test r8d, r8d
-    jnz .freq_exit
+    cmp qword [r12 + FREQ_TSC_HZ], 0
+    jne .freq_exit
     mov eax, LDG_ERR_UNSUPPORTED
 .freq_exit:
     pop r13
@@ -435,3 +486,4 @@ ldg_cpuid_freq_get:
 .freq_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:

@@ -52,14 +52,14 @@ static void fft_factor_fill(uint64_t len, uint8_t *factor, uint32_t *out_cunt, u
     *out_remainder = remainder;
 }
 
-static void fft_twiddle_fill(ldg_math_complex_t *twiddle, uint64_t cunt, uint64_t denom)
+static void fft_twiddle_fill(ldg_math_complex_t *twiddle, uint64_t cunt, uint64_t denominator)
 {
     uint64_t idx = 0;
     double angle = 0.0;
 
     for (idx = 0; idx < cunt; idx++)
     {
-        angle = -(LDG_MATH_TAU * (double)idx) / (double)denom;
+        angle = -(LDG_MATH_TAU * (double)idx) / (double)denominator;
         twiddle[idx].re = ldg_math_cos_get(angle);
         twiddle[idx].im = ldg_math_sin_get(angle);
     }
@@ -72,10 +72,10 @@ static void fft_combine(ldg_math_complex_t *dst, uint64_t radix, uint64_t sub_le
     uint64_t leg = 0;
     uint64_t blk = 0;
     uint64_t twiddle_idx = 0;
-    double lo_re = 0.0;
-    double lo_im = 0.0;
-    double hi_re = 0.0;
-    double hi_im = 0.0;
+    double low_re = 0.0;
+    double low_im = 0.0;
+    double high_re = 0.0;
+    double high_im = 0.0;
     double spin_re = 0.0;
     double spin_im = 0.0;
     double acc_re = 0.0;
@@ -87,14 +87,14 @@ static void fft_combine(ldg_math_complex_t *dst, uint64_t radix, uint64_t sub_le
         {
             spin_re = twiddle[pos * twiddle_stride].re;
             spin_im = twiddle[pos * twiddle_stride].im;
-            lo_re = dst[pos].re;
-            lo_im = dst[pos].im;
-            hi_re = dst[sub_len + pos].re * spin_re - dst[sub_len + pos].im * spin_im;
-            hi_im = dst[sub_len + pos].re * spin_im + dst[sub_len + pos].im * spin_re;
-            dst[pos].re = lo_re + hi_re;
-            dst[pos].im = lo_im + hi_im;
-            dst[sub_len + pos].re = lo_re - hi_re;
-            dst[sub_len + pos].im = lo_im - hi_im;
+            low_re = dst[pos].re;
+            low_im = dst[pos].im;
+            high_re = dst[sub_len + pos].re * spin_re - dst[sub_len + pos].im * spin_im;
+            high_im = dst[sub_len + pos].re * spin_im + dst[sub_len + pos].im * spin_re;
+            dst[pos].re = low_re + high_re;
+            dst[pos].im = low_im + high_im;
+            dst[sub_len + pos].re = low_re - high_re;
+            dst[sub_len + pos].im = low_im - high_im;
         }
 
         return;
@@ -138,7 +138,7 @@ static void fft_transform(const ldg_math_complex_t *src, ldg_math_complex_t *dst
     uint64_t group_cunt = 0;
     uint64_t group = 0;
     uint64_t radix = 0;
-    uint32_t level = 0;
+    uint32_t lvl = 0;
 
     if (len == LDG_MATH_FFT_SPAN_TRIVIAL || factor_cunt == 0)
     {
@@ -147,7 +147,7 @@ static void fft_transform(const ldg_math_complex_t *src, ldg_math_complex_t *dst
     }
 
     weight[0] = LDG_MATH_FFT_EMPTY_PRODUCT;
-    for (level = 1; level < factor_cunt; level++) { weight[level] = weight[level - 1] * (uint64_t)factor_seq[level - 1]; }
+    for (lvl = 1; lvl < factor_cunt; lvl++) { weight[lvl] = weight[lvl - 1] * (uint64_t)factor_seq[lvl - 1]; }
 
     for (dst_idx = 0; dst_idx < len; dst_idx++)
     {
@@ -155,24 +155,24 @@ static void fft_transform(const ldg_math_complex_t *src, ldg_math_complex_t *dst
         span = len;
         src_idx = 0;
 
-        for (level = 0; level < factor_cunt; level++)
+        for (lvl = 0; lvl < factor_cunt; lvl++)
         {
-            radix = (uint64_t)factor_seq[level];
+            radix = (uint64_t)factor_seq[lvl];
             span = span / radix;
-            src_idx += (rest / span) * weight[level];
+            src_idx += (rest / span) * weight[lvl];
             rest = rest % span;
         }
 
         dst[dst_idx] = src[src_idx];
     }
 
-    level = factor_cunt;
-    while (level > 0)
+    lvl = factor_cunt;
+    while (lvl > 0)
     {
-        level--;
-        group_cunt = weight[level];
+        lvl--;
+        group_cunt = weight[lvl];
         span = len / group_cunt;
-        radix = (uint64_t)factor_seq[level];
+        radix = (uint64_t)factor_seq[lvl];
 
         for (group = 0; group < group_cunt; group++) { fft_combine(dst + group * span, radix, span / radix, group_cunt, twiddle); }
     }
@@ -182,17 +182,17 @@ static void fft_run(const ldg_math_fft_ctx_t *ctx, const ldg_math_complex_t *src
 {
     const ldg_math_complex_t *engine_src = src;
     uint64_t idx = 0;
-    double prod_re = 0.0;
-    double prod_im = 0.0;
+    double product_re = 0.0;
+    double product_im = 0.0;
     double scale_factor = 0.0;
 
     if (ctx->is_bluestein != LDG_TRUTH_TRUE)
     {
         if (src == dst)
         {
-            for (idx = 0; idx < ctx->len; idx++) { ctx->scratch_a[idx] = src[idx]; }
+            for (idx = 0; idx < ctx->len; idx++) { ctx->buff_a[idx] = src[idx]; }
 
-            engine_src = ctx->scratch_a;
+            engine_src = ctx->buff_a;
         }
 
         fft_transform(engine_src, dst, ctx->len, ctx->factor, ctx->factor_cunt, ctx->twiddle);
@@ -201,37 +201,37 @@ static void fft_run(const ldg_math_fft_ctx_t *ctx, const ldg_math_complex_t *src
 
     for (idx = 0; idx < ctx->len; idx++)
     {
-        prod_re = src[idx].re * ctx->chirp[idx].re - src[idx].im * ctx->chirp[idx].im;
-        prod_im = src[idx].re * ctx->chirp[idx].im + src[idx].im * ctx->chirp[idx].re;
-        ctx->scratch_a[idx].re = prod_re;
-        ctx->scratch_a[idx].im = prod_im;
+        product_re = src[idx].re * ctx->chirp[idx].re - src[idx].im * ctx->chirp[idx].im;
+        product_im = src[idx].re * ctx->chirp[idx].im + src[idx].im * ctx->chirp[idx].re;
+        ctx->buff_a[idx].re = product_re;
+        ctx->buff_a[idx].im = product_im;
     }
 
     for (idx = ctx->len; idx < ctx->engine_len; idx++)
     {
-        ctx->scratch_a[idx].re = 0.0;
-        ctx->scratch_a[idx].im = 0.0;
+        ctx->buff_a[idx].re = 0.0;
+        ctx->buff_a[idx].im = 0.0;
     }
 
-    fft_transform(ctx->scratch_a, ctx->scratch_b, ctx->engine_len, ctx->factor_engine, ctx->factor_engine_cunt, ctx->twiddle_engine);
+    fft_transform(ctx->buff_a, ctx->buff_b, ctx->engine_len, ctx->factor_engine, ctx->factor_engine_cunt, ctx->twiddle_engine);
 
     for (idx = 0; idx < ctx->engine_len; idx++)
     {
-        prod_re = ctx->scratch_b[idx].re * ctx->chirp_fft[idx].re - ctx->scratch_b[idx].im * ctx->chirp_fft[idx].im;
-        prod_im = ctx->scratch_b[idx].re * ctx->chirp_fft[idx].im + ctx->scratch_b[idx].im * ctx->chirp_fft[idx].re;
-        ctx->scratch_b[idx].re = prod_re;
-        ctx->scratch_b[idx].im = -prod_im;
+        product_re = ctx->buff_b[idx].re * ctx->chirp_fft[idx].re - ctx->buff_b[idx].im * ctx->chirp_fft[idx].im;
+        product_im = ctx->buff_b[idx].re * ctx->chirp_fft[idx].im + ctx->buff_b[idx].im * ctx->chirp_fft[idx].re;
+        ctx->buff_b[idx].re = product_re;
+        ctx->buff_b[idx].im = -product_im;
     }
 
-    fft_transform(ctx->scratch_b, ctx->scratch_a, ctx->engine_len, ctx->factor_engine, ctx->factor_engine_cunt, ctx->twiddle_engine);
+    fft_transform(ctx->buff_b, ctx->buff_a, ctx->engine_len, ctx->factor_engine, ctx->factor_engine_cunt, ctx->twiddle_engine);
 
     scale_factor = 1.0 / (double)ctx->engine_len;
     for (idx = 0; idx < ctx->len; idx++)
     {
-        prod_re = ctx->scratch_a[idx].re * scale_factor;
-        prod_im = -(ctx->scratch_a[idx].im) * scale_factor;
-        dst[idx].re = prod_re * ctx->chirp[idx].re - prod_im * ctx->chirp[idx].im;
-        dst[idx].im = prod_re * ctx->chirp[idx].im + prod_im * ctx->chirp[idx].re;
+        product_re = ctx->buff_a[idx].re * scale_factor;
+        product_im = -(ctx->buff_a[idx].im) * scale_factor;
+        dst[idx].re = product_re * ctx->chirp[idx].re - product_im * ctx->chirp[idx].im;
+        dst[idx].im = product_re * ctx->chirp[idx].im + product_im * ctx->chirp[idx].re;
     }
 }
 
@@ -279,18 +279,18 @@ static uint32_t fft_real_even_forward(const ldg_math_fft_ctx_t *ctx, const doubl
 
     for (idx = 0; idx < half_len; idx++)
     {
-        ctx->scratch_a[idx].re = src[2 * idx];
-        ctx->scratch_a[idx].im = src[2 * idx + 1];
+        ctx->buff_a[idx].re = src[2 * idx];
+        ctx->buff_a[idx].im = src[2 * idx + 1];
     }
 
-    fft_run(ctx->half, ctx->scratch_a, ctx->scratch_b);
+    fft_run(ctx->half, ctx->buff_a, ctx->buff_b);
 
     for (idx = 0; idx <= half_len; idx++)
     {
-        lead_re = ctx->scratch_b[idx % half_len].re;
-        lead_im = ctx->scratch_b[idx % half_len].im;
-        fold_re = ctx->scratch_b[(half_len - idx) % half_len].re;
-        fold_im = ctx->scratch_b[(half_len - idx) % half_len].im;
+        lead_re = ctx->buff_b[idx % half_len].re;
+        lead_im = ctx->buff_b[idx % half_len].im;
+        fold_re = ctx->buff_b[(half_len - idx) % half_len].re;
+        fold_im = ctx->buff_b[(half_len - idx) % half_len].im;
         even_re = 0.5 * (lead_re + fold_re);
         even_im = 0.5 * (lead_im - fold_im);
         odd_re = 0.5 * (lead_im + fold_im);
@@ -310,8 +310,8 @@ static void fft_real_even_inverse(const ldg_math_fft_ctx_t *ctx, const ldg_math_
     uint64_t idx = 0;
     double even_re = 0.0;
     double even_im = 0.0;
-    double diff_re = 0.0;
-    double diff_im = 0.0;
+    double difference_re = 0.0;
+    double difference_im = 0.0;
     double odd_re = 0.0;
     double odd_im = 0.0;
     double spin_re = 0.0;
@@ -321,22 +321,22 @@ static void fft_real_even_inverse(const ldg_math_fft_ctx_t *ctx, const ldg_math_
     {
         even_re = 0.5 * (src[idx].re + src[half_len - idx].re);
         even_im = 0.5 * (src[idx].im - src[half_len - idx].im);
-        diff_re = 0.5 * (src[idx].re - src[half_len - idx].re);
-        diff_im = 0.5 * (src[idx].im + src[half_len - idx].im);
+        difference_re = 0.5 * (src[idx].re - src[half_len - idx].re);
+        difference_im = 0.5 * (src[idx].im + src[half_len - idx].im);
         spin_re = ctx->twiddle_real[idx].re;
         spin_im = ctx->twiddle_real[idx].im;
-        odd_re = spin_re * diff_re + spin_im * diff_im;
-        odd_im = spin_re * diff_im - spin_im * diff_re;
-        ctx->scratch_a[idx].re = even_re - odd_im;
-        ctx->scratch_a[idx].im = even_im + odd_re;
+        odd_re = spin_re * difference_re + spin_im * difference_im;
+        odd_im = spin_re * difference_im - spin_im * difference_re;
+        ctx->buff_a[idx].re = even_re - odd_im;
+        ctx->buff_a[idx].im = even_im + odd_re;
     }
 
-    fft_inverse_run(ctx->half, ctx->scratch_a, ctx->scratch_b);
+    fft_inverse_run(ctx->half, ctx->buff_a, ctx->buff_b);
 
     for (idx = 0; idx < half_len; idx++)
     {
-        dst[2 * idx] = ctx->scratch_b[idx].re;
-        dst[2 * idx + 1] = ctx->scratch_b[idx].im;
+        dst[2 * idx] = ctx->buff_b[idx].re;
+        dst[2 * idx + 1] = ctx->buff_b[idx].im;
     }
 }
 
@@ -346,13 +346,13 @@ static void fft_real_odd_forward(const ldg_math_fft_ctx_t *ctx, const double *sr
 
     for (idx = 0; idx < ctx->len; idx++)
     {
-        ctx->scratch_a[idx].re = src[idx];
-        ctx->scratch_a[idx].im = 0.0;
+        ctx->buff_a[idx].re = src[idx];
+        ctx->buff_a[idx].im = 0.0;
     }
 
-    fft_run(ctx, ctx->scratch_a, ctx->scratch_b);
+    fft_run(ctx, ctx->buff_a, ctx->buff_b);
 
-    for (idx = 0; idx <= ctx->len / 2; idx++) { dst[idx] = ctx->scratch_b[idx]; }
+    for (idx = 0; idx <= ctx->len / 2; idx++) { dst[idx] = ctx->buff_b[idx]; }
 }
 
 static void fft_real_odd_inverse(const ldg_math_fft_ctx_t *ctx, const ldg_math_complex_t *src, double *dst)
@@ -360,17 +360,17 @@ static void fft_real_odd_inverse(const ldg_math_fft_ctx_t *ctx, const ldg_math_c
     uint64_t bin_cunt = ctx->len / 2;
     uint64_t idx = 0;
 
-    for (idx = 0; idx <= bin_cunt; idx++) { ctx->scratch_a[idx] = src[idx]; }
+    for (idx = 0; idx <= bin_cunt; idx++) { ctx->buff_a[idx] = src[idx]; }
 
     for (idx = bin_cunt + 1; idx < ctx->len; idx++)
     {
-        ctx->scratch_a[idx].re = src[ctx->len - idx].re;
-        ctx->scratch_a[idx].im = -src[ctx->len - idx].im;
+        ctx->buff_a[idx].re = src[ctx->len - idx].re;
+        ctx->buff_a[idx].im = -src[ctx->len - idx].im;
     }
 
-    fft_inverse_run(ctx, ctx->scratch_a, ctx->scratch_b);
+    fft_inverse_run(ctx, ctx->buff_a, ctx->buff_b);
 
-    for (idx = 0; idx < ctx->len; idx++) { dst[idx] = ctx->scratch_b[idx].re; }
+    for (idx = 0; idx < ctx->len; idx++) { dst[idx] = ctx->buff_b[idx].re; }
 }
 
 static void fft_ctx_buff_free(ldg_math_fft_ctx_t *ctx)
@@ -385,9 +385,9 @@ static void fft_ctx_buff_free(ldg_math_fft_ctx_t *ctx)
 
     if (ctx->chirp_fft) { ldg_mem_dealloc(ctx->chirp_fft); }
 
-    if (ctx->scratch_a) { ldg_mem_dealloc(ctx->scratch_a); }
+    if (ctx->buff_a) { ldg_mem_dealloc(ctx->buff_a); }
 
-    if (ctx->scratch_b) { ldg_mem_dealloc(ctx->scratch_b); }
+    if (ctx->buff_b) { ldg_mem_dealloc(ctx->buff_b); }
 
     ldg_mem_dealloc(ctx);
 }
@@ -412,7 +412,7 @@ static uint32_t fft_ctx_build(uint64_t len, uint8_t real_support, ldg_math_fft_c
     uint64_t doubled = 0;
     uint64_t tgt = 0;
     uint64_t engine_len = 0;
-    uint64_t scratch_len = 0;
+    uint64_t buff_len = 0;
     uint64_t square = 0;
     uint64_t idx = 0;
     double angle = 0.0;
@@ -433,7 +433,7 @@ static uint32_t fft_ctx_build(uint64_t len, uint8_t real_support, ldg_math_fft_c
 
     ctx->len = len;
     fft_factor_fill(len, ctx->factor, &ctx->factor_cunt, &remainder);
-    scratch_len = len;
+    buff_len = len;
 
     if (remainder != LDG_MATH_FFT_FACTORED_REMAINDER)
     {
@@ -461,7 +461,7 @@ static uint32_t fft_ctx_build(uint64_t len, uint8_t real_support, ldg_math_fft_c
 
         ctx->engine_len = engine_len;
         fft_factor_fill(engine_len, ctx->factor_engine, &ctx->factor_engine_cunt, &remainder);
-        scratch_len = engine_len;
+        buff_len = engine_len;
     }
 
     ret = fft_alloc_complex(len, &ctx->twiddle);
@@ -473,14 +473,14 @@ static uint32_t fft_ctx_build(uint64_t len, uint8_t real_support, ldg_math_fft_c
 
     fft_twiddle_fill(ctx->twiddle, len, len);
 
-    ret = fft_alloc_complex(scratch_len, &ctx->scratch_a);
+    ret = fft_alloc_complex(buff_len, &ctx->buff_a);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         fft_ctx_destroy(ctx);
         return ret;
     }
 
-    ret = fft_alloc_complex(scratch_len, &ctx->scratch_b);
+    ret = fft_alloc_complex(buff_len, &ctx->buff_b);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         fft_ctx_destroy(ctx);
@@ -523,21 +523,21 @@ static uint32_t fft_ctx_build(uint64_t len, uint8_t real_support, ldg_math_fft_c
 
         for (idx = 0; idx < engine_len; idx++)
         {
-            ctx->scratch_a[idx].re = 0.0;
-            ctx->scratch_a[idx].im = 0.0;
+            ctx->buff_a[idx].re = 0.0;
+            ctx->buff_a[idx].im = 0.0;
         }
 
-        ctx->scratch_a[0].re = ctx->chirp[0].re;
-        ctx->scratch_a[0].im = -ctx->chirp[0].im;
+        ctx->buff_a[0].re = ctx->chirp[0].re;
+        ctx->buff_a[0].im = -ctx->chirp[0].im;
         for (idx = 1; idx < len; idx++)
         {
-            ctx->scratch_a[idx].re = ctx->chirp[idx].re;
-            ctx->scratch_a[idx].im = -ctx->chirp[idx].im;
-            ctx->scratch_a[engine_len - idx].re = ctx->chirp[idx].re;
-            ctx->scratch_a[engine_len - idx].im = -ctx->chirp[idx].im;
+            ctx->buff_a[idx].re = ctx->chirp[idx].re;
+            ctx->buff_a[idx].im = -ctx->chirp[idx].im;
+            ctx->buff_a[engine_len - idx].re = ctx->chirp[idx].re;
+            ctx->buff_a[engine_len - idx].im = -ctx->chirp[idx].im;
         }
 
-        fft_transform(ctx->scratch_a, ctx->chirp_fft, engine_len, ctx->factor_engine, ctx->factor_engine_cunt, ctx->twiddle_engine);
+        fft_transform(ctx->buff_a, ctx->chirp_fft, engine_len, ctx->factor_engine, ctx->factor_engine_cunt, ctx->twiddle_engine);
     }
 
     if (real_support && len % 2 == 0)

@@ -23,12 +23,12 @@ typedef struct media_props
 {
     ldg_sys_media_info_t *info;
     const char *desktop_entry;
-    const char *identity;
+    const char *ident;
     uint8_t can;
     uint8_t pudding[7];
 } media_props_t;
 
-static uint32_t media_text_add(char *dst, uint64_t *used, const char *src)
+static uint32_t media_txt_add(char *dst, uint64_t *used, const char *src)
 {
     uint64_t start = *used;
     uint64_t len = 0;
@@ -39,9 +39,9 @@ static uint32_t media_text_add(char *dst, uint64_t *used, const char *src)
 
     if (start) { start += sizeof(MEDIA_ARTIST_SEP) - LDG_STR_TERM_SIZE; }
 
-    if (start >= LDG_SYS_MEDIA_TEXT_MAX - LDG_STR_TERM_SIZE) { return LDG_ERR_AOK; }
+    if (start >= LDG_SYS_MEDIA_TXT_MAX - LDG_STR_TERM_SIZE) { return LDG_ERR_AOK; }
 
-    ret = ldg_str_len_get(src, LDG_SYS_MEDIA_TEXT_MAX - start, &len);
+    ret = ldg_str_len_get(src, LDG_SYS_MEDIA_TXT_MAX - start, &len);
     if (ret == LDG_ERR_STR_TRUNC)
     {
         truncated = LDG_TRUTH_TRUE;
@@ -64,22 +64,22 @@ static uint32_t media_text_add(char *dst, uint64_t *used, const char *src)
         dst[start + len] = LDG_STR_TERM;
     }
 
-    *used = truncated ? LDG_SYS_MEDIA_TEXT_MAX : start + len;
+    *used = truncated ? LDG_SYS_MEDIA_TXT_MAX : start + len;
     return LDG_ERR_AOK;
 }
 
 static uint32_t media_artists_rd(sd_bus_message *reply, char *out)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint64_t used = 0;
     int32_t status = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(sd_bus_message_enter_container(reply, 'a', "s") <= 0)) { return LDG_ERR_IO_FMT; }
 
-    while ((status = sd_bus_message_read(reply, "s", &text)) > 0)
+    while ((status = sd_bus_message_read(reply, "s", &txt)) > 0)
     {
-        ret = media_text_add(out, &used, text);
+        ret = media_txt_add(out, &used, txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
     if (LDG_UNLIKELY(status < 0 || sd_bus_message_exit_container(reply) < 0)) { return LDG_ERR_IO_FMT; }
@@ -99,7 +99,7 @@ static uint32_t media_time_rd(sd_bus_message *reply, uint64_t *out)
 
 static uint32_t media_metadata_field_rd(sd_bus_message *reply, const char *key, const char *sig, ldg_sys_media_info_t *out)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     char *dst = 0x0;
     uint64_t used = 0;
 
@@ -112,9 +112,9 @@ static uint32_t media_metadata_field_rd(sd_bus_message *reply, const char *key, 
 
     if (dst)
     {
-        if (LDG_UNLIKELY(sd_bus_message_read(reply, "s", &text) <= 0)) { return LDG_ERR_IO_FMT; }
+        if (LDG_UNLIKELY(sd_bus_message_read(reply, "s", &txt) <= 0)) { return LDG_ERR_IO_FMT; }
 
-        return media_text_add(dst, &used, text);
+        return media_txt_add(dst, &used, txt);
     }
 
     if (LDG_UNLIKELY(sd_bus_message_skip(reply, sig) <= 0)) { return LDG_ERR_IO_FMT; }
@@ -124,17 +124,17 @@ static uint32_t media_metadata_field_rd(sd_bus_message *reply, const char *key, 
 
 static uint32_t media_playback_field_rd(sd_bus_message *reply, const char *key, const char *sig, ldg_sys_media_info_t *out, uint8_t *can)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint8_t mask = 0;
-    int32_t enabled = 0;
+    int32_t en = 0;
 
     if (strcmp(key, "PlaybackStatus") == 0)
     {
-        if (LDG_UNLIKELY(strcmp(sig, "s") != 0 || sd_bus_message_read(reply, "s", &text) <= 0)) { return LDG_ERR_IO_FMT; }
+        if (LDG_UNLIKELY(strcmp(sig, "s") != 0 || sd_bus_message_read(reply, "s", &txt) <= 0)) { return LDG_ERR_IO_FMT; }
 
-        if (strcmp(text, "Playing") == 0) { out->status = LDG_SYS_MEDIA_STATUS_PLAYING; }
-        else if (strcmp(text, "Paused") == 0) { out->status = LDG_SYS_MEDIA_STATUS_PAUSED; }
-        else if (strcmp(text, "Stopped") == 0) { out->status = LDG_SYS_MEDIA_STATUS_STOPPED; }
+        if (strcmp(txt, "Playing") == 0) { out->status = LDG_SYS_MEDIA_STATUS_PLAYING; }
+        else if (strcmp(txt, "Paused") == 0) { out->status = LDG_SYS_MEDIA_STATUS_PAUSED; }
+        else if (strcmp(txt, "Stopped") == 0) { out->status = LDG_SYS_MEDIA_STATUS_STOPPED; }
         else { return LDG_ERR_IO_FMT; }
 
         return LDG_ERR_AOK;
@@ -150,9 +150,9 @@ static uint32_t media_playback_field_rd(sd_bus_message *reply, const char *key, 
         else if (strcmp(key, "CanGoNext") == 0) { mask = LDG_SYS_MEDIA_CAN_NEXT; }
         else if (strcmp(key, "CanGoPrevious") == 0) { mask = LDG_SYS_MEDIA_CAN_PREV; }
 
-        if (LDG_UNLIKELY(sd_bus_message_read(reply, "b", &enabled) <= 0)) { return LDG_ERR_IO_FMT; }
+        if (LDG_UNLIKELY(sd_bus_message_read(reply, "b", &en) <= 0)) { return LDG_ERR_IO_FMT; }
 
-        if (!enabled) { *can &= (uint8_t) ~mask; }
+        if (!en) { *can &= (uint8_t) ~mask; }
 
         return LDG_ERR_AOK;
     }
@@ -167,7 +167,7 @@ static uint32_t media_root_field_rd(sd_bus_message *reply, const char *key, cons
     const char **dst = 0x0;
 
     if (strcmp(sig, "s") == 0) { if (strcmp(key, "DesktopEntry") == 0) { dst = &props->desktop_entry; }
-        else if (strcmp(key, "Identity") == 0) { dst = &props->identity; } }
+        else if (strcmp(key, "Identity") == 0) { dst = &props->ident; } }
 
     if (dst) { if (LDG_UNLIKELY(sd_bus_message_read(reply, "s", dst) <= 0)) { return LDG_ERR_IO_FMT; } }
     else if (LDG_UNLIKELY(sd_bus_message_skip(reply, sig) <= 0)) { return LDG_ERR_IO_FMT; }
@@ -224,11 +224,11 @@ uint32_t ldg_sys_media_props_rd(sd_bus_message *reply, ldg_sys_media_info_t *out
     return LDG_ERR_AOK;
 }
 
-uint8_t ldg_sys_media_root_browser_is(sd_bus_message *reply, const char *instance)
+uint8_t ldg_sys_media_root_browser_is(sd_bus_message *reply, const char *inst)
 {
     media_props_t props = LDG_STRUCT_ZERO_INIT;
 
-    if (reply && sd_bus_message_has_signature(reply, "a{sv}") && media_dict_rd(reply, &props, MEDIA_DICT_ROOT) == LDG_ERR_AOK) { return ldg_sys_media_browser_is(instance, props.desktop_entry, props.identity); }
+    if (reply && sd_bus_message_has_signature(reply, "a{sv}") && media_dict_rd(reply, &props, MEDIA_DICT_ROOT) == LDG_ERR_AOK) { return ldg_sys_media_browser_is(inst, props.desktop_entry, props.ident); }
 
-    return ldg_sys_media_browser_is(instance, 0x0, 0x0);
+    return ldg_sys_media_browser_is(inst, 0x0, 0x0);
 }

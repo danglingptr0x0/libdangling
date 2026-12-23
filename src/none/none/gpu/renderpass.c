@@ -7,7 +7,7 @@
 LDG_EXPORT uint32_t ldg_gpu_renderpass_create(void *vk, const ldg_gpu_renderpass_desc_t *desc, uint32_t *id)
 {
     ldg_gpu_ctx_t *ctx = (ldg_gpu_ctx_t *)vk;
-    VkAttachmentDescription attachments[2] = { { 0 } };
+    VkAttachmentDescription attachment[2] = { { 0 } };
     VkAttachmentReference color_ref = { 0 };
     VkAttachmentReference depth_ref = { 0 };
     VkSubpassDescription subpass = { 0 };
@@ -54,14 +54,14 @@ LDG_EXPORT uint32_t ldg_gpu_renderpass_create(void *vk, const ldg_gpu_renderpass
         return LDG_ERR_GPU_RENDERPASS_FULL;
     }
 
-    attachments[0].format = color_vk;
-    attachments[0].samples = VK_SAMPLE_COUNT_1_BIT;
-    attachments[0].loadOp = desc->load_clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-    attachments[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    attachments[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    attachments[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    attachments[0].initialLayout = desc->load_clear ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    attachments[0].finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    attachment[0].format = color_vk;
+    attachment[0].samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment[0].loadOp = desc->ld_clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+    attachment[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    attachment[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    attachment[0].initialLayout = desc->ld_clear ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    attachment[0].finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     attach_cunt = 1;
 
     color_ref.attachment = 0;
@@ -80,14 +80,14 @@ LDG_EXPORT uint32_t ldg_gpu_renderpass_create(void *vk, const ldg_gpu_renderpass
             return LDG_ERR_GPU_FMT_UNSUPPORTED;
         }
 
-        attachments[1].format = depth_vk;
-        attachments[1].samples = VK_SAMPLE_COUNT_1_BIT;
-        attachments[1].loadOp = desc->load_clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        attachments[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        attachments[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        attachments[1].initialLayout = desc->load_clear ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        attachments[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        attachment[1].format = depth_vk;
+        attachment[1].samples = VK_SAMPLE_COUNT_1_BIT;
+        attachment[1].loadOp = desc->ld_clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        attachment[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        attachment[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        attachment[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        attachment[1].initialLayout = desc->ld_clear ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        attachment[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
         attach_cunt = 2;
 
         depth_ref.attachment = 1;
@@ -102,7 +102,7 @@ LDG_EXPORT uint32_t ldg_gpu_renderpass_create(void *vk, const ldg_gpu_renderpass
     dep.srcAccessMask = 0;
     dep.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     rp_info.attachmentCount = attach_cunt;
-    rp_info.pAttachments = attachments;
+    rp_info.pAttachments = attachment;
     rp_info.subpassCount = 1;
     rp_info.pSubpasses = &subpass;
     rp_info.dependencyCount = 1;
@@ -117,7 +117,7 @@ LDG_EXPORT uint32_t ldg_gpu_renderpass_create(void *vk, const ldg_gpu_renderpass
     ctx->renderpasses[slot].renderpass = (void *)renderpass;
     ctx->renderpasses[slot].color_fmt = desc->color_fmt;
     ctx->renderpasses[slot].depth_fmt = desc->depth_fmt;
-    ctx->renderpasses[slot].load_clear = desc->load_clear;
+    ctx->renderpasses[slot].ld_clear = desc->ld_clear;
     ctx->renderpasses[slot].in_use = 1;
 
     *id = slot;

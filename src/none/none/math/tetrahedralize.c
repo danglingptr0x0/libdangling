@@ -75,7 +75,7 @@ static uint32_t tet_make(const double *combined, uint32_t idx_a, uint32_t idx_b,
     return LDG_ERR_AOK;
 }
 
-static uint32_t tet_insert(const double *combined, tet_cell_t *tet, uint32_t *tet_cunt, uint32_t *free_cunt, uint32_t *cavity, uint32_t *freelist, uint32_t tet_cap, uint32_t point, ldg_mem_pool_t *predicate_pool)
+static uint32_t tet_insert(const double *combined, tet_cell_t *tet, uint32_t *tet_cunt, uint32_t *free_cunt, uint32_t *cavity, uint32_t *free_list, uint32_t tet_cap, uint32_t point, ldg_mem_pool_t *predicate_pool)
 {
     uint32_t face[3] = LDG_ARR_ZERO_INIT;
     uint32_t cavity_cunt = 0x0;
@@ -129,7 +129,7 @@ static uint32_t tet_insert(const double *combined, tet_cell_t *tet, uint32_t *te
             if (*free_cunt > 0u)
             {
                 (*free_cunt)--;
-                new_slot = freelist[*free_cunt];
+                new_slot = free_list[*free_cunt];
             }
             else
             {
@@ -146,7 +146,7 @@ static uint32_t tet_insert(const double *combined, tet_cell_t *tet, uint32_t *te
     for (entry_lhs = 0u; entry_lhs < cavity_cunt; entry_lhs++)
     {
         tet[cavity[entry_lhs]].alive = LDG_TRUTH_FALSE;
-        freelist[*free_cunt] = cavity[entry_lhs];
+        free_list[*free_cunt] = cavity[entry_lhs];
         (*free_cunt)++;
     }
     return LDG_ERR_AOK;
@@ -280,7 +280,7 @@ static uint8_t tet_point_inside_is(const double *combined, const tet_cell_t *cel
     return LDG_TRUTH_FALSE;
 }
 
-static uint32_t tet_build(const double *combined, uint32_t vert_cunt, uint32_t super_base, tet_cell_t *tet, uint32_t *tet_cunt, uint32_t *free_cunt, uint32_t *cavity, uint32_t *freelist, uint32_t tet_cap, ldg_mem_pool_t *predicate_pool)
+static uint32_t tet_build(const double *combined, uint32_t vert_cunt, uint32_t super_base, tet_cell_t *tet, uint32_t *tet_cunt, uint32_t *free_cunt, uint32_t *cavity, uint32_t *free_list, uint32_t tet_cap, ldg_mem_pool_t *predicate_pool)
 {
     uint32_t point = 0x0;
     uint32_t err = 0x0;
@@ -292,7 +292,7 @@ static uint32_t tet_build(const double *combined, uint32_t vert_cunt, uint32_t s
     *tet_cunt = 1u;
     for (point = 0u; point < vert_cunt; point++)
     {
-        err = tet_insert(combined, tet, tet_cunt, free_cunt, cavity, freelist, tet_cap, point, predicate_pool);
+        err = tet_insert(combined, tet, tet_cunt, free_cunt, cavity, free_list, tet_cap, point, predicate_pool);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
     }
     return LDG_ERR_AOK;
@@ -355,7 +355,7 @@ uint32_t ldg_math_delaunay_tetrahedralize(const double *vert, uint32_t vert_cunt
     void *block = 0x0;
     tet_cell_t *tet = 0x0;
     uint32_t *cavity = 0x0;
-    uint32_t *freelist = 0x0;
+    uint32_t *free_list = 0x0;
     uint64_t verts_bytes = 0x0;
     uint64_t remaining = 0x0;
     uint64_t per_tet = 0x0;
@@ -407,8 +407,8 @@ uint32_t ldg_math_delaunay_tetrahedralize(const double *vert, uint32_t vert_cunt
     err = ldg_mem_pool_alloc(work_pool, (uint64_t)tet_cap * 4u, &block);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    freelist = block;
-    err = tet_build(combined, vert_cunt, super_base, tet, &tet_cunt, &free_cunt, cavity, freelist, tet_cap, predicate_pool);
+    free_list = block;
+    err = tet_build(combined, vert_cunt, super_base, tet, &tet_cunt, &free_cunt, cavity, free_list, tet_cap, predicate_pool);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     written = 0u;
@@ -437,7 +437,7 @@ uint32_t ldg_math_delaunay_refine(const double *vert, uint32_t vert_cunt, double
     void *block = 0x0;
     tet_cell_t *tet = 0x0;
     uint32_t *cavity = 0x0;
-    uint32_t *freelist = 0x0;
+    uint32_t *free_list = 0x0;
     uint64_t verts_bytes = 0x0;
     uint64_t remaining = 0x0;
     uint64_t per_tet = 0x0;
@@ -505,8 +505,8 @@ uint32_t ldg_math_delaunay_refine(const double *vert, uint32_t vert_cunt, double
     err = ldg_mem_pool_alloc(work_pool, (uint64_t)tet_cap * 4u, &block);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    freelist = block;
-    err = tet_build(combined, vert_cunt, super_base, tet, &tet_cunt, &free_cunt, cavity, freelist, tet_cap, predicate_pool);
+    free_list = block;
+    err = tet_build(combined, vert_cunt, super_base, tet, &tet_cunt, &free_cunt, cavity, free_list, tet_cap, predicate_pool);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     steiner_cunt = 0u;
@@ -540,7 +540,7 @@ uint32_t ldg_math_delaunay_refine(const double *vert, uint32_t vert_cunt, double
             combined[steiner_idx * 3u + 0u] = center[0];
             combined[steiner_idx * 3u + 1u] = center[1];
             combined[steiner_idx * 3u + 2u] = center[2];
-            err = tet_insert(combined, tet, &tet_cunt, &free_cunt, cavity, freelist, tet_cap, steiner_idx, predicate_pool);
+            err = tet_insert(combined, tet, &tet_cunt, &free_cunt, cavity, free_list, tet_cap, steiner_idx, predicate_pool);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
             steiner_cunt++;

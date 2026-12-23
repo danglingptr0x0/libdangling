@@ -90,7 +90,7 @@ static uint32_t sys_media_await(IUnknown *op)
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_wstr_utf8_copy(const WCHAR *src, uint32_t len, char *out, uint64_t out_size)
+static uint32_t sys_wstr_utf8_cpy(const WCHAR *src, uint32_t len, char *out, uint64_t out_size)
 {
     int32_t wrote = 0;
 
@@ -105,7 +105,7 @@ static uint32_t sys_wstr_utf8_copy(const WCHAR *src, uint32_t len, char *out, ui
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_hstring_copy(HSTRING raw_str, char *out, uint64_t out_size)
+static uint32_t sys_hstring_cpy(HSTRING raw_str, char *out, uint64_t out_size)
 {
     const WCHAR *raw = 0x0;
     UINT32 len = 0;
@@ -115,7 +115,7 @@ static uint32_t sys_hstring_copy(HSTRING raw_str, char *out, uint64_t out_size)
 
     raw = WindowsGetStringRawBuffer(raw_str, &len);
 
-    return sys_wstr_utf8_copy(raw, (uint32_t)len, out, out_size);
+    return sys_wstr_utf8_cpy(raw, (uint32_t)len, out, out_size);
 }
 
 static uint8_t sys_wstr_ieq_is(const WCHAR *lhs, uint32_t lhs_len, const WCHAR *rhs, uint32_t rhs_len)
@@ -207,7 +207,7 @@ static uint32_t sys_media_player_resolve(const WCHAR *aumid, uint32_t aumid_len,
         if (aumid[idx] == LDG_SYS_MEDIA_ID_SEP) { tail_at = idx + LDG_SYS_MEDIA_STEP; }
     }
 
-    if (sys_media_exe_ext_has(aumid + base_at, aumid_len - base_at) == LDG_TRUTH_TRUE) { return sys_wstr_utf8_copy(aumid + base_at, aumid_len - base_at, out, out_size); }
+    if (sys_media_exe_ext_has(aumid + base_at, aumid_len - base_at) == LDG_TRUTH_TRUE) { return sys_wstr_utf8_cpy(aumid + base_at, aumid_len - base_at, out, out_size); }
 
     if (tail_at < base_at) { tail_at = base_at; }
 
@@ -237,7 +237,7 @@ static uint32_t sys_media_player_resolve(const WCHAR *aumid, uint32_t aumid_len,
 
     if (found == LDG_TRUTH_FALSE && stem_found == LDG_TRUTH_FALSE) { return LDG_ERR_AOK; }
 
-    return sys_wstr_utf8_copy(exe, sys_wstr_len_get(exe, MAX_PATH), out, out_size);
+    return sys_wstr_utf8_cpy(exe, sys_wstr_len_get(exe, MAX_PATH), out, out_size);
 }
 
 static uint32_t sys_media_mngr_get(ldg_gsmtc_mngr_t **out)
@@ -306,7 +306,7 @@ static uint32_t sys_media_props_rd(ldg_gsmtc_sesh_t *sesh, ldg_sys_media_info_t 
 {
     ldg_gsmtc_props_op_t *op = 0x0;
     ldg_gsmtc_props_t *props = 0x0;
-    HSTRING text = 0x0;
+    HSTRING txt = 0x0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(FAILED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_TryGetMediaPropertiesAsync(sesh, &op)))) { return LDG_ERR_NET_RPC_FAIL; }
@@ -326,26 +326,26 @@ static uint32_t sys_media_props_rd(ldg_gsmtc_sesh_t *sesh, ldg_sys_media_info_t 
 
     if (LDG_UNLIKELY(!props)) { return LDG_ERR_NOT_FOUND; }
 
-    if (SUCCEEDED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSessionMediaProperties_get_Title(props, &text)))
+    if (SUCCEEDED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSessionMediaProperties_get_Title(props, &txt)))
     {
-        ret = sys_hstring_copy(text, out->title, LDG_SYS_MEDIA_TEXT_MAX);
-        WindowsDeleteString(text);
+        ret = sys_hstring_cpy(txt, out->title, LDG_SYS_MEDIA_TXT_MAX);
+        WindowsDeleteString(txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { out->title[0] = LDG_STR_TERM; }
     }
 
-    text = 0x0;
-    if (SUCCEEDED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSessionMediaProperties_get_Artist(props, &text)))
+    txt = 0x0;
+    if (SUCCEEDED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSessionMediaProperties_get_Artist(props, &txt)))
     {
-        ret = sys_hstring_copy(text, out->artist, LDG_SYS_MEDIA_TEXT_MAX);
-        WindowsDeleteString(text);
+        ret = sys_hstring_cpy(txt, out->artist, LDG_SYS_MEDIA_TXT_MAX);
+        WindowsDeleteString(txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { out->artist[0] = LDG_STR_TERM; }
     }
 
-    text = 0x0;
-    if (SUCCEEDED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSessionMediaProperties_get_AlbumTitle(props, &text)))
+    txt = 0x0;
+    if (SUCCEEDED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSessionMediaProperties_get_AlbumTitle(props, &txt)))
     {
-        ret = sys_hstring_copy(text, out->album, LDG_SYS_MEDIA_TEXT_MAX);
-        WindowsDeleteString(text);
+        ret = sys_hstring_cpy(txt, out->album, LDG_SYS_MEDIA_TXT_MAX);
+        WindowsDeleteString(txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { out->album[0] = LDG_STR_TERM; }
     }
 
@@ -396,7 +396,7 @@ static uint32_t sys_media_timeline_rd(ldg_gsmtc_sesh_t *sesh, uint64_t *out_chan
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_media_player_rd(ldg_gsmtc_sesh_t *sesh, HSTRING current_id, char *out, uint64_t out_size, uint8_t *out_current)
+static uint32_t sys_media_player_rd(ldg_gsmtc_sesh_t *sesh, HSTRING current_id, char *out, uint64_t out_size, uint8_t *out_curr)
 {
     HSTRING id = 0x0;
     const WCHAR *raw = 0x0;
@@ -405,11 +405,11 @@ static uint32_t sys_media_player_rd(ldg_gsmtc_sesh_t *sesh, HSTRING current_id, 
     uint32_t ret = 0;
 
     out[0] = LDG_STR_TERM;
-    *out_current = LDG_TRUTH_FALSE;
+    *out_curr = LDG_TRUTH_FALSE;
 
     if (FAILED(__x_ABI_CWindows_CMedia_CControl_CIGlobalSystemMediaTransportControlsSession_get_SourceAppUserModelId(sesh, &id)) || !id) { return LDG_ERR_AOK; }
 
-    if (current_id && SUCCEEDED(WindowsCompareStringOrdinal(id, current_id, &order)) && order == 0) { *out_current = LDG_TRUTH_TRUE; }
+    if (current_id && SUCCEEDED(WindowsCompareStringOrdinal(id, current_id, &order)) && order == 0) { *out_curr = LDG_TRUTH_TRUE; }
 
     raw = WindowsGetStringRawBuffer(id, &len);
     ret = sys_media_player_resolve(raw, (uint32_t)len, out, out_size);
@@ -432,7 +432,7 @@ static uint32_t sys_media_sesh_rd(ldg_gsmtc_sesh_t *sesh, HSTRING current_id, ld
     ret = sys_media_timeline_rd(sesh, &out->change, &out->len, &out->pos);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return sys_media_player_rd(sesh, current_id, out->player, LDG_SYS_MEDIA_TEXT_MAX, &out->current);
+    return sys_media_player_rd(sesh, current_id, out->player, LDG_SYS_MEDIA_TXT_MAX, &out->current);
 }
 
 static uint32_t sys_media_list_sort(ldg_sys_media_info_t *list, uint32_t cunt)
@@ -470,7 +470,7 @@ static uint8_t sys_media_player_eq_is(const char *lhs, const char *rhs)
     char lhs_ch = LDG_STR_TERM;
     char rhs_ch = LDG_STR_TERM;
 
-    for (idx = 0; idx < LDG_SYS_MEDIA_TEXT_MAX; idx++)
+    for (idx = 0; idx < LDG_SYS_MEDIA_TXT_MAX; idx++)
     {
         lhs_ch = lhs[idx];
         rhs_ch = rhs[idx];
@@ -489,7 +489,7 @@ static uint8_t sys_media_player_eq_is(const char *lhs, const char *rhs)
 
 static uint32_t sys_media_player_sesh_get(const char *player, ldg_gsmtc_sesh_t **out)
 {
-    char name[LDG_SYS_MEDIA_TEXT_MAX] = LDG_ARR_ZERO_INIT;
+    char name[LDG_SYS_MEDIA_TXT_MAX] = LDG_ARR_ZERO_INIT;
     ldg_gsmtc_mngr_t *mngr = 0x0;
     ldg_gsmtc_sesh_view_t *view = 0x0;
     ldg_gsmtc_sesh_t *sesh = 0x0;

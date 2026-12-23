@@ -62,7 +62,7 @@ static uint8_t proc_quote_needed_is(const char *arg)
     return LDG_TRUTH_FALSE;
 }
 
-static uint32_t proc_arg_append(char *cmd, uint64_t cap, uint64_t *pos, const char *arg)
+static uint32_t proc_argument_append(char *cmd, uint64_t cap, uint64_t *pos, const char *arg)
 {
     uint64_t idx = 0;
     uint64_t slash = 0;
@@ -175,7 +175,7 @@ static uint8_t proc_batch_argv_safe_is(const char *const *argv)
 {
     uint64_t idx = 0;
 
-    for (idx = 0; idx < LDG_SYS_PROC_ARG_MAX && argv[idx] != 0x0; idx++) { if (strpbrk(argv[idx], LDG_SYS_PROC_BATCH_META) != 0x0) { return LDG_TRUTH_FALSE; } }
+    for (idx = 0; idx < LDG_SYS_PROC_ARGUMENT_MAX && argv[idx] != 0x0; idx++) { if (strpbrk(argv[idx], LDG_SYS_PROC_BATCH_META) != 0x0) { return LDG_TRUTH_FALSE; } }
 
     return LDG_TRUTH_TRUE;
 }
@@ -190,7 +190,7 @@ static uint32_t proc_cmd_build(const char *const *argv, char *cmd, uint64_t cap)
 
     for (idx = 0; argv[idx] != 0x0; idx++)
     {
-        if (LDG_UNLIKELY(idx >= LDG_SYS_PROC_ARG_MAX)) { return LDG_ERR_OVERFLOW; }
+        if (LDG_UNLIKELY(idx >= LDG_SYS_PROC_ARGUMENT_MAX)) { return LDG_ERR_OVERFLOW; }
 
         if (idx > 0)
         {
@@ -200,7 +200,7 @@ static uint32_t proc_cmd_build(const char *const *argv, char *cmd, uint64_t cap)
             pos += LDG_SYS_PROC_STEP;
         }
 
-        ret = proc_arg_append(cmd, cap, &pos, argv[idx]);
+        ret = proc_argument_append(cmd, cap, &pos, argv[idx]);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -649,7 +649,7 @@ uint8_t ldg_sys_proc_name_running_is(const char *name)
 {
     PROCESSENTRY32W entry = LDG_STRUCT_ZERO_INIT;
     HANDLE snap = INVALID_HANDLE_VALUE;
-    char text[LDG_SYS_PROC_NAME_MAX] = LDG_ARR_ZERO_INIT;
+    char txt[LDG_SYS_PROC_NAME_MAX] = LDG_ARR_ZERO_INIT;
     uint8_t res = LDG_TRUTH_FALSE;
 
     if (LDG_UNLIKELY(!name)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -668,7 +668,7 @@ uint8_t ldg_sys_proc_name_running_is(const char *name)
 
     while (res != LDG_TRUTH_TRUE)
     {
-        if (WideCharToMultiByte(CP_UTF8, LDG_SYS_PROC_MB_NO_FLAG, entry.szExeFile, LDG_SYS_PROC_MB_NULL_TERM, text, LDG_SYS_PROC_NAME_MAX, 0x0, 0x0) > 0) { if (proc_name_match_is(text, name) == LDG_TRUTH_TRUE) { res = LDG_TRUTH_TRUE; } }
+        if (WideCharToMultiByte(CP_UTF8, LDG_SYS_PROC_MB_NO_FLAG, entry.szExeFile, LDG_SYS_PROC_MB_NULL_TERM, txt, LDG_SYS_PROC_NAME_MAX, 0x0, 0x0) > 0) { if (proc_name_match_is(txt, name) == LDG_TRUTH_TRUE) { res = LDG_TRUTH_TRUE; } }
 
         if (!Process32NextW(snap, &entry)) { break; }
     }
@@ -981,6 +981,137 @@ uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t b
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { buff[0] = LDG_STR_TERM; }
 
     return res;
+}
+
+#define LDG_SYS_PROC_WAIT_POLL 0
+#define LDG_SYS_PROC_OBJ_QUERY_SYM "NtQueryObject"
+#define LDG_SYS_PROC_SUSPEND_SYM "NtSuspendProcess"
+#define LDG_SYS_PROC_RESUME_SYM "NtResumeProcess"
+
+typedef NTSTATUS (NTAPI *proc_obj_query_cb_t)(HANDLE, OBJECT_INFORMATION_CLASS, PVOID, ULONG, PULONG);
+typedef NTSTATUS (NTAPI *proc_suspend_cb_t)(HANDLE);
+
+static uint32_t proc_lib_sym_get(const char *name, FARPROC *out)
+{
+    HMODULE lib = GetModuleHandleW(LDG_SYS_PROC_NT_LIB);
+
+    *out = 0x0;
+    if (LDG_UNLIKELY(!lib)) { return LDG_ERR_UNSUPPORTED; }
+
+    *out = GetProcAddress(lib, name);
+    if (LDG_UNLIKELY(!*out)) { return LDG_ERR_UNSUPPORTED; }
+
+    return LDG_ERR_AOK;
+}
+
+static uint32_t proc_suspend_sym_invoke(const ldg_sys_proc_t *proc, const char *name)
+{
+    proc_suspend_cb_t suspend = 0x0;
+    FARPROC sym = 0x0;
+    HANDLE handle = (HANDLE)(uintptr_t)proc->handle;
+    DWORD state = 0;
+    uint32_t res = 0;
+
+    state = WaitForSingleObject(handle, LDG_SYS_PROC_WAIT_POLL);
+    if (state == WAIT_OBJECT_0) { return LDG_ERR_NOT_FOUND; }
+
+    if (LDG_UNLIKELY(state != WAIT_TIMEOUT)) { return LDG_ERR_DENIED; }
+
+    res = proc_lib_sym_get(name, &sym);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    res = ldg_mem_cpy(&suspend, &sym, sizeof(suspend));
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    if (LDG_UNLIKELY(suspend(handle) < 0)) { return LDG_ERR_DENIED; }
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_sys_proc_perm_req(ldg_sys_proc_t *proc, uint32_t perm)
+{
+    HANDLE handle = 0x0;
+    uint64_t slot = 0;
+
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(perm != LDG_SYS_PROC_PERM_SUSPEND)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    handle = OpenProcess(PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE | PROCESS_SUSPEND_RESUME, FALSE, (DWORD)proc->pid);
+    if (!handle)
+    {
+        if (GetLastError() == ERROR_INVALID_PARAMETER) { return LDG_ERR_NOT_FOUND; }
+
+        return LDG_ERR_DENIED;
+    }
+
+    slot = proc->handle;
+    proc->handle = (uint64_t)(uintptr_t)handle;
+
+    return proc_handle_close(&slot);
+}
+
+uint8_t ldg_sys_proc_perm_has(const ldg_sys_proc_t *proc, uint32_t perm)
+{
+    PUBLIC_OBJECT_BASIC_INFORMATION info = LDG_STRUCT_ZERO_INIT;
+    proc_obj_query_cb_t query = 0x0;
+    FARPROC sym = 0x0;
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(perm != LDG_SYS_PROC_PERM_SUSPEND)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    res = proc_lib_sym_get(LDG_SYS_PROC_OBJ_QUERY_SYM, &sym);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return (uint8_t)res; }
+
+    res = ldg_mem_cpy(&query, &sym, sizeof(query));
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return (uint8_t)res; }
+
+    if (LDG_UNLIKELY(query((HANDLE)(uintptr_t)proc->handle, ObjectBasicInformation, &info, sizeof(info), 0x0) < 0)) { return LDG_ERR_DENIED; }
+
+    if (info.GrantedAccess & PROCESS_SUSPEND_RESUME) { return LDG_TRUTH_TRUE; }
+
+    return LDG_TRUTH_FALSE;
+}
+
+uint32_t ldg_sys_proc_suspend(ldg_sys_proc_t *proc)
+{
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(proc->suspended)) { return LDG_ERR_BUSY; }
+
+    res = proc_suspend_sym_invoke(proc, LDG_SYS_PROC_SUSPEND_SYM);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    if (proc->pid != (uint32_t)GetCurrentProcessId()) { proc->suspended = LDG_TRUTH_TRUE; }
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_sys_proc_resume(ldg_sys_proc_t *proc)
+{
+    uint32_t res = 0;
+
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(!proc->suspended)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    res = proc_suspend_sym_invoke(proc, LDG_SYS_PROC_RESUME_SYM);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    proc->suspended = LDG_TRUTH_FALSE;
+    return LDG_ERR_AOK;
 }
 
 uint32_t ldg_sys_proc_term(ldg_sys_proc_t *proc, uint32_t exit_code)

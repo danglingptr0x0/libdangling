@@ -166,8 +166,8 @@ typedef struct ldg_math_phys_region_desc
 {
     double extent[LDG_MATH_PHYS_DIM];
     double spacing;
-    double fine_lo[LDG_MATH_PHYS_DIM];
-    double fine_hi[LDG_MATH_PHYS_DIM];
+    double fine_low[LDG_MATH_PHYS_DIM];
+    double fine_high[LDG_MATH_PHYS_DIM];
     double fine_spacing[LDG_MATH_PHYS_DIM];
     double fine_growth;
     double wave_speed;
@@ -298,8 +298,8 @@ typedef struct ldg_math_phys_plane_wave_desc
 
 typedef struct ldg_math_phys_em_port_desc
 {
-    double lo[2];
-    double hi[2];
+    double low[2];
+    double high[2];
     double plane_pos;
     double z_ref;
     uint32_t normal_axis;
@@ -379,7 +379,7 @@ typedef enum ldg_math_phys_sweep_shape
 
 typedef struct ldg_math_phys_sweep_desc
 {
-    double origin[LDG_MATH_PHYS_DIM];
+    double orig[LDG_MATH_PHYS_DIM];
     double disp[LDG_MATH_PHYS_DIM];
     double point_b[LDG_MATH_PHYS_DIM];
     double radius;
@@ -543,7 +543,7 @@ typedef struct ldg_math_phys_ctx
     void *history;
     void *atmosphere;
     void *compute;
-    ldg_uint128_t clock;
+    ldg_uint128_t clk;
     ldg_math_rational_t pacing;
     uint64_t body_cunt;
     uint8_t is_init;
@@ -558,20 +558,20 @@ LDG_EXPORT uint32_t ldg_math_phys_aggregate_reg(ldg_math_phys_ctx_t *ctx, const 
 LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg_math_phys_region_desc_t *desc, uint32_t *out);
 LDG_EXPORT uint32_t ldg_math_phys_optic_lambda_set(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lambda, uint32_t cunt);
 LDG_EXPORT uint32_t ldg_math_phys_optic_mtl_set(ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t mtl, const double *absorb, const double *scatter_val, const double *refract);
-LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, const double *power);
+LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, const double *pwr);
 LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t region);
 LDG_EXPORT uint32_t ldg_math_phys_thermo_mtl_reg(ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_thermo_mtl_desc_t *desc, uint32_t *out);
-LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t mtl, double temp_k, uint32_t hold);
+LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t mtl, double temp_k, uint32_t hold);
 LDG_EXPORT uint32_t ldg_math_phys_thermo_step_advance(ldg_math_phys_ctx_t *ctx, uint32_t region, double dt, uint32_t step_cunt);
-LDG_EXPORT uint32_t ldg_math_phys_thermo_pwr_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, double pwr);
+LDG_EXPORT uint32_t ldg_math_phys_thermo_pwr_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, double pwr);
 LDG_EXPORT uint32_t ldg_math_phys_thermo_sample_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, double *out_temp, double *out_flux);
 LDG_EXPORT uint32_t ldg_math_phys_thermo_vol_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t vol_stride, double *out_temp, double *out_flux);
 LDG_EXPORT uint32_t ldg_math_phys_thermo_slice_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_slice_desc_t *desc, double *out_temp, double *out_flux);
 LDG_EXPORT uint32_t ldg_math_phys_thermo_conserved_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, double *out_heat, double *out_escaped_cum, double *out_injected_cum);
-LDG_EXPORT uint32_t ldg_math_phys_water_solid_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi);
-LDG_EXPORT uint32_t ldg_math_phys_water_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi);
+LDG_EXPORT uint32_t ldg_math_phys_water_solid_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high);
+LDG_EXPORT uint32_t ldg_math_phys_water_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high);
 LDG_EXPORT uint32_t ldg_math_phys_water_step_advance(ldg_math_phys_ctx_t *ctx, uint32_t region, double dt, uint32_t step_cunt);
-LDG_EXPORT uint32_t ldg_math_phys_water_sample_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, uint32_t *out_state, double *out_vel);
+LDG_EXPORT uint32_t ldg_math_phys_water_sample_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, uint32_t *out_state, double *out_velocity);
 LDG_EXPORT uint32_t ldg_math_phys_water_conserved_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, double *out_mass, double *out_crowd_max);
 LDG_EXPORT uint32_t ldg_math_phys_region_grid_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, uint64_t *out);
 LDG_EXPORT uint32_t ldg_math_phys_water_fraction_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, double *out);
@@ -593,7 +593,7 @@ LDG_EXPORT uint32_t ldg_math_phys_doppler_acoustic_freq_get(const double *src_po
 LDG_EXPORT uint32_t ldg_math_phys_doppler_em_freq_get(const double *src_pos, const double *src_velocity, const double *receiver_pos, double freq, double *out);
 LDG_EXPORT uint32_t ldg_math_phys_em_drive_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, uint32_t comp, double amplitude, double freq, uint32_t mode, uint32_t *out);
 LDG_EXPORT uint32_t ldg_math_phys_em_drive_sig_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, uint32_t comp, const ldg_math_phys_sig_t *sig, uint32_t *out);
-LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t conductor);
+LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t conductor);
 LDG_EXPORT uint32_t ldg_math_phys_em_capacitance_solve(ldg_math_phys_ctx_t *ctx, uint32_t region, double tol, uint64_t iter_max, double *out);
 LDG_EXPORT uint32_t ldg_math_phys_em_induct_solve(ldg_math_phys_ctx_t *ctx, uint32_t region, double tol, uint64_t iter_max, double *out);
 LDG_EXPORT uint32_t ldg_math_phys_em_rlgc_solve(ldg_math_phys_ctx_t *ctx, uint32_t region, double freq, double tol, uint64_t iter_max, double *out_r, double *out_l, double *out_g, double *out_c);
@@ -634,9 +634,9 @@ LDG_EXPORT uint32_t ldg_math_phys_collider_remove(ldg_math_phys_ctx_t *ctx, uint
 LDG_EXPORT uint32_t ldg_math_phys_sweep_cast(const ldg_math_phys_ctx_t *ctx, const ldg_math_phys_sweep_desc_t *sweep, ldg_math_phys_sweep_hit_t *out, uint64_t out_cap, uint64_t *out_cunt);
 LDG_EXPORT uint32_t ldg_math_phys_src_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, double amount);
 LDG_EXPORT uint32_t ldg_math_phys_mtl_reg(ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_mtl_desc_t *desc, uint32_t *out);
-LDG_EXPORT uint32_t ldg_math_phys_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t mtl);
+LDG_EXPORT uint32_t ldg_math_phys_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t mtl);
 LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_reg(ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_acoustic_mtl_desc_t *desc, uint32_t *out);
-LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t mtl);
+LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t mtl);
 LDG_EXPORT uint32_t ldg_math_phys_wall_reg(ldg_math_phys_ctx_t *ctx, uint32_t region, const ldg_math_phys_wall_desc_t *desc, uint32_t *out);
 LDG_EXPORT uint32_t ldg_math_phys_wall_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t normal_axis, double plane_pos, const double *vert, uint64_t vert_cunt, uint32_t wall);
 LDG_EXPORT uint32_t ldg_math_phys_field_acoustic_sample_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, const ldg_uint128_t *time, double *out_pressure, double *out_velocity);

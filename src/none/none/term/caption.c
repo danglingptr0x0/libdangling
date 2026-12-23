@@ -39,9 +39,9 @@
 #define LDG_TERM_CAPTION_LN_SHOWN_MUSIC_DEFAULT 2U
 #define LDG_TERM_CAPTION_MARGIN_FRAC_DEFAULT 60U
 #define LDG_TERM_CAPTION_FADE_DEFAULT 180U
-#define LDG_TERM_CAPTION_TEXT_RED 0xF0U
-#define LDG_TERM_CAPTION_TEXT_GREEN 0xF0U
-#define LDG_TERM_CAPTION_TEXT_BLUE 0xF0U
+#define LDG_TERM_CAPTION_TXT_RED 0xF0U
+#define LDG_TERM_CAPTION_TXT_GREEN 0xF0U
+#define LDG_TERM_CAPTION_TXT_BLUE 0xF0U
 #define LDG_TERM_CAPTION_SPKR_RED 0xBFU
 #define LDG_TERM_CAPTION_SPKR_GREEN 0xFFU
 #define LDG_TERM_CAPTION_SPKR_BLUE 0x00U
@@ -54,13 +54,13 @@
 
 typedef struct caption_cue
 {
-    char text[LDG_TERM_CAPTION_TEXT_CAP];
+    char txt[LDG_TERM_CAPTION_TXT_CAP];
     char spkr[LDG_TERM_CAPTION_SPKR_CAP];
     uint64_t start;
     uint64_t end;
     ldg_term_render_fixed_t pos[LDG_TERM_CAPTION_AXIS_CUNT];
     ldg_term_render_color_t color;
-    uint32_t text_len;
+    uint32_t txt_len;
     uint32_t spkr_len;
     uint32_t gen;
     uint32_t kind;
@@ -74,7 +74,7 @@ struct ldg_term_caption
 {
     ldg_mem_pool_t *pool;
     caption_cue_t *cue;
-    uint64_t clock;
+    uint64_t clk;
     ldg_term_caption_style_t style;
     ldg_term_render_fixed_t listener_pos[LDG_TERM_CAPTION_AXIS_CUNT];
     ldg_term_render_fixed_t listener_fwd[LDG_TERM_CAPTION_AXIS_CUNT];
@@ -115,13 +115,13 @@ static ldg_term_render_color_t caption_kind_color_get(const ldg_term_caption_sty
 
     if (kind == LDG_TERM_CAPTION_KIND_MUSIC) { return style->music_color; }
 
-    return style->text_color;
+    return style->txt_color;
 }
 
 static uint32_t caption_fade_get(const ldg_term_caption_t *caption, const caption_cue_t *cue)
 {
-    uint64_t elapsed = caption->clock - cue->start;
-    uint64_t remain = cue->end - caption->clock;
+    uint64_t elapsed = caption->clk - cue->start;
+    uint64_t remain = cue->end - caption->clk;
     uint64_t fade = LDG_TERM_CAPTION_PER_MILLE;
     uint64_t ramp = 0;
 
@@ -138,7 +138,7 @@ static uint32_t caption_fade_get(const ldg_term_caption_t *caption, const captio
     return (uint32_t)fade;
 }
 
-static int64_t caption_abs_get(int64_t val)
+static int64_t caption_absolute_get(int64_t val)
 {
     return (val < 0) ? -val : val;
 }
@@ -164,7 +164,7 @@ static uint8_t caption_arrow_get(const ldg_term_caption_t *caption, const captio
     dot = (fwd_x * to_x) + (fwd_z * to_z);
     cross = (fwd_x * to_z) - (fwd_z * to_x);
 
-    if (caption_abs_get(cross) <= caption_abs_get(dot)) { return (dot > 0) ? (uint8_t)LDG_TERM_CAPTION_ARROW_AHEAD : (uint8_t)LDG_TERM_CAPTION_ARROW_BEHIND; }
+    if (caption_absolute_get(cross) <= caption_absolute_get(dot)) { return (dot > 0) ? (uint8_t)LDG_TERM_CAPTION_ARROW_AHEAD : (uint8_t)LDG_TERM_CAPTION_ARROW_BEHIND; }
 
     return (cross > 0) ? (uint8_t)LDG_TERM_CAPTION_ARROW_RHS : (uint8_t)LDG_TERM_CAPTION_ARROW_LHS;
 }
@@ -186,7 +186,7 @@ static void caption_resolve(ldg_term_caption_t *caption)
 
         if ((caption->mask & caption_kind_mask_get(cue->kind)) == 0) { continue; }
 
-        if (caption->clock < cue->start || caption->clock > cue->end) { continue; }
+        if (caption->clk < cue->start || caption->clk > cue->end) { continue; }
 
         idx = caption->active_cunt;
 
@@ -216,11 +216,11 @@ static void caption_resolve(ldg_term_caption_t *caption)
     }
 }
 
-static uint8_t caption_ln_next(const char *text, uint32_t len, uint32_t width, uint32_t *start, uint32_t *out_off, uint32_t *out_len)
+static uint8_t caption_ln_next(const char *txt, uint32_t len, uint32_t width, uint32_t *start, uint32_t *out_off, uint32_t *out_len)
 {
     uint32_t brk = 0;
 
-    while (*start < len && text[*start] == LDG_TERM_CAPTION_SPACE) { (*start)++; }
+    while (*start < len && txt[*start] == LDG_TERM_CAPTION_SPACE) { (*start)++; }
 
     if (*start >= len || width == 0) { return LDG_TRUTH_FALSE; }
 
@@ -230,7 +230,7 @@ static uint8_t caption_ln_next(const char *text, uint32_t len, uint32_t width, u
     {
         brk = width;
 
-        while (brk > 0 && text[*start + brk] != LDG_TERM_CAPTION_SPACE) { brk--; }
+        while (brk > 0 && txt[*start + brk] != LDG_TERM_CAPTION_SPACE) { brk--; }
 
         if (brk == 0) { brk = width; }
     }
@@ -242,14 +242,14 @@ static uint8_t caption_ln_next(const char *text, uint32_t len, uint32_t width, u
     return LDG_TRUTH_TRUE;
 }
 
-static uint32_t caption_text_ln_cunt_get(const char *text, uint32_t len, uint32_t width)
+static uint32_t caption_txt_ln_cunt_get(const char *txt, uint32_t len, uint32_t width)
 {
     uint32_t start = 0;
     uint32_t off = 0;
     uint32_t ln_len = 0;
     uint32_t cunt = 0;
 
-    while (cunt < LDG_TERM_CAPTION_LN_CAP && caption_ln_next(text, len, width, &start, &off, &ln_len) == LDG_TRUTH_TRUE) { cunt++; }
+    while (cunt < LDG_TERM_CAPTION_LN_CAP && caption_ln_next(txt, len, width, &start, &off, &ln_len) == LDG_TRUTH_TRUE) { cunt++; }
 
     return cunt;
 }
@@ -258,9 +258,9 @@ static uint32_t caption_cue_ln_cunt_get(const ldg_term_caption_t *caption, const
 {
     uint32_t cunt = 0;
 
-    if (caption->style.spkr_en == LDG_TRUTH_TRUE && cue->spkr_len > 0) { cunt = caption_text_ln_cunt_get(cue->spkr, cue->spkr_len, width); }
+    if (caption->style.spkr_en == LDG_TRUTH_TRUE && cue->spkr_len > 0) { cunt = caption_txt_ln_cunt_get(cue->spkr, cue->spkr_len, width); }
 
-    cunt += caption_text_ln_cunt_get(cue->text, cue->text_len, width);
+    cunt += caption_txt_ln_cunt_get(cue->txt, cue->txt_len, width);
 
     if (cunt > LDG_TERM_CAPTION_LN_CAP) { cunt = LDG_TERM_CAPTION_LN_CAP; }
 
@@ -369,7 +369,7 @@ static void caption_layout_build(const ldg_term_caption_t *caption, const ldg_te
     }
 }
 
-static uint32_t caption_ln_draw(ldg_term_render_t *render, const ldg_term_rect_t *rect, int64_t row, uint32_t col, const char *text, uint32_t len, const ldg_term_render_color_t *fg)
+static uint32_t caption_ln_draw(ldg_term_render_t *render, const ldg_term_rect_t *rect, int64_t row, uint32_t col, const char *txt, uint32_t len, const ldg_term_render_color_t *fg)
 {
     ldg_term_render_color_t bg = LDG_STRUCT_ZERO_INIT;
 
@@ -377,45 +377,45 @@ static uint32_t caption_ln_draw(ldg_term_render_t *render, const ldg_term_rect_t
 
     if (len > rect->col_cunt - col) { len = rect->col_cunt - col; }
 
-    return ldg_term_render_text_draw(render, rect->col + col, rect->row + (uint32_t)row, text, len, fg, &bg);
+    return ldg_term_render_txt_draw(render, rect->col + col, rect->row + (uint32_t)row, txt, len, fg, &bg);
 }
 
 static uint32_t caption_cue_draw(const ldg_term_caption_t *caption, ldg_term_render_t *render, const ldg_term_rect_t *rect, const caption_layout_t *layout, uint32_t idx, uint32_t base)
 {
     const caption_cue_t *cue = &caption->cue[caption->active[idx]];
-    ldg_term_render_color_t text_color = LDG_STRUCT_ZERO_INIT;
+    ldg_term_render_color_t txt_color = LDG_STRUCT_ZERO_INIT;
     ldg_term_render_color_t spkr_color = LDG_STRUCT_ZERO_INIT;
     const char *src = 0x0;
     uint32_t kind = cue->kind;
     uint32_t spkr_start = 0;
-    uint32_t text_start = 0;
+    uint32_t txt_start = 0;
     uint32_t off = 0;
     uint32_t len = 0;
     uint32_t ln = 0;
-    uint32_t global = 0;
+    uint32_t glob = 0;
     uint32_t col = 0;
     uint32_t ret = 0;
     uint8_t spkr_ln = LDG_TRUTH_FALSE;
     char arrow = LDG_TERM_CAPTION_ARROW_NONE;
 
-    text_color = caption_color_fade_get((cue->color_en == LDG_TRUTH_TRUE) ? cue->color : caption_kind_color_get(&caption->style, kind), caption->fade[idx]);
+    txt_color = caption_color_fade_get((cue->color_en == LDG_TRUTH_TRUE) ? cue->color : caption_kind_color_get(&caption->style, kind), caption->fade[idx]);
     spkr_color = caption_color_fade_get(caption->style.spkr_color, caption->fade[idx]);
 
     for (ln = 0; ln < layout->ln_cunt[idx]; ln++)
     {
         spkr_ln = LDG_TRUTH_FALSE;
-        src = cue->text;
+        src = cue->txt;
 
         if (caption->style.spkr_en == LDG_TRUTH_TRUE && caption_ln_next(cue->spkr, cue->spkr_len, layout->width[kind], &spkr_start, &off, &len) == LDG_TRUTH_TRUE)
         {
             spkr_ln = LDG_TRUTH_TRUE;
             src = cue->spkr;
         }
-        else if (caption_ln_next(cue->text, cue->text_len, layout->width[kind], &text_start, &off, &len) != LDG_TRUTH_TRUE) { break; }
+        else if (caption_ln_next(cue->txt, cue->txt_len, layout->width[kind], &txt_start, &off, &len) != LDG_TRUTH_TRUE) { break; }
 
-        global = base + ln;
+        glob = base + ln;
 
-        if (global < layout->first[kind] || global >= layout->first[kind] + layout->shown[kind]) { continue; }
+        if (glob < layout->first[kind] || glob >= layout->first[kind] + layout->shown[kind]) { continue; }
 
         col = (kind == LDG_TERM_CAPTION_KIND_SPEECH) ? (rect->col_cunt - len) / LDG_TERM_CAPTION_PAIR : layout->margin_col;
 
@@ -423,13 +423,13 @@ static uint32_t caption_cue_draw(const ldg_term_caption_t *caption, ldg_term_ren
         {
             arrow = (char)caption->arrow[idx];
 
-            ret = caption_ln_draw(render, rect, layout->box_row[kind] + (int64_t)(global - layout->first[kind]), col, &arrow, LDG_TERM_CAPTION_STEP, &text_color);
+            ret = caption_ln_draw(render, rect, layout->box_row[kind] + (int64_t)(glob - layout->first[kind]), col, &arrow, LDG_TERM_CAPTION_STEP, &txt_color);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             col += LDG_TERM_CAPTION_ARROW_SPAN;
         }
 
-        ret = caption_ln_draw(render, rect, layout->box_row[kind] + (int64_t)(global - layout->first[kind]), col, src + off, len, (spkr_ln == LDG_TRUTH_TRUE) ? &spkr_color : &text_color);
+        ret = caption_ln_draw(render, rect, layout->box_row[kind] + (int64_t)(glob - layout->first[kind]), col, src + off, len, (spkr_ln == LDG_TRUTH_TRUE) ? &spkr_color : &txt_color);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -445,9 +445,9 @@ uint32_t ldg_term_caption_style_default_get(ldg_term_caption_style_t *out)
     ret = ldg_mem_zero(out, (uint64_t)sizeof(*out));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    out->text_color.red = LDG_TERM_CAPTION_TEXT_RED;
-    out->text_color.green = LDG_TERM_CAPTION_TEXT_GREEN;
-    out->text_color.blue = LDG_TERM_CAPTION_TEXT_BLUE;
+    out->txt_color.red = LDG_TERM_CAPTION_TXT_RED;
+    out->txt_color.green = LDG_TERM_CAPTION_TXT_GREEN;
+    out->txt_color.blue = LDG_TERM_CAPTION_TXT_BLUE;
     out->spkr_color.red = LDG_TERM_CAPTION_SPKR_RED;
     out->spkr_color.green = LDG_TERM_CAPTION_SPKR_GREEN;
     out->spkr_color.blue = LDG_TERM_CAPTION_SPKR_BLUE;
@@ -574,11 +574,11 @@ uint32_t ldg_term_caption_mask_set(ldg_term_caption_t *caption, uint32_t mask)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_term_caption_clock_set(ldg_term_caption_t *caption, uint64_t time)
+uint32_t ldg_term_caption_clk_set(ldg_term_caption_t *caption, uint64_t time)
 {
     if (LDG_UNLIKELY(!caption)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    caption->clock = time;
+    caption->clk = time;
     caption_resolve(caption);
 
     return LDG_ERR_AOK;
@@ -647,18 +647,18 @@ uint32_t ldg_term_caption_cue_add(ldg_term_caption_t *caption, const ldg_term_ca
 
     *out = LDG_TERM_CAPTION_ID_NONE;
 
-    if (LDG_UNLIKELY((!desc->text && desc->text_len != 0) || (!desc->spkr && desc->spkr_len != 0))) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY((!desc->txt && desc->txt_len != 0) || (!desc->spkr && desc->spkr_len != 0))) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(desc->kind >= LDG_TERM_CAPTION_KIND_CUNT || desc->end < desc->start)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(desc->text_len >= LDG_TERM_CAPTION_TEXT_CAP || desc->spkr_len >= LDG_TERM_CAPTION_SPKR_CAP)) { return LDG_ERR_STR_TRUNC; }
+    if (LDG_UNLIKELY(desc->txt_len >= LDG_TERM_CAPTION_TXT_CAP || desc->spkr_len >= LDG_TERM_CAPTION_SPKR_CAP)) { return LDG_ERR_STR_TRUNC; }
 
     slot = caption_slot_free_get(caption);
     if (LDG_UNLIKELY(slot == UINT32_MAX)) { return LDG_ERR_FULL; }
 
     cue = &caption->cue[slot];
 
-    ret = caption_str_cpy(cue->text, desc->text, desc->text_len);
+    ret = caption_str_cpy(cue->txt, desc->txt, desc->txt_len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = caption_str_cpy(cue->spkr, desc->spkr, desc->spkr_len);
@@ -666,7 +666,7 @@ uint32_t ldg_term_caption_cue_add(ldg_term_caption_t *caption, const ldg_term_ca
 
     for (axis = 0; axis < LDG_TERM_CAPTION_AXIS_CUNT; axis++) { cue->pos[axis] = desc->pos[axis]; }
 
-    cue->text_len = (uint32_t)desc->text_len;
+    cue->txt_len = (uint32_t)desc->txt_len;
     cue->spkr_len = (uint32_t)desc->spkr_len;
     cue->start = desc->start;
     cue->end = desc->end;

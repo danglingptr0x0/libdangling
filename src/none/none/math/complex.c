@@ -53,7 +53,7 @@ uint32_t ldg_math_complex_mul(const ldg_math_complex_t *lhs, const ldg_math_comp
 
 uint32_t ldg_math_complex_div(const ldg_math_complex_t *lhs, const ldg_math_complex_t *rhs, ldg_math_complex_t *out)
 {
-    double denom = 0.0;
+    double denominator = 0.0;
     double re_val = 0.0;
     double im_val = 0.0;
 
@@ -63,11 +63,11 @@ uint32_t ldg_math_complex_div(const ldg_math_complex_t *lhs, const ldg_math_comp
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    denom = rhs->re * rhs->re + rhs->im * rhs->im;
-    if (LDG_UNLIKELY(denom <= LDG_MATH_EPSILON)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    denominator = rhs->re * rhs->re + rhs->im * rhs->im;
+    if (LDG_UNLIKELY(denominator <= LDG_MATH_EPSILON)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    re_val = (lhs->re * rhs->re + lhs->im * rhs->im) / denom;
-    im_val = (lhs->im * rhs->re - lhs->re * rhs->im) / denom;
+    re_val = (lhs->re * rhs->re + lhs->im * rhs->im) / denominator;
+    im_val = (lhs->im * rhs->re - lhs->re * rhs->im) / denominator;
 
     out->re = re_val;
     out->im = im_val;
@@ -99,7 +99,7 @@ uint32_t ldg_math_complex_conjugate(const ldg_math_complex_t *val, ldg_math_comp
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_complex_abs_get(const ldg_math_complex_t *val, double *out)
+uint32_t ldg_math_complex_absolute_get(const ldg_math_complex_t *val, double *out)
 {
     if (LDG_UNLIKELY(!val)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -110,7 +110,7 @@ uint32_t ldg_math_complex_abs_get(const ldg_math_complex_t *val, double *out)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_complex_arg_get(const ldg_math_complex_t *val, double *out)
+uint32_t ldg_math_complex_argument_get(const ldg_math_complex_t *val, double *out)
 {
     if (LDG_UNLIKELY(!val)) { return LDG_ERR_FUNC_ARG_NULL; }
 

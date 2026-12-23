@@ -45,19 +45,6 @@ static uint32_t progress_cstr_append(uint8_t *out, uint64_t cap, uint64_t *pos, 
     return LDG_ERR_AOK;
 }
 
-static uint32_t progress_utf8_append(uint8_t *out, uint64_t cap, uint64_t *pos, uint32_t cp)
-{
-    uint32_t ret = 0;
-
-    ret = progress_char_append(out, cap, pos, (uint8_t)(0xE0 | (cp >> 12)));
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    ret = progress_char_append(out, cap, pos, (uint8_t)(0x80 | ((cp >> 6) & 0x3F)));
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    return progress_char_append(out, cap, pos, (uint8_t)(0x80 | (cp & 0x3F)));
-}
-
 static uint32_t progress_uint_append(uint8_t *out, uint64_t cap, uint64_t *pos, uint64_t val)
 {
     uint8_t tmp[20] = LDG_ARR_ZERO_INIT;
@@ -198,7 +185,6 @@ static uint32_t progress_bar_append(ldg_sys_progress_t *bar, uint8_t *out, uint6
     uint64_t total_eighth = 0;
     uint64_t filled = 0;
     uint32_t width = 0;
-    uint32_t ascii = 0;
     uint32_t color = 0;
     uint32_t full = 0;
     uint32_t part = 0;
@@ -207,7 +193,6 @@ static uint32_t progress_bar_append(ldg_sys_progress_t *bar, uint8_t *out, uint6
     uint32_t ret = 0;
 
     width = bar->conf.width;
-    ascii = (bar->conf.flags & LDG_SYS_PROGRESS_FLAG_ASCII) ? 1 : 0;
     color = (bar->conf.flags & LDG_SYS_PROGRESS_FLAG_COLOR) ? 1 : 0;
 
     total_eighth = (uint64_t)width * 8;
@@ -226,31 +211,18 @@ static uint32_t progress_bar_append(ldg_sys_progress_t *bar, uint8_t *out, uint6
 
     for (idx = 0; idx < full && drawn < width; idx++)
     {
-        if (ascii) { ret = progress_char_append(out, cap, pos, (uint8_t)'#'); }
-        else { ret = progress_utf8_append(out, cap, pos, 0x2588); }
-
+        ret = progress_char_append(out, cap, pos, (uint8_t)'#');
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         drawn++;
     }
 
-    if (part > 0 && drawn < width)
+    if (part >= 4 && drawn < width)
     {
-        if (ascii) { if (part >= 4)
-            {
-                ret = progress_char_append(out, cap, pos, (uint8_t)'#');
-                if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+        ret = progress_char_append(out, cap, pos, (uint8_t)'#');
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-                drawn++;
-            }
-        }
-        else
-        {
-            ret = progress_utf8_append(out, cap, pos, 0x2590 - part);
-            if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-            drawn++;
-        }
+        drawn++;
     }
 
     if (color)
@@ -271,11 +243,8 @@ static uint32_t progress_bar_append(ldg_sys_progress_t *bar, uint8_t *out, uint6
 static uint32_t progress_spinner_append(ldg_sys_progress_t *bar, uint8_t *out, uint64_t cap, uint64_t *pos)
 {
     const char ascii_frame[4] = { '|', '/', '-', '\\' };
-    const uint32_t braille_frame[10] = { 0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827, 0x2807, 0x280F };
 
-    if (bar->conf.flags & LDG_SYS_PROGRESS_FLAG_ASCII) { return progress_char_append(out, cap, pos, (uint8_t)ascii_frame[bar->spinner_phase % 4]); }
-
-    return progress_utf8_append(out, cap, pos, braille_frame[bar->spinner_phase % 10]);
+    return progress_char_append(out, cap, pos, (uint8_t)ascii_frame[bar->spinner_phase % 4]);
 }
 
 static void progress_rate_update(ldg_sys_progress_t *bar, uint64_t now)

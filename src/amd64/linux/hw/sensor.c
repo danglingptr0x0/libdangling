@@ -6,6 +6,7 @@
 #include <sys/timex.h>
 
 #include <dangling/hw/sensor.h>
+#include <dangling/math/math.h>
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 #include <dangling/mem/secure.h>
@@ -57,17 +58,17 @@
 #define LDG_HW_SENSOR_FMT_VOLTAGE "%s/hwmon%u32/in%u32_input"
 #define LDG_HW_SENSOR_FMT_VOLTAGE_LABEL "%s/hwmon%u32/in%u32_label"
 #define LDG_HW_SENSOR_FMT_CURRENT "%s/hwmon%u32/curr%u32_input"
-#define LDG_HW_SENSOR_FMT_POWER "%s/hwmon%u32/power%u32_input"
+#define LDG_HW_SENSOR_FMT_PWR "%s/hwmon%u32/power%u32_input"
 #define LDG_HW_SENSOR_FMT_FAN "%s/hwmon%u32/fan%u32_input"
 #define LDG_HW_SENSOR_FMT_PWM "%s/hwmon%u32/pwm%u32"
 #define LDG_HW_SENSOR_FMT_ZONE "%s/thermal_zone%u32/temp"
 #define LDG_HW_SENSOR_FMT_ZONE_KIND "%s/thermal_zone%u32/type"
 #define LDG_HW_SENSOR_FMT_FREQ "%s/cpu%u32/cpufreq/scaling_cur_freq"
 #define LDG_HW_SENSOR_FMT_RAPL_NAME "%s/intel-rapl/intel-rapl:%u32/name"
-#define LDG_HW_SENSOR_FMT_RAPL_POWER "%s/intel-rapl/intel-rapl:%u32/power_uw"
+#define LDG_HW_SENSOR_FMT_RAPL_PWR "%s/intel-rapl/intel-rapl:%u32/power_uw"
 
 #define LDG_HW_SENSOR_NEEDLE_CORE "core"
-#define LDG_HW_SENSOR_NEEDLE_PACKAGE "package"
+#define LDG_HW_SENSOR_NEEDLE_PKG "package"
 #define LDG_HW_SENSOR_NEEDLE_TDIE "tdie"
 #define LDG_HW_SENSOR_NEEDLE_TCTL "tctl"
 #define LDG_HW_SENSOR_NEEDLE_VCORE "vcore"
@@ -252,37 +253,37 @@ static hw_sensor_chip_t hw_sensor_chip_classify(const char *chip)
     return HW_SENSOR_CHIP_BOARD;
 }
 
-static void hw_sensor_temperature_place(ldg_hw_sensor_t *out, hw_sensor_chip_t chip, const char *label, uint32_t millikelvin)
+static void hw_sensor_temp_place(ldg_hw_sensor_t *out, hw_sensor_chip_t chip, const char *label, uint32_t millikelvin)
 {
     if (hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_DIMM) == LDG_TRUTH_TRUE)
     {
-        if (out->dimm_temperature == LDG_HW_SENSOR_ABSENT) { out->dimm_temperature = millikelvin; }
+        if (out->dimm_temp == LDG_HW_SENSOR_ABSENT) { out->dimm_temp = millikelvin; }
 
         return;
     }
 
     if (chip == HW_SENSOR_CHIP_GPU)
     {
-        if (out->gpu_temperature == LDG_HW_SENSOR_ABSENT) { out->gpu_temperature = millikelvin; }
+        if (out->gpu_temp == LDG_HW_SENSOR_ABSENT) { out->gpu_temp = millikelvin; }
 
         return;
     }
 
     if (chip == HW_SENSOR_CHIP_CPU)
     {
-        if (out->cpu_temperature == LDG_HW_SENSOR_ABSENT) { out->cpu_temperature = millikelvin; }
+        if (out->cpu_temp == LDG_HW_SENSOR_ABSENT) { out->cpu_temp = millikelvin; }
 
         return;
     }
 
-    if (hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_PACKAGE) == LDG_TRUTH_TRUE || hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_TDIE) == LDG_TRUTH_TRUE || hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_TCTL) == LDG_TRUTH_TRUE)
+    if (hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_PKG) == LDG_TRUTH_TRUE || hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_TDIE) == LDG_TRUTH_TRUE || hw_sensor_label_has(label, LDG_HW_SENSOR_NEEDLE_TCTL) == LDG_TRUTH_TRUE)
     {
-        if (out->cpu_temperature == LDG_HW_SENSOR_ABSENT) { out->cpu_temperature = millikelvin; }
+        if (out->cpu_temp == LDG_HW_SENSOR_ABSENT) { out->cpu_temp = millikelvin; }
 
         return;
     }
 
-    if (out->board_temperature == LDG_HW_SENSOR_ABSENT) { out->board_temperature = millikelvin; }
+    if (out->board_temp == LDG_HW_SENSOR_ABSENT) { out->board_temp = millikelvin; }
 }
 
 static void hw_sensor_voltage_place(ldg_hw_sensor_t *out, hw_sensor_chip_t chip, const char *label, uint32_t millivolt)
@@ -334,12 +335,12 @@ static void hw_sensor_hwmon_collect(ldg_hw_sensor_t *out, uint32_t mask)
 
         for (input_idx = LDG_HW_SENSOR_INPUT_FIRST; input_idx < LDG_HW_SENSOR_INPUT_MAX; input_idx++)
         {
-            if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_TEMPERATURE) != 0) { if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_TEMP, LDG_HW_SENSOR_PATH_HWMON, hwmon_idx, input_idx) == LDG_ERR_AOK && hw_sensor_sysfs_int_rd(path, &raw) == LDG_ERR_AOK)
+            if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_TEMP) != 0) { if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_TEMP, LDG_HW_SENSOR_PATH_HWMON, hwmon_idx, input_idx) == LDG_ERR_AOK && hw_sensor_sysfs_int_rd(path, &raw) == LDG_ERR_AOK)
                 {
                     label[LDG_HW_SENSOR_IDX_FIRST] = LDG_HW_SENSOR_TERM;
                     if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_TEMP_LABEL, LDG_HW_SENSOR_PATH_HWMON, hwmon_idx, input_idx) == LDG_ERR_AOK) { hw_sensor_sysfs_rd(path, label, sizeof(label)); }
 
-                    if (hw_sensor_millikelvin_get(raw, &converted) == LDG_ERR_AOK) { hw_sensor_temperature_place(out, chip, label, converted); }
+                    if (hw_sensor_millikelvin_get(raw, &converted) == LDG_ERR_AOK) { hw_sensor_temp_place(out, chip, label, converted); }
                 }
             }
 
@@ -355,11 +356,11 @@ static void hw_sensor_hwmon_collect(ldg_hw_sensor_t *out, uint32_t mask)
             if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_CURRENT) != 0) { if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_CURRENT, LDG_HW_SENSOR_PATH_HWMON, hwmon_idx, input_idx) == LDG_ERR_AOK && hw_sensor_sysfs_int_rd(path, &raw) == LDG_ERR_AOK && raw >= 0) { if (chip == HW_SENSOR_CHIP_GPU) { if (out->gpu_current == LDG_HW_SENSOR_ABSENT) { out->gpu_current = (uint32_t)raw; } }
                     else if (out->core_current == LDG_HW_SENSOR_ABSENT) { out->core_current = (uint32_t)raw; } } }
 
-            if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_POWER) != 0) { if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_POWER, LDG_HW_SENSOR_PATH_HWMON, hwmon_idx, input_idx) == LDG_ERR_AOK && hw_sensor_sysfs_int_rd(path, &raw) == LDG_ERR_AOK && raw >= 0)
+            if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_PWR) != 0) { if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_PWR, LDG_HW_SENSOR_PATH_HWMON, hwmon_idx, input_idx) == LDG_ERR_AOK && hw_sensor_sysfs_int_rd(path, &raw) == LDG_ERR_AOK && raw >= 0)
                 {
                     converted = (uint32_t)(raw / LDG_HW_SENSOR_MICROWATT_PER_MILLIWATT);
-                    if (chip == HW_SENSOR_CHIP_GPU) { if (out->gpu_power == LDG_HW_SENSOR_ABSENT) { out->gpu_power = converted; } }
-                    else if (out->package_power == LDG_HW_SENSOR_ABSENT) { out->package_power = converted; }
+                    if (chip == HW_SENSOR_CHIP_GPU) { if (out->gpu_pwr == LDG_HW_SENSOR_ABSENT) { out->gpu_pwr = converted; } }
+                    else if (out->pkg_pwr == LDG_HW_SENSOR_ABSENT) { out->pkg_pwr = converted; }
                 }
             }
 
@@ -399,8 +400,8 @@ static void hw_sensor_thermal_collect(ldg_hw_sensor_t *out)
 
         if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_ZONE_KIND, LDG_HW_SENSOR_PATH_THERMAL, zone_idx) == LDG_ERR_AOK) { hw_sensor_sysfs_rd(path, kind, sizeof(kind)); }
 
-        if (hw_sensor_label_has(kind, LDG_HW_SENSOR_NEEDLE_CORE) == LDG_TRUTH_TRUE || hw_sensor_label_has(kind, LDG_HW_SENSOR_NEEDLE_PACKAGE) == LDG_TRUTH_TRUE) { if (out->cpu_temperature == LDG_HW_SENSOR_ABSENT) { out->cpu_temperature = converted; } }
-        else if (out->board_temperature == LDG_HW_SENSOR_ABSENT) { out->board_temperature = converted; }
+        if (hw_sensor_label_has(kind, LDG_HW_SENSOR_NEEDLE_CORE) == LDG_TRUTH_TRUE || hw_sensor_label_has(kind, LDG_HW_SENSOR_NEEDLE_PKG) == LDG_TRUTH_TRUE) { if (out->cpu_temp == LDG_HW_SENSOR_ABSENT) { out->cpu_temp = converted; } }
+        else if (out->board_temp == LDG_HW_SENSOR_ABSENT) { out->board_temp = converted; }
     }
 }
 
@@ -438,16 +439,16 @@ static void hw_sensor_rapl_collect(ldg_hw_sensor_t *out)
 
         if (hw_sensor_sysfs_rd(path, name, sizeof(name)) != LDG_ERR_AOK) { continue; }
 
-        if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_RAPL_POWER, LDG_HW_SENSOR_PATH_RAPL, rapl_idx) != LDG_ERR_AOK) { continue; }
+        if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_HW_SENSOR_FMT_RAPL_PWR, LDG_HW_SENSOR_PATH_RAPL, rapl_idx) != LDG_ERR_AOK) { continue; }
 
         if (hw_sensor_sysfs_int_rd(path, &raw) != LDG_ERR_AOK || raw < 0) { continue; }
 
-        if (hw_sensor_label_has(name, LDG_HW_SENSOR_NEEDLE_DRAM) == LDG_TRUTH_TRUE) { if (out->dimm_power == LDG_HW_SENSOR_ABSENT) { out->dimm_power = (uint32_t)(raw / LDG_HW_SENSOR_MICROWATT_PER_MILLIWATT); } }
-        else if (out->package_power == LDG_HW_SENSOR_ABSENT) { out->package_power = (uint32_t)(raw / LDG_HW_SENSOR_MICROWATT_PER_MILLIWATT); }
+        if (hw_sensor_label_has(name, LDG_HW_SENSOR_NEEDLE_DRAM) == LDG_TRUTH_TRUE) { if (out->dimm_pwr == LDG_HW_SENSOR_ABSENT) { out->dimm_pwr = (uint32_t)(raw / LDG_HW_SENSOR_MICROWATT_PER_MILLIWATT); } }
+        else if (out->pkg_pwr == LDG_HW_SENSOR_ABSENT) { out->pkg_pwr = (uint32_t)(raw / LDG_HW_SENSOR_MICROWATT_PER_MILLIWATT); }
     }
 }
 
-static void hw_sensor_clock_collect(ldg_hw_sensor_t *out)
+static void hw_sensor_clk_collect(ldg_hw_sensor_t *out)
 {
     struct timex trim = LDG_STRUCT_ZERO_INIT;
     struct timespec spec = LDG_STRUCT_ZERO_INIT;
@@ -464,7 +465,7 @@ static void hw_sensor_clock_collect(ldg_hw_sensor_t *out)
     uint32_t idx = 0;
     uint32_t taken = 0;
 
-    if (adjtimex(&trim) >= 0) { out->clock_drift = (double)trim.freq / LDG_HW_SENSOR_TIMEX_FREQ_SHIFT; }
+    if (adjtimex(&trim) >= 0) { out->clk_drift = (double)trim.freq / LDG_HW_SENSOR_TIMEX_FREQ_SHIFT; }
 
     for (idx = LDG_HW_SENSOR_IDX_FIRST; idx < LDG_HW_SENSOR_JITTER_SAMPLE_MAX; idx++)
     {
@@ -474,7 +475,7 @@ static void hw_sensor_clock_collect(ldg_hw_sensor_t *out)
 
         mono_open = (uint64_t)spec.tv_sec * LDG_NS_PER_SEC + (uint64_t)spec.tv_nsec;
 
-        LDG_BARRIER;
+        ldg_fence_ret();
 
         do
         {
@@ -512,7 +513,7 @@ static void hw_sensor_clock_collect(ldg_hw_sensor_t *out)
 
     variance = variance / (double)taken;
 
-    out->clock_jitter = __builtin_sqrt(variance) / mean * LDG_HW_SENSOR_PPB_SCALE;
+    out->clk_jitter = ldg_math_sqrt_get(variance) / mean * LDG_HW_SENSOR_PPB_SCALE;
 }
 
 static void hw_sensor_absent_set(ldg_hw_sensor_t *out)
@@ -520,14 +521,14 @@ static void hw_sensor_absent_set(ldg_hw_sensor_t *out)
     uint32_t idx = 0;
 
     out->stamp = 0;
-    out->clock_drift = 0.0;
-    out->clock_jitter = 0.0;
+    out->clk_drift = 0.0;
+    out->clk_jitter = 0.0;
     out->audio_drift = 0.0;
 
-    out->cpu_temperature = LDG_HW_SENSOR_ABSENT;
-    out->board_temperature = LDG_HW_SENSOR_ABSENT;
-    out->dimm_temperature = LDG_HW_SENSOR_ABSENT;
-    out->gpu_temperature = LDG_HW_SENSOR_ABSENT;
+    out->cpu_temp = LDG_HW_SENSOR_ABSENT;
+    out->board_temp = LDG_HW_SENSOR_ABSENT;
+    out->dimm_temp = LDG_HW_SENSOR_ABSENT;
+    out->gpu_temp = LDG_HW_SENSOR_ABSENT;
 
     out->core_voltage = LDG_HW_SENSOR_ABSENT;
     out->board_voltage = LDG_HW_SENSOR_ABSENT;
@@ -537,9 +538,9 @@ static void hw_sensor_absent_set(ldg_hw_sensor_t *out)
     out->core_current = LDG_HW_SENSOR_ABSENT;
     out->gpu_current = LDG_HW_SENSOR_ABSENT;
 
-    out->package_power = LDG_HW_SENSOR_ABSENT;
-    out->dimm_power = LDG_HW_SENSOR_ABSENT;
-    out->gpu_power = LDG_HW_SENSOR_ABSENT;
+    out->pkg_pwr = LDG_HW_SENSOR_ABSENT;
+    out->dimm_pwr = LDG_HW_SENSOR_ABSENT;
+    out->gpu_pwr = LDG_HW_SENSOR_ABSENT;
 
     out->mic_noise_floor = LDG_HW_SENSOR_ABSENT;
     out->fan_cunt = 0;
@@ -558,19 +559,19 @@ static uint32_t hw_sensor_avail_derive(const ldg_hw_sensor_t *sample)
 {
     uint32_t avail = LDG_HW_SENSOR_GROUP_NONE;
 
-    if (sample->cpu_temperature != LDG_HW_SENSOR_ABSENT || sample->board_temperature != LDG_HW_SENSOR_ABSENT || sample->dimm_temperature != LDG_HW_SENSOR_ABSENT || sample->gpu_temperature != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_TEMPERATURE; }
+    if (sample->cpu_temp != LDG_HW_SENSOR_ABSENT || sample->board_temp != LDG_HW_SENSOR_ABSENT || sample->dimm_temp != LDG_HW_SENSOR_ABSENT || sample->gpu_temp != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_TEMP; }
 
     if (sample->core_voltage != LDG_HW_SENSOR_ABSENT || sample->board_voltage != LDG_HW_SENSOR_ABSENT || sample->dimm_voltage != LDG_HW_SENSOR_ABSENT || sample->gpu_voltage != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_VOLTAGE; }
 
     if (sample->core_current != LDG_HW_SENSOR_ABSENT || sample->gpu_current != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_CURRENT; }
 
-    if (sample->package_power != LDG_HW_SENSOR_ABSENT || sample->dimm_power != LDG_HW_SENSOR_ABSENT || sample->gpu_power != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_POWER; }
+    if (sample->pkg_pwr != LDG_HW_SENSOR_ABSENT || sample->dimm_pwr != LDG_HW_SENSOR_ABSENT || sample->gpu_pwr != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_PWR; }
 
     if (sample->fan_cunt > 0) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_FAN; }
 
     if (sample->core_cunt > 0) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_FREQ; }
 
-    if (sample->clock_jitter > 0.0) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_CLOCK; }
+    if (sample->clk_jitter > 0.0) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_CLK; }
 
     if (sample->mic_noise_floor != LDG_HW_SENSOR_ABSENT) { avail |= (uint32_t)LDG_HW_SENSOR_GROUP_AUDIO; }
 
@@ -585,7 +586,7 @@ uint32_t ldg_hw_sensor_sample_get(ldg_hw_sensor_t *out)
 
     hw_sensor_absent_set(out);
 
-    mask = LDG_RD_ONCE(g_hw_sensor.mask);
+    mask = ldg_atomic_uint32_ld_get(&g_hw_sensor.mask);
 
     if (mask == LDG_HW_SENSOR_GROUP_NONE) { mask = (uint32_t)LDG_HW_SENSOR_GROUP_ALL; }
 
@@ -593,15 +594,15 @@ uint32_t ldg_hw_sensor_sample_get(ldg_hw_sensor_t *out)
 
     hw_sensor_hwmon_collect(out, mask);
 
-    if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_TEMPERATURE) != 0) { hw_sensor_thermal_collect(out); }
+    if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_TEMP) != 0) { hw_sensor_thermal_collect(out); }
 
     if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_FREQ) != 0) { hw_sensor_freq_collect(out); }
 
-    if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_POWER) != 0) { hw_sensor_rapl_collect(out); }
+    if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_PWR) != 0) { hw_sensor_rapl_collect(out); }
 
-    if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_CLOCK) != 0) { hw_sensor_clock_collect(out); }
+    if ((mask & (uint32_t)LDG_HW_SENSOR_GROUP_CLK) != 0) { hw_sensor_clk_collect(out); }
 
-    LDG_WR_ONCE(g_hw_sensor.avail, hw_sensor_avail_derive(out));
+    ldg_atomic_uint32_st_set(&g_hw_sensor.avail, hw_sensor_avail_derive(out));
 
     return LDG_ERR_AOK;
 }
@@ -610,12 +611,12 @@ static void* hw_sensor_sampler_enter(void *arg)
 {
     struct timespec nap = LDG_STRUCT_ZERO_INIT;
     ldg_hw_sensor_t sample = LDG_STRUCT_ZERO_INIT;
-    int64_t nap_nsec = 0;
+    int64_t nap_ns = 0;
     uint32_t period = 0;
 
     if (LDG_UNLIKELY(!arg)) { return 0x0; }
 
-    while (LDG_RD_ONCE(g_hw_sensor.running) == LDG_TRUTH_TRUE)
+    while (ldg_atomic_uint8_ld_get(&g_hw_sensor.running) == LDG_TRUTH_TRUE)
     {
         if (ldg_hw_sensor_sample_get(&sample) == LDG_ERR_AOK)
         {
@@ -633,12 +634,12 @@ static void* hw_sensor_sampler_enter(void *arg)
             }
         }
 
-        period = LDG_RD_ONCE(g_hw_sensor.period);
+        period = ldg_atomic_uint32_ld_get(&g_hw_sensor.period);
 
-        nap_nsec = (int64_t)((period % LDG_MS_PER_SEC) * LDG_NS_PER_MS);
+        nap_ns = (int64_t)((period % LDG_MS_PER_SEC) * LDG_NS_PER_MS);
 
         nap.tv_sec = (time_t)(period / LDG_MS_PER_SEC);
-        nap.tv_nsec = nap_nsec;
+        nap.tv_nsec = nap_ns;
 
         if (nanosleep(&nap, 0x0) != 0) { continue; }
     }
@@ -680,7 +681,7 @@ uint32_t ldg_hw_sensor_shutdown(void)
 {
     if (g_hw_sensor.is_init != LDG_TRUTH_TRUE) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_RD_ONCE(g_hw_sensor.running) == LDG_TRUTH_TRUE) { if (ldg_hw_sensor_sampler_stop() != LDG_ERR_AOK) { LDG_ERRLOG_WARN("hw: sensor sampler stop failed during shutdown"); } }
+    if (ldg_atomic_uint8_ld_get(&g_hw_sensor.running) == LDG_TRUTH_TRUE) { if (ldg_hw_sensor_sampler_stop() != LDG_ERR_AOK) { LDG_ERRLOG_WARN("hw: sensor sampler stop failed during shutdown"); } }
 
     if (ldg_spsc_shutdown(&g_hw_sensor.ring) != LDG_ERR_AOK) { LDG_ERRLOG_WARN("hw: sensor ring shutdown failed"); }
 
@@ -695,7 +696,7 @@ uint32_t ldg_hw_sensor_group_set(uint32_t mask)
 {
     if (LDG_UNLIKELY(mask == LDG_HW_SENSOR_GROUP_NONE || (mask & ~(uint32_t)LDG_HW_SENSOR_GROUP_ALL) != 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    LDG_WR_ONCE(g_hw_sensor.mask, mask);
+    ldg_atomic_uint32_st_set(&g_hw_sensor.mask, mask);
 
     return LDG_ERR_AOK;
 }
@@ -704,7 +705,7 @@ uint32_t ldg_hw_sensor_group_get(uint32_t *out)
 {
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    *out = LDG_RD_ONCE(g_hw_sensor.mask);
+    *out = ldg_atomic_uint32_ld_get(&g_hw_sensor.mask);
 
     return LDG_ERR_AOK;
 }
@@ -718,13 +719,13 @@ uint32_t ldg_hw_sensor_group_avail_get(uint32_t *out)
 
     *out = LDG_HW_SENSOR_GROUP_NONE;
 
-    if (LDG_RD_ONCE(g_hw_sensor.avail) == LDG_HW_SENSOR_GROUP_NONE)
+    if (ldg_atomic_uint32_ld_get(&g_hw_sensor.avail) == LDG_HW_SENSOR_GROUP_NONE)
     {
         ret = ldg_hw_sensor_sample_get(&probe);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    *out = LDG_RD_ONCE(g_hw_sensor.avail);
+    *out = ldg_atomic_uint32_ld_get(&g_hw_sensor.avail);
 
     return LDG_ERR_AOK;
 }
@@ -739,20 +740,20 @@ uint32_t ldg_hw_sensor_sampler_start(uint32_t period)
 
     if (LDG_UNLIKELY(period < LDG_HW_SENSOR_PERIOD_MIN_MS)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_RD_ONCE(g_hw_sensor.running) == LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
+    if (ldg_atomic_uint8_ld_get(&g_hw_sensor.running) == LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
 
-    LDG_WR_ONCE(g_hw_sensor.period, period);
-    LDG_WR_ONCE(g_hw_sensor.running, LDG_TRUTH_TRUE);
+    ldg_atomic_uint32_st_set(&g_hw_sensor.period, period);
+    ldg_atomic_uint8_st_set(&g_hw_sensor.running, LDG_TRUTH_TRUE);
 
     if (LDG_UNLIKELY(pthread_create(&handle, 0x0, hw_sensor_sampler_enter, &g_hw_sensor) != 0))
     {
-        LDG_WR_ONCE(g_hw_sensor.running, LDG_TRUTH_FALSE);
+        ldg_atomic_uint8_st_set(&g_hw_sensor.running, LDG_TRUTH_FALSE);
         return LDG_ERR_BUSY;
     }
 
     if (LDG_UNLIKELY(memcpy(&g_hw_sensor.thread, &handle, sizeof(pthread_t)) != &g_hw_sensor.thread))
     {
-        LDG_WR_ONCE(g_hw_sensor.running, LDG_TRUTH_FALSE);
+        ldg_atomic_uint8_st_set(&g_hw_sensor.running, LDG_TRUTH_FALSE);
         return LDG_ERR_MEM_BAD;
     }
 
@@ -763,9 +764,9 @@ uint32_t ldg_hw_sensor_sampler_stop(void)
 {
     pthread_t handle = LDG_STRUCT_ZERO_INIT;
 
-    if (LDG_RD_ONCE(g_hw_sensor.running) != LDG_TRUTH_TRUE) { return LDG_ERR_NOT_INIT; }
+    if (ldg_atomic_uint8_ld_get(&g_hw_sensor.running) != LDG_TRUTH_TRUE) { return LDG_ERR_NOT_INIT; }
 
-    LDG_WR_ONCE(g_hw_sensor.running, LDG_TRUTH_FALSE);
+    ldg_atomic_uint8_st_set(&g_hw_sensor.running, LDG_TRUTH_FALSE);
 
     if (LDG_UNLIKELY(memcpy(&handle, &g_hw_sensor.thread, sizeof(pthread_t)) != &handle)) { return LDG_ERR_MEM_BAD; }
 
@@ -830,7 +831,7 @@ uint8_t ldg_hw_sensor_sampling_is(void)
 
     if (g_hw_sensor.is_init != LDG_TRUTH_TRUE) { return LDG_ERR_NOT_INIT; }
 
-    res = (LDG_RD_ONCE(g_hw_sensor.running) == LDG_TRUTH_TRUE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+    res = (ldg_atomic_uint8_ld_get(&g_hw_sensor.running) == LDG_TRUTH_TRUE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
     return res;
 }

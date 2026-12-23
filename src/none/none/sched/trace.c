@@ -2,6 +2,7 @@
 #include <dangling/sched/trace.h>
 #include <dangling/mem/alloc.h>
 #include <dangling/arch/fence.h>
+#include <dangling/arch/cpu.h>
 #include <dangling/arch/atomic.h>
 #include <dangling/time/time.h>
 #include <dangling/core/err.h>
@@ -16,9 +17,9 @@ static uint32_t sched_trace_ring_lock(ldg_sched_trace_ring_t *ring)
     for (spin = 0; spin < LDG_SCHED_TRACE_LOCK_SPIN_MAX; spin++)
     {
         expected = LDG_SCHED_TRACE_LOCK_FREE;
-        if (LDG_CAS(&ring->lock, &expected, LDG_SCHED_TRACE_LOCK_HELD)) { return LDG_ERR_AOK; }
+        if (ldg_atomic_uint32_cas_is(&ring->lock, &expected, LDG_SCHED_TRACE_LOCK_HELD) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-        LDG_PAUSE;
+        ldg_cpu_spin();
     }
 
     return LDG_ERR_BUSY;
@@ -45,22 +46,26 @@ LDG_EXPORT uint32_t ldg_sched_trace_init(ldg_sched_trace_ring_t *ring)
     ring->entries = (ldg_sched_trace_entry_t *)tmp;
     ring->cap = LDG_SCHED_TRACE_ENTRY_CUNT;
     ring->hd = 0;
-    ring->is_init = LDG_TRUTH_TRUE;
 
-    LDG_SMP_WMB();
+    ldg_fence_ret();
+
+    ldg_atomic_uint8_st_set(&ring->is_init, LDG_TRUTH_TRUE);
 
     return LDG_ERR_AOK;
 }
 
 LDG_EXPORT uint32_t ldg_sched_trace_shutdown(ldg_sched_trace_ring_t *ring)
 {
+    uint32_t ret = 0;
+
     if (LDG_UNLIKELY(!ring)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_AOK; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&ring->is_init) != LDG_TRUTH_TRUE)) { return LDG_ERR_AOK; }
 
-    ring->is_init = LDG_TRUTH_FALSE;
+    ret = sched_trace_ring_lock(ring);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    LDG_SMP_MB();
+    ldg_atomic_uint8_st_set(&ring->is_init, LDG_TRUTH_FALSE);
 
     if (ring->entries)
     {
@@ -71,6 +76,8 @@ LDG_EXPORT uint32_t ldg_sched_trace_shutdown(ldg_sched_trace_ring_t *ring)
     ring->hd = 0;
     ring->tl = 0;
     ring->cap = 0;
+
+    ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -83,10 +90,16 @@ LDG_EXPORT uint32_t ldg_sched_trace_push(ldg_sched_trace_ring_t *ring, ldg_sched
 
     if (LDG_UNLIKELY(!ring)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE || !ring->entries)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&ring->is_init) != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     ret = sched_trace_ring_lock(ring);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE || !ring->entries || ring->cap == 0))
+    {
+        ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+        return LDG_ERR_NOT_INIT;
+    }
 
     idx = ring->hd;
     entry = &ring->entries[idx % ring->cap];
@@ -98,7 +111,7 @@ LDG_EXPORT uint32_t ldg_sched_trace_push(ldg_sched_trace_ring_t *ring, ldg_sched
 
     ring->hd = idx + LDG_SCHED_TRACE_STEP;
 
-    LDG_ST_RELEASE(ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -113,10 +126,16 @@ LDG_EXPORT uint32_t ldg_sched_trace_pop(ldg_sched_trace_ring_t *ring, ldg_sched_
 
     if (LDG_UNLIKELY(!ring || !entry)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&ring->is_init) != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     ret = sched_trace_ring_lock(ring);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE || !ring->entries || ring->cap == 0))
+    {
+        ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+        return LDG_ERR_NOT_INIT;
+    }
 
     hd = ring->hd;
     tail = ring->tl;
@@ -127,7 +146,7 @@ LDG_EXPORT uint32_t ldg_sched_trace_pop(ldg_sched_trace_ring_t *ring, ldg_sched_
 
     if (cunt == 0)
     {
-        LDG_ST_RELEASE(ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
         return LDG_ERR_EMPTY;
     }
 
@@ -140,7 +159,7 @@ LDG_EXPORT uint32_t ldg_sched_trace_pop(ldg_sched_trace_ring_t *ring, ldg_sched_
 
     ring->tl = tail + LDG_SCHED_TRACE_STEP;
 
-    LDG_ST_RELEASE(ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -152,8 +171,8 @@ LDG_EXPORT uint64_t ldg_sched_trace_cunt_get(ldg_sched_trace_ring_t *ring)
 
     if (LDG_UNLIKELY(!ring || ring->is_init != LDG_TRUTH_TRUE)) { return UINT64_MAX; }
 
-    hd = LDG_RD_ONCE(ring->hd);
-    tail = LDG_RD_ONCE(ring->tl);
+    hd = ldg_atomic_uint64_ld_get(&ring->hd);
+    tail = ldg_atomic_uint64_ld_get(&ring->tl);
 
     if (hd - tail > ring->cap) { return ring->cap; }
 
@@ -166,15 +185,21 @@ LDG_EXPORT uint32_t ldg_sched_trace_clear(ldg_sched_trace_ring_t *ring)
 
     if (LDG_UNLIKELY(!ring)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&ring->is_init) != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
     ret = sched_trace_ring_lock(ring);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
+    if (LDG_UNLIKELY(ring->is_init != LDG_TRUTH_TRUE))
+    {
+        ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+        return LDG_ERR_NOT_INIT;
+    }
+
     ring->hd = 0;
     ring->tl = 0;
 
-    LDG_ST_RELEASE(ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&ring->lock, LDG_SCHED_TRACE_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }

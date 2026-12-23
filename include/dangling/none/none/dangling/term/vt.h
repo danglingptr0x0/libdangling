@@ -17,13 +17,13 @@
 #define LDG_TERM_VT_KB_STACK_MAX 16
 #define LDG_TERM_VT_KB_SCREEN_CUNT 2
 #define LDG_TERM_VT_SIXEL_REG_MAX 256
-#define LDG_TERM_VT_SIXEL_ARG_MAX 5
+#define LDG_TERM_VT_SIXEL_ARGUMENT_MAX 5
 
 #define LDG_TERM_VT_KB_DISAMBIGUATE 0x1
 #define LDG_TERM_VT_KB_EVENT_TYPE 0x2
 #define LDG_TERM_VT_KB_ALT_KEY 0x4
 #define LDG_TERM_VT_KB_ALL_ESC 0x8
-#define LDG_TERM_VT_KB_TEXT 0x10
+#define LDG_TERM_VT_KB_TXT 0x10
 #define LDG_TERM_VT_CH_NONE UINT8_MAX
 
 #define LDG_TERM_MOD_NONE 0x0
@@ -37,7 +37,7 @@
 #define LDG_TERM_MOD_NUM 0x80
 #define LDG_TERM_MOD_MASK 0xFF
 
-#define LDG_TERM_KEY_TEXT_MAX 8
+#define LDG_TERM_KEY_TXT_MAX 8
 
 typedef enum ldg_term_vt_state
 {
@@ -81,7 +81,7 @@ typedef enum ldg_term_vt_mode
     LDG_TERM_VT_MODE_FOCUS = 0x10,
     LDG_TERM_VT_MODE_PASTE_BRACKET = 0x20,
     LDG_TERM_VT_MODE_MOUSE_NORMAL = 0x40,
-    LDG_TERM_VT_MODE_MOUSE_BUTTON = 0x80,
+    LDG_TERM_VT_MODE_MOUSE_BTN = 0x80,
     LDG_TERM_VT_MODE_MOUSE_ANY = 0x100,
     LDG_TERM_VT_MODE_MOUSE_SGR = 0x200,
     LDG_TERM_VT_MODE_COLM = 0x400,
@@ -111,7 +111,7 @@ typedef struct ldg_term_mouse_event
     uint32_t col;
     uint32_t row;
     uint32_t mods;
-    uint8_t button;
+    uint8_t btn;
     uint8_t kind;
     uint8_t pudding[2];
 } ldg_term_mouse_event_t;
@@ -160,8 +160,8 @@ typedef struct ldg_term_key_event
     uint32_t shifted;
     uint32_t base;
     uint32_t mods;
-    uint32_t text[LDG_TERM_KEY_TEXT_MAX];
-    uint32_t text_cunt;
+    uint32_t txt[LDG_TERM_KEY_TXT_MAX];
+    uint32_t txt_cunt;
     uint8_t key;
     uint8_t kind;
     uint8_t pudding[2];
@@ -170,8 +170,8 @@ typedef struct ldg_term_key_event
 typedef struct ldg_term_vt_sixel
 {
     uint8_t reg[LDG_TERM_VT_SIXEL_REG_MAX][LDG_TERM_RGB_CUNT];
-    uint32_t arg[LDG_TERM_VT_SIXEL_ARG_MAX];
-    uint32_t arg_cunt;
+    uint32_t arg[LDG_TERM_VT_SIXEL_ARGUMENT_MAX];
+    uint32_t argument_cunt;
     uint32_t width;
     uint32_t height;
     uint32_t col;
@@ -226,8 +226,8 @@ typedef struct ldg_term_vt
     uint32_t cell_px_width;
     uint32_t cell_px_height;
     ldg_term_vt_sixel_t sixel;
-    uint64_t unhandled_lo;
-    uint64_t unhandled_hi;
+    uint64_t unhandled_low;
+    uint64_t unhandled_high;
     uint8_t last_ch;
     uint8_t cursor_shape;
     uint8_t priv;
@@ -243,7 +243,7 @@ LDG_EXPORT uint32_t ldg_term_vt_cell_px_set(ldg_term_vt_t *vt, uint32_t width, u
 LDG_EXPORT uint32_t ldg_term_vt_feed(ldg_term_vt_t *vt, const ldg_byte_t *buff, uint64_t len);
 LDG_EXPORT uint32_t ldg_term_vt_title_get(const ldg_term_vt_t *vt, char *out, uint64_t cap);
 LDG_EXPORT uint32_t ldg_term_vt_clipboard_get(ldg_term_vt_t *vt, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
-LDG_EXPORT uint32_t ldg_term_clipboard_encode(const ldg_byte_t *text, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
+LDG_EXPORT uint32_t ldg_term_clipboard_encode(const ldg_byte_t *txt, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
 LDG_EXPORT uint32_t ldg_term_vt_reply_drain(ldg_term_vt_t *vt, ldg_byte_t *buff, uint64_t cap, uint64_t *out_len);
 LDG_EXPORT uint32_t ldg_term_vt_mode_get(const ldg_term_vt_t *vt, uint32_t *out);
 LDG_EXPORT uint32_t ldg_term_vt_cursor_shape_get(const ldg_term_vt_t *vt, uint8_t *out);
@@ -251,7 +251,7 @@ LDG_EXPORT uint32_t ldg_term_vt_unhandled_get(const ldg_term_vt_t *vt, ldg_byte_
 LDG_EXPORT uint32_t ldg_term_key_encode(const ldg_term_vt_t *vt, const ldg_term_key_event_t *event, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
 LDG_EXPORT uint32_t ldg_term_mouse_encode(const ldg_term_vt_t *vt, const ldg_term_mouse_event_t *event, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
 LDG_EXPORT uint32_t ldg_term_resize_encode(const ldg_term_vt_t *vt, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
-LDG_EXPORT uint32_t ldg_term_paste_encode(const ldg_term_vt_t *vt, const ldg_byte_t *text, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
+LDG_EXPORT uint32_t ldg_term_paste_encode(const ldg_term_vt_t *vt, const ldg_byte_t *txt, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
 LDG_EXPORT uint32_t ldg_term_focus_encode(const ldg_term_vt_t *vt, uint8_t focused, ldg_byte_t *out, uint64_t cap, uint64_t *out_len);
 
 #endif

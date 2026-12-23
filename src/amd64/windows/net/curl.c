@@ -17,7 +17,7 @@
 typedef struct ldg_net_curl_hdr_node
 {
     struct ldg_net_curl_hdr_node *next;
-    char *text;
+    char *txt;
 } ldg_net_curl_hdr_node_t;
 
 static uint32_t resp_grow_append(ldg_net_curl_resp_t *resp, const void *contents, uint64_t size_real)
@@ -103,7 +103,7 @@ static uint32_t hdr_arr_to_wide(void *hdr_arr, wchar_t **out, uint32_t *wide_len
     ldg_net_curl_hdr_node_t *node = 0x0;
     uint64_t total = 0;
     uint64_t pos = 0;
-    uint64_t text_len = 0;
+    uint64_t txt_len = 0;
     void *tmp = 0x0;
     char *joined = 0x0;
     uint32_t ret = 0;
@@ -116,7 +116,7 @@ static uint32_t hdr_arr_to_wide(void *hdr_arr, wchar_t **out, uint32_t *wide_len
     node = (ldg_net_curl_hdr_node_t *)hdr_arr;
     while (node)
     {
-        total += (uint64_t)strlen(node->text) + 2;
+        total += (uint64_t)strlen(node->txt) + 2;
         node = node->next;
     }
 
@@ -130,16 +130,16 @@ static uint32_t hdr_arr_to_wide(void *hdr_arr, wchar_t **out, uint32_t *wide_len
     node = (ldg_net_curl_hdr_node_t *)hdr_arr;
     while (node)
     {
-        text_len = (uint64_t)strlen(node->text);
-        if (text_len > 0)
+        txt_len = (uint64_t)strlen(node->txt);
+        if (txt_len > 0)
         {
-            if (LDG_UNLIKELY(ldg_mem_secure_cpy(joined + pos, node->text, text_len) != LDG_ERR_AOK))
+            if (LDG_UNLIKELY(ldg_mem_secure_cpy(joined + pos, node->txt, txt_len) != LDG_ERR_AOK))
             {
                 _aligned_free(joined);
                 return LDG_ERR_MEM_BAD;
             }
 
-            pos += text_len;
+            pos += txt_len;
         }
 
         joined[pos] = '\r';
@@ -246,7 +246,7 @@ static uint32_t winhttp_run(HINTERNET sesh, const wchar_t *method, const char *u
         return ret;
     }
 
-    ok = WinHttpSendRequest(req, (hdr_wide ? hdr_wide : WINHTTP_NO_ADDITIONAL_HEADERS), (hdr_wide ? hdr_len : 0), (body ? (void *)body : 0x0), (DWORD)body_len, (DWORD)body_len, 0);
+    ok = WinHttpSendRequest(req, (hdr_wide ? hdr_wide : WINHTTP_NO_ADDITIONAL_HEADERS), (hdr_wide ? hdr_len : 0), (body ? (void *)(uintptr_t)body : 0x0), (DWORD)body_len, (DWORD)body_len, 0);
 
     if (hdr_wide) { _aligned_free(hdr_wide); }
 
@@ -540,7 +540,7 @@ uint32_t ldg_net_curl_hdr_append(void **list, const char *hdr)
     ldg_net_curl_hdr_node_t *node = 0x0;
     ldg_net_curl_hdr_node_t *tail = 0x0;
     void *node_tmp = 0x0;
-    void *text_tmp = 0x0;
+    void *txt_tmp = 0x0;
     uint64_t hdr_len = 0;
     uint32_t ret = 0;
 
@@ -551,22 +551,22 @@ uint32_t ldg_net_curl_hdr_append(void **list, const char *hdr)
 
     node = (ldg_net_curl_hdr_node_t *)node_tmp;
     node->next = 0x0;
-    node->text = 0x0;
+    node->txt = 0x0;
 
     hdr_len = (uint64_t)strlen(hdr) + LDG_STR_TERM_SIZE;
-    text_tmp = _aligned_malloc(hdr_len, LDG_AMD64_CACHE_LN_WIDTH);
-    if (LDG_UNLIKELY(!text_tmp))
+    txt_tmp = _aligned_malloc(hdr_len, LDG_AMD64_CACHE_LN_WIDTH);
+    if (LDG_UNLIKELY(!txt_tmp))
     {
         _aligned_free(node);
         return LDG_ERR_ALLOC_NULL;
     }
 
-    node->text = (char *)text_tmp;
+    node->txt = (char *)txt_tmp;
 
-    ret = ldg_str_rbrcpy(node->text, hdr, hdr_len);
+    ret = ldg_str_rbrcpy(node->txt, hdr, hdr_len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK && ret != LDG_ERR_STR_OVERLAP))
     {
-        _aligned_free(node->text);
+        _aligned_free(node->txt);
         _aligned_free(node);
         return ret;
     }
@@ -596,7 +596,7 @@ uint32_t ldg_net_curl_hdr_cpy(void *src, void **dst)
     node = (ldg_net_curl_hdr_node_t *)src;
     while (node)
     {
-        ret = ldg_net_curl_hdr_append(dst, node->text);
+        ret = ldg_net_curl_hdr_append(dst, node->txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         node = node->next;
@@ -616,7 +616,7 @@ void ldg_net_curl_hdr_destroy(void **list)
     while (node)
     {
         next = node->next;
-        if (node->text) { _aligned_free(node->text); }
+        if (node->txt) { _aligned_free(node->txt); }
 
         _aligned_free(node);
         node = next;

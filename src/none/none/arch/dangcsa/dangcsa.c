@@ -29,6 +29,7 @@
 #define DANGCSA_WORD_T "t"
 #define DANGCSA_WORD_Q "q"
 #define DANGCSA_WORD_REL "rel"
+#define DANGCSA_WORD_IRQ "irq"
 
 const char LDG_DANGCSA_MNEMONIC[LDG_DANGCSA_OP_CUNT][LDG_DANGCSA_MNEMONIC_CAP] = {
     "cpy", "ld", "st", "add", "sub", "and", "or", "xor", "sh", "mul", "div", "clz", "jmp", "setcc", "call", "ret"
@@ -73,13 +74,13 @@ static uint64_t disasm_char_append(char *buff, uint64_t pos, uint64_t buff_len, 
     return pos + LDG_STR_TERM_SIZE;
 }
 
-static uint64_t disasm_str_append(char *buff, uint64_t pos, uint64_t buff_len, const char *text)
+static uint64_t disasm_str_append(char *buff, uint64_t pos, uint64_t buff_len, const char *txt)
 {
     uint64_t idx = 0;
 
-    while (pos != UINT64_MAX && text[idx] != LDG_STR_TERM)
+    while (pos != UINT64_MAX && txt[idx] != LDG_STR_TERM)
     {
-        pos = disasm_char_append(buff, pos, buff_len, text[idx]);
+        pos = disasm_char_append(buff, pos, buff_len, txt[idx]);
         idx++;
     }
 
@@ -353,8 +354,15 @@ static uint64_t disasm_op_append(char *buff, uint64_t pos, uint64_t buff_len, co
             pos = disasm_str_append(buff, pos, buff_len, DANGCSA_WORD_SEP);
             return disasm_str_append(buff, pos, buff_len, LDG_DANGCSA_REG_NAME[decoded->dst]);
 
-        default:
+        case LDG_DANGCSA_OP_RET:
+        {
+            if (decoded->f0 == LDG_TRUTH_TRUE) { return disasm_word_append(buff, pos, buff_len, DANGCSA_WORD_IRQ); }
+
             return pos;
+        }
+
+        default: { return pos;
+        }
     }
 }
 

@@ -24,10 +24,10 @@
 #define LDG_SYS_WINDOW_BTN_MASK (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2)
 #define LDG_SYS_WINDOW_DIB_PLANE_CUNT 1
 #define LDG_SYS_WINDOW_DIB_BITS 32
-#define LDG_SYS_WINDOW_PIXEL_BYTES 4
+#define LDG_SYS_WINDOW_PXL_BYTES 4
 #define LDG_SYS_WINDOW_SCAN_FIRST 0
 #define LDG_SYS_WINDOW_WAIT_HANDLE_CUNT 0
-#define LDG_SYS_WINDOW_TEXT_CHUNK_MAX 255
+#define LDG_SYS_WINDOW_TXT_CHUNK_MAX 255
 #define LDG_SYS_WINDOW_CHAR_INVALID '?'
 #define LDG_SYS_WINDOW_COLORREF(color) RGB(((color) >> LDG_BYTE_SHIFT_2) & LDG_BYTE_MASK, ((color) >> LDG_BYTE_SHIFT_1) & LDG_BYTE_MASK, (color) & LDG_BYTE_MASK)
 
@@ -70,13 +70,13 @@ static uint32_t sys_window_modifier_get(void)
 
     if ((GetKeyState(VK_MENU) & LDG_SYS_WINDOW_KEY_HELD_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_ALT; }
 
-    if ((GetKeyState(VK_SCROLL) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_SCROLL_LOCK; }
+    if (((uint16_t)GetKeyState(VK_SCROLL) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_SCROLL_LOCK; }
 
-    if ((GetKeyState(VK_NUMLOCK) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_NUM_LOCK; }
+    if (((uint16_t)GetKeyState(VK_NUMLOCK) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_NUM_LOCK; }
 
-    if ((GetKeyState(VK_CAPITAL) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_CAPS_LOCK; }
+    if (((uint16_t)GetKeyState(VK_CAPITAL) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_CAPS_LOCK; }
 
-    if ((GetKeyState(VK_INSERT) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_INSERT; }
+    if (((uint16_t)GetKeyState(VK_INSERT) & LDG_SYS_WINDOW_KEY_TOGGLED_MASK) != 0) { modifier |= LDG_SYS_WINDOW_MOD_INSERT; }
 
     return modifier;
 }
@@ -783,15 +783,15 @@ uint32_t ldg_sys_window_cell_size_get(void *window, uint32_t *width, uint32_t *h
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_sys_window_text_draw(void *window, uint32_t pos_x, uint32_t pos_y, const uint8_t *text, uint32_t len, uint32_t fg, uint32_t bg)
+uint32_t ldg_sys_window_txt_draw(void *window, uint32_t pos_x, uint32_t pos_y, const uint8_t *txt, uint32_t len, uint32_t fg, uint32_t bg)
 {
-    uint8_t folded[LDG_SYS_WINDOW_TEXT_CHUNK_MAX] = LDG_ARR_ZERO_INIT;
+    uint8_t txt_ascii[LDG_SYS_WINDOW_TXT_CHUNK_MAX] = LDG_ARR_ZERO_INIT;
     sys_window_ctx_t *ctx = (sys_window_ctx_t *)window;
     uint32_t done = 0;
     uint32_t chunk = 0;
     uint32_t idx = 0;
 
-    if (LDG_UNLIKELY(!ctx || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!ctx || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(pos_x > INT16_MAX || pos_y > INT16_MAX || len > INT16_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -804,15 +804,15 @@ uint32_t ldg_sys_window_text_draw(void *window, uint32_t pos_x, uint32_t pos_y, 
     for (done = 0; done < len; done += chunk)
     {
         chunk = len - done;
-        if (chunk > LDG_SYS_WINDOW_TEXT_CHUNK_MAX) { chunk = LDG_SYS_WINDOW_TEXT_CHUNK_MAX; }
+        if (chunk > LDG_SYS_WINDOW_TXT_CHUNK_MAX) { chunk = LDG_SYS_WINDOW_TXT_CHUNK_MAX; }
 
         for (idx = 0; idx < chunk; idx++)
         {
-            folded[idx] = text[done + idx];
-            if (folded[idx] > LDG_ASCII_MAX) { folded[idx] = LDG_SYS_WINDOW_CHAR_INVALID; }
+            txt_ascii[idx] = txt[done + idx];
+            if (txt_ascii[idx] > LDG_ASCII_MAX) { txt_ascii[idx] = LDG_SYS_WINDOW_CHAR_INVALID; }
         }
 
-        if (LDG_UNLIKELY(TextOutA(ctx->draw_dc, (INT)(pos_x + done * ctx->cell_width), (INT)pos_y, (LPCSTR)folded, (INT)chunk) == FALSE)) { return LDG_ERR_IO_WR; }
+        if (LDG_UNLIKELY(TextOutA(ctx->draw_dc, (INT)(pos_x + done * ctx->cell_width), (INT)pos_y, (LPCSTR)txt_ascii, (INT)chunk) == FALSE)) { return LDG_ERR_IO_WR; }
     }
 
     return LDG_ERR_AOK;
@@ -840,26 +840,26 @@ uint32_t ldg_sys_window_rectangle_fill(void *window, uint32_t pos_x, uint32_t po
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, const uint8_t *pixels, uint32_t stride)
+uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, const uint8_t *pxl, uint32_t stride)
 {
     BITMAPINFO img_desc = LDG_STRUCT_ZERO_INIT;
     sys_window_ctx_t *ctx = (sys_window_ctx_t *)window;
 
-    if (LDG_UNLIKELY(!ctx || !pixels)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!ctx || !pxl)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(pos_x > INT16_MAX || pos_y > INT16_MAX || width > INT16_MAX || height > INT16_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(width == 0 || height == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(stride < width * LDG_SYS_WINDOW_PIXEL_BYTES || stride % LDG_SYS_WINDOW_PIXEL_BYTES != 0 || stride > INT32_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(stride < width * LDG_SYS_WINDOW_PXL_BYTES || stride % LDG_SYS_WINDOW_PXL_BYTES != 0 || stride > INT32_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     img_desc.bmiHeader.biSize = (DWORD)sizeof(BITMAPINFOHEADER);
-    img_desc.bmiHeader.biWidth = (LONG)(stride / LDG_SYS_WINDOW_PIXEL_BYTES);
+    img_desc.bmiHeader.biWidth = (LONG)(stride / LDG_SYS_WINDOW_PXL_BYTES);
     img_desc.bmiHeader.biHeight = -(LONG)height;
     img_desc.bmiHeader.biPlanes = LDG_SYS_WINDOW_DIB_PLANE_CUNT;
     img_desc.bmiHeader.biBitCount = LDG_SYS_WINDOW_DIB_BITS;
     img_desc.bmiHeader.biCompression = BI_RGB;
-    if (LDG_UNLIKELY(SetDIBitsToDevice(ctx->draw_dc, (INT)pos_x, (INT)pos_y, (DWORD)width, (DWORD)height, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_SCAN_FIRST, (UINT)height, pixels, &img_desc, DIB_RGB_COLORS) == 0)) { return LDG_ERR_IO_WR; }
+    if (LDG_UNLIKELY(SetDIBitsToDevice(ctx->draw_dc, (INT)pos_x, (INT)pos_y, (DWORD)width, (DWORD)height, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_SCAN_FIRST, (UINT)height, pxl, &img_desc, DIB_RGB_COLORS) == 0)) { return LDG_ERR_IO_WR; }
 
     return LDG_ERR_AOK;
 }

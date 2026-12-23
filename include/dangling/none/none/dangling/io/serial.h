@@ -5,6 +5,7 @@
 
 #include <dangling/core/macros.h>
 #include <dangling/core/types.h>
+#include <dangling/proto/emiemi.h>
 
 #define LDG_IO_SERIAL_PATH_MAX 64
 #define LDG_IO_SERIAL_ID_MAX 192
@@ -88,5 +89,9 @@ LDG_EXPORT uint32_t ldg_io_serial_dtr_set(ldg_io_serial_t *port, uint8_t en);
 LDG_EXPORT uint32_t ldg_io_serial_rts_set(ldg_io_serial_t *port, uint8_t en);
 LDG_EXPORT uint8_t ldg_io_serial_cts_is(ldg_io_serial_t *port);
 LDG_EXPORT uint8_t ldg_io_serial_dsr_is(ldg_io_serial_t *port);
+LDG_EXPORT uint32_t ldg_io_serial_emiemi_ident_req(ldg_io_serial_t *port);
+LDG_EXPORT uint32_t ldg_io_serial_emiemi_fbo_req(ldg_io_serial_t *port);
+LDG_EXPORT uint32_t ldg_io_serial_emiemi_ident_reply(ldg_io_serial_t *port, const ldg_emiemi_ident_t *ident);
+LDG_EXPORT uint32_t ldg_io_serial_emiemi_fbo_reply(ldg_io_serial_t *port, const ldg_emiemi_fbo_t *fbo);
 
 #endif

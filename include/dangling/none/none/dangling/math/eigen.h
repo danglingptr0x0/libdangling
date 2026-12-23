@@ -14,10 +14,10 @@ typedef struct ldg_math_eigen_ctx
 {
     ldg_math_complex_t *work;
     ldg_math_complex_t *house;
-    ldg_math_complex_t *scratch;
+    ldg_math_complex_t *buff;
     ldg_math_complex_t *phase;
     double *diag;
-    double *offdiag;
+    double *off_diagonal;
     double *rot;
     uint64_t dim;
 } ldg_math_eigen_ctx_t;
@@ -26,7 +26,7 @@ typedef struct ldg_math_eigen_lanczos_ctx
 {
     double *basis;
     double *diag;
-    double *offdiag;
+    double *off_diagonal;
     double *omega;
     double *omega_prev;
     double *ritz_vec;
@@ -50,7 +50,7 @@ typedef struct ldg_math_eigen_pencil_ctx
     ldg_math_complex_t *apply;
     ldg_math_complex_t *bprod;
     double *diag;
-    double *offdiag;
+    double *off_diagonal;
     double *ritz_vec;
     double *ritz_val;
     uint64_t dim;

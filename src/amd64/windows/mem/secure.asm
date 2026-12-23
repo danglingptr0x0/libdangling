@@ -1,21 +1,16 @@
 %include "dangling/core/err.inc"
 
-section .data
-    align 64
-
-section .bss
-    align 64
-
 section .text
 
 global ldg_mem_secure_zero
 ldg_mem_secure_zero:
-    test rdi, rdi
+    test rcx, rcx
     jz .null_err
-    test rsi, rsi
+    test rdx, rdx
     jz .invalid_err
 
-    mov rcx, rsi
+    mov r10, rcx
+    mov rcx, rdx
     xor eax, eax
 
     mov rdx, rcx
@@ -24,8 +19,8 @@ ldg_mem_secure_zero:
     jz .byte_loop_setup
 
 .qword_loop:
-    mov qword [rdi], rax
-    add rdi, 8
+    mov qword [r10], rax
+    add r10, 8
     dec rcx
     jnz .qword_loop
 
@@ -36,8 +31,8 @@ ldg_mem_secure_zero:
     jz .clear_regs
 
 .byte_loop:
-    mov byte [rdi], al
-    inc rdi
+    mov byte [r10], al
+    inc r10
     dec rcx
     jnz .byte_loop
 
@@ -47,8 +42,6 @@ ldg_mem_secure_zero:
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
-    xor esi, esi
-    xor edi, edi
     xor r8d, r8d
     xor r9d, r9d
     xor r10d, r10d
@@ -60,8 +53,6 @@ ldg_mem_secure_zero:
     pxor xmm3, xmm3
     pxor xmm4, xmm4
     pxor xmm5, xmm5
-    pxor xmm6, xmm6
-    pxor xmm7, xmm7
 
 .done:
     ret
@@ -76,14 +67,23 @@ ldg_mem_secure_zero:
 
 global ldg_mem_secure_cpy
 ldg_mem_secure_cpy:
-    test rdi, rdi
-    jz .copy_null_err
-    test rsi, rsi
+    test rcx, rcx
     jz .copy_null_err
     test rdx, rdx
+    jz .copy_null_err
+    test r8, r8
     jz .copy_invalid_err
 
-    mov rcx, rdx
+    mov rax, rcx
+    sub rax, rdx
+    jbe .copy_start
+    cmp rax, r8
+    jb .copy_invalid_err
+
+.copy_start:
+    mov r10, rcx
+    mov r11, rdx
+    mov rcx, r8
 
     mov r8, rcx
     shr rcx, 3
@@ -91,10 +91,10 @@ ldg_mem_secure_cpy:
     jz .copy_byte_setup
 
 .copy_qword_loop:
-    mov rax, qword [rsi]
-    mov qword [rdi], rax
-    add rdi, 8
-    add rsi, 8
+    mov rax, qword [r11]
+    mov qword [r10], rax
+    add r10, 8
+    add r11, 8
     dec rcx
     jnz .copy_qword_loop
 
@@ -105,10 +105,10 @@ ldg_mem_secure_cpy:
     jz .copy_clear_regs
 
 .copy_byte_loop:
-    mov al, byte [rsi]
-    mov byte [rdi], al
-    inc rdi
-    inc rsi
+    mov al, byte [r11]
+    mov byte [r10], al
+    inc r10
+    inc r11
     dec rcx
     jnz .copy_byte_loop
 
@@ -118,8 +118,6 @@ ldg_mem_secure_cpy:
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
-    xor esi, esi
-    xor edi, edi
     xor r8d, r8d
     xor r9d, r9d
     xor r10d, r10d
@@ -131,8 +129,6 @@ ldg_mem_secure_cpy:
     pxor xmm3, xmm3
     pxor xmm4, xmm4
     pxor xmm5, xmm5
-    pxor xmm6, xmm6
-    pxor xmm7, xmm7
 
 .copy_done:
     ret
@@ -147,27 +143,29 @@ ldg_mem_secure_cpy:
 
 global ldg_mem_secure_cmp
 ldg_mem_secure_cmp:
-    test rdi, rdi
-    jz .cmp_null_err
-    test rsi, rsi
-    jz .cmp_null_err
     test rcx, rcx
     jz .cmp_null_err
-
-    mov dword [rcx], 0
     test rdx, rdx
-    jz .cmp_done
+    jz .cmp_null_err
+    test r9, r9
+    jz .cmp_null_err
 
-    push rcx
-    mov rcx, rdx
+    mov dword [r9], 0
+    test r8, r8
+    jz .cmp_invalid_err
+
+    mov r10, rcx
+    mov r11, rdx
+    mov rcx, r8
+
     xor eax, eax
 
 .cmp_loop:
-    mov r8b, byte [rdi]
-    xor r8b, byte [rsi]
+    mov r8b, byte [r10]
+    xor r8b, byte [r11]
     or al, r8b
-    inc rdi
-    inc rsi
+    inc r10
+    inc r11
     dec rcx
     jnz .cmp_loop
 
@@ -182,46 +180,51 @@ ldg_mem_secure_cmp:
     or al, r8b
     and eax, 1
 
-    pop rcx
-    mov dword [rcx], eax
+    mov dword [r9], eax
 
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
-    xor esi, esi
-    xor edi, edi
     xor r8d, r8d
+    xor r10d, r10d
+    xor r11d, r11d
 
-.cmp_done:
-    xor eax, eax
     ret
 
 .cmp_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
 
+.cmp_invalid_err:
+    mov eax, LDG_ERR_FUNC_ARG_INVALID
+    ret
+
 global ldg_mem_secure_cmov
 ldg_mem_secure_cmov:
-    test rdi, rdi
-    jz .cmov_null_err
-    test rsi, rsi
+    test rcx, rcx
     jz .cmov_null_err
     test rdx, rdx
+    jz .cmov_null_err
+    test r8, r8
     jz .cmov_invalid_err
 
-    and ecx, 1
-    neg cl
-    mov r8, rdx
+    mov r10, rcx
+    mov r11, rdx
+
+    movzx r9d, r9b
+    neg r9d
+    sbb r9d, r9d
+    mov rcx, r8
     xor eax, eax
 
 .cmov_loop:
-    mov al, byte [rdi]
-    xor al, byte [rsi]
-    and al, cl
-    xor byte [rdi], al
-    inc rdi
-    inc rsi
-    dec r8
+    mov al, byte [r10]
+    xor al, byte [r11]
+    and al, r9b
+    xor byte [r10], al
+    inc r10
+    inc r11
+    dec rcx
     jnz .cmov_loop
 
     mfence
@@ -229,9 +232,10 @@ ldg_mem_secure_cmov:
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
-    xor esi, esi
-    xor edi, edi
     xor r8d, r8d
+    xor r9d, r9d
+    xor r10d, r10d
+    xor r11d, r11d
 
     ret
 
@@ -245,22 +249,24 @@ ldg_mem_secure_cmov:
 
 global ldg_mem_secure_eq_is
 ldg_mem_secure_eq_is:
-    test rdi, rdi
-    jz .eq_null
-    test rsi, rsi
+    test rcx, rcx
     jz .eq_null
     test rdx, rdx
+    jz .eq_null
+    test r8, r8
     jz .eq_zero_len
 
-    mov rcx, rdx
+    mov r10, rcx
+    mov r11, rdx
+    mov rcx, r8
     xor eax, eax
 
 .eq_loop:
-    mov r8b, byte [rdi]
-    xor r8b, byte [rsi]
+    mov r8b, byte [r10]
+    xor r8b, byte [r11]
     or al, r8b
-    inc rdi
-    inc rsi
+    inc r10
+    inc r11
     dec rcx
     jnz .eq_loop
 
@@ -278,9 +284,9 @@ ldg_mem_secure_eq_is:
 
     xor ecx, ecx
     xor edx, edx
-    xor esi, esi
-    xor edi, edi
     xor r8d, r8d
+    xor r10d, r10d
+    xor r11d, r11d
 
     ret
 
@@ -289,5 +295,5 @@ ldg_mem_secure_eq_is:
     ret
 
 .eq_zero_len:
-    mov eax, 1
+    mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret

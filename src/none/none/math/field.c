@@ -8,32 +8,32 @@
 #define LDG_MATH_FIELD_PREV_OFF 1
 #define LDG_MATH_FIELD_WORD_BITS 64
 
-static ldg_math_field_elem_t field_wide_reduce(uint64_t hi, uint64_t lo)
+static ldg_math_field_elem_t field_wide_reduce(uint64_t high, uint64_t low)
 {
-    uint64_t hi_hi = 0;
-    uint64_t hi_lo = 0;
-    uint64_t fold_lo = 0;
-    uint64_t fold_hi = 0;
+    uint64_t high_high = 0;
+    uint64_t high_low = 0;
+    uint64_t fold_low = 0;
+    uint64_t fold_high = 0;
 
-    hi_hi = hi >> LDG_MATH_FIELD_LIMB_SHIFT;
-    hi_lo = hi & LDG_MATH_FIELD_LIMB_MASK;
+    high_high = high >> LDG_MATH_FIELD_LIMB_SHIFT;
+    high_low = high & LDG_MATH_FIELD_LIMB_MASK;
 
-    fold_lo = lo - hi_hi;
+    fold_low = low - high_high;
 
-    if (hi_hi > lo) { fold_lo -= LDG_MATH_FIELD_OVERFLOW_FOLD; }
+    if (high_high > low) { fold_low -= LDG_MATH_FIELD_OVERFLOW_FOLD; }
 
-    fold_hi = hi_lo * LDG_MATH_FIELD_OVERFLOW_FOLD;
+    fold_high = high_low * LDG_MATH_FIELD_OVERFLOW_FOLD;
 
-    return ldg_math_field_add(ldg_math_field_reduce(fold_lo), ldg_math_field_reduce(fold_hi));
+    return ldg_math_field_add(ldg_math_field_reduce(fold_low), ldg_math_field_reduce(fold_high));
 }
 
 ldg_math_field_elem_t ldg_math_field_mul(ldg_math_field_elem_t lhs, ldg_math_field_elem_t rhs)
 {
-    __uint128_t prod = 0;
+    __uint128_t product = 0;
 
-    prod = (__uint128_t)lhs * (__uint128_t)rhs;
+    product = (__uint128_t)lhs * (__uint128_t)rhs;
 
-    return field_wide_reduce((uint64_t)(prod >> LDG_MATH_FIELD_WORD_BITS), (uint64_t)prod);
+    return field_wide_reduce((uint64_t)(product >> LDG_MATH_FIELD_WORD_BITS), (uint64_t)product);
 }
 
 ldg_math_field_elem_t ldg_math_field_pwr_get(ldg_math_field_elem_t base, uint64_t exp)

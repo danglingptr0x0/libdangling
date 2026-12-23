@@ -39,8 +39,8 @@ LDG_EXPORT uint32_t ldg_math_stat_var_get(const double *val, uint64_t cunt, doub
 LDG_EXPORT uint32_t ldg_math_stat_sigma_get(const double *val, uint64_t cunt, double *out);
 LDG_EXPORT uint32_t ldg_math_stat_min_get(const double *val, uint64_t cunt, double *out);
 LDG_EXPORT uint32_t ldg_math_stat_max_get(const double *val, uint64_t cunt, double *out);
-LDG_EXPORT uint32_t ldg_math_stat_median_get(const double *val, uint64_t cunt, double *scratch, uint64_t scratch_cunt, double *out);
-LDG_EXPORT uint32_t ldg_math_stat_quantile_get(const double *val, uint64_t cunt, double level, double *scratch, uint64_t scratch_cunt, double *out);
+LDG_EXPORT uint32_t ldg_math_stat_median_get(const double *val, uint64_t cunt, double *buff, uint64_t buff_cunt, double *out);
+LDG_EXPORT uint32_t ldg_math_stat_quantile_get(const double *val, uint64_t cunt, double lvl, double *buff, uint64_t buff_cunt, double *out);
 LDG_EXPORT uint32_t ldg_math_stat_skew_get(const double *val, uint64_t cunt, double *out);
 LDG_EXPORT uint32_t ldg_math_stat_kurt_get(const double *val, uint64_t cunt, double *out);
 LDG_EXPORT uint32_t ldg_math_stat_cov_get(const double *arr_a, const double *arr_b, uint64_t cunt, double *out);
@@ -707,7 +707,7 @@ typedef struct ldg_math_stat_layer_desc
     uint32_t kernel_h;
     uint32_t kernel_w;
     uint32_t kernel_stride;
-    uint32_t kernel_pad;
+    uint32_t kernel_pudding;
     uint32_t member_cunt;
     uint32_t sample_cap;
     uint32_t vocab_cunt;
@@ -842,7 +842,7 @@ typedef struct ldg_math_stat_mask_conf
 {
     double rate;
     double replace_frac;
-    double random_frac;
+    double rand_frac;
     uint32_t mask_tok;
     uint32_t vocab_cunt;
 } ldg_math_stat_mask_conf_t;
@@ -1031,7 +1031,7 @@ typedef struct ldg_math_stat_ppo
     uint8_t *sil_action_mask;
     uint8_t *demo_action_mask;
     double norm_mean;
-    double norm_sq;
+    double norm_square;
     uint64_t norm_cunt;
     uint64_t snapshot_seen;
     uintptr_t param_cunt;
@@ -1079,8 +1079,8 @@ LDG_EXPORT uint32_t ldg_math_stat_ppo_act_get(const ldg_math_stat_ppo_t *ppo, ui
 LDG_EXPORT uint32_t ldg_math_stat_ppo_attn_get(const ldg_math_stat_ppo_t *ppo, uint32_t body, uint32_t net, double *dst, uint64_t dst_cap, uint64_t *out_cunt);
 LDG_EXPORT uint32_t ldg_math_stat_ppo_epoch_set(ldg_math_stat_ppo_t *ppo, uint32_t epoch_cunt);
 LDG_EXPORT uint32_t ldg_math_stat_ppo_entropy_set(ldg_math_stat_ppo_t *ppo, double entropy_coef);
-LDG_EXPORT uint32_t ldg_math_stat_ppo_norm_get(const ldg_math_stat_ppo_t *ppo, double *out_mean, double *out_sq, uint64_t *out_cunt);
-LDG_EXPORT uint32_t ldg_math_stat_ppo_norm_set(ldg_math_stat_ppo_t *ppo, double mean, double sq, uint64_t cunt);
+LDG_EXPORT uint32_t ldg_math_stat_ppo_norm_get(const ldg_math_stat_ppo_t *ppo, double *out_mean, double *out_square, uint64_t *out_cunt);
+LDG_EXPORT uint32_t ldg_math_stat_ppo_norm_set(ldg_math_stat_ppo_t *ppo, double mean, double square, uint64_t cunt);
 LDG_EXPORT uint32_t ldg_math_stat_ppo_sil_update(ldg_math_stat_ppo_t *ppo, uint32_t epoch_cunt, ldg_math_stat_ppo_report_t *out);
 LDG_EXPORT uint32_t ldg_math_stat_ppo_sil_cunt_get(const ldg_math_stat_ppo_t *ppo, uint64_t *out_seg_cunt, uint64_t *out_seg_len);
 LDG_EXPORT uint32_t ldg_math_stat_ppo_sil_get(const ldg_math_stat_ppo_t *ppo, double *dst, uint64_t dst_cap, uint64_t *out_cunt);
@@ -1319,7 +1319,7 @@ typedef uint32_t (*ldg_math_stat_estimate_cb_t)(const uint32_t *idx, uint32_t cu
 LDG_EXPORT uint32_t ldg_math_stat_paired_t_test(const double *arr_a, const double *arr_b, uint32_t cunt, ldg_math_stat_test_t *out);
 LDG_EXPORT uint32_t ldg_math_stat_signed_rank_test(const double *arr_a, const double *arr_b, uint32_t cunt, double *buff, uintptr_t buff_cunt, uint32_t *order, uint32_t order_cunt, ldg_math_stat_test_t *out);
 LDG_EXPORT uint32_t ldg_math_stat_permutation_test(const double *arr_a, const double *arr_b, uint32_t cunt, uint32_t round_cunt, ldg_math_stat_rng_cb_t rng_cb, void *rng_ctx, ldg_math_stat_test_t *out);
-LDG_EXPORT uint32_t ldg_math_stat_bootstrap_interval_get(uint32_t cunt, uint32_t round_cunt, double level, ldg_math_stat_estimate_cb_t estimate_cb, void *estimate_ctx, ldg_math_stat_rng_cb_t rng_cb, void *rng_ctx, uint32_t *idx_buff, uint32_t idx_cunt, double *rep_buff, uint32_t rep_cunt, double *out_lower, double *out_upper);
+LDG_EXPORT uint32_t ldg_math_stat_bootstrap_interval_get(uint32_t cunt, uint32_t round_cunt, double lvl, ldg_math_stat_estimate_cb_t estimate_cb, void *estimate_ctx, ldg_math_stat_rng_cb_t rng_cb, void *rng_ctx, uint32_t *idx_buff, uint32_t idx_cunt, double *rep_buff, uint32_t rep_cunt, double *out_lower, double *out_upper);
 
 typedef struct ldg_math_stat_score
 {
@@ -1358,7 +1358,7 @@ typedef struct ldg_math_stat_cusum
 
 LDG_EXPORT uint32_t ldg_math_stat_cusum_init(ldg_math_stat_cusum_t *cusum, double tgt, double slack, double threshold);
 LDG_EXPORT uint32_t ldg_math_stat_cusum_observe(ldg_math_stat_cusum_t *cusum, double val, uint32_t *out_side);
-LDG_EXPORT uint32_t ldg_math_stat_cusum_level_get(const ldg_math_stat_cusum_t *cusum, uint32_t side, double *out);
+LDG_EXPORT uint32_t ldg_math_stat_cusum_lvl_get(const ldg_math_stat_cusum_t *cusum, uint32_t side, double *out);
 LDG_EXPORT uint32_t ldg_math_stat_cusum_run_get(const ldg_math_stat_cusum_t *cusum, uint32_t side, uint64_t *out);
 LDG_EXPORT uint64_t ldg_math_stat_cusum_obs_cunt_get(const ldg_math_stat_cusum_t *cusum);
 LDG_EXPORT uint32_t ldg_math_stat_cusum_rst(ldg_math_stat_cusum_t *cusum);
@@ -1373,19 +1373,19 @@ typedef struct ldg_math_stat_platt
     uint8_t pudding[3];
 } ldg_math_stat_platt_t;
 
-typedef struct ldg_math_stat_temperature
+typedef struct ldg_math_stat_temp
 {
     double temperature;
     double loss;
     uint32_t pass_cunt;
     uint8_t converged_is;
     uint8_t pudding[3];
-} ldg_math_stat_temperature_t;
+} ldg_math_stat_temp_t;
 
 LDG_EXPORT uint32_t ldg_math_stat_platt_fit(const double *score, const uint8_t *label, uint32_t cunt, ldg_math_stat_platt_t *out);
 LDG_EXPORT uint32_t ldg_math_stat_platt_apply(const ldg_math_stat_platt_t *fit, double score, double *out);
-LDG_EXPORT uint32_t ldg_math_stat_temperature_fit(const double *logit, const uint32_t *label, uint32_t row_cunt, uint32_t class_cunt, ldg_math_stat_temperature_t *out);
-LDG_EXPORT uint32_t ldg_math_stat_temperature_apply(const ldg_math_stat_temperature_t *fit, const double *logit, uint32_t class_cunt, double *dst, uint32_t cap);
+LDG_EXPORT uint32_t ldg_math_stat_temp_fit(const double *logit, const uint32_t *label, uint32_t row_cunt, uint32_t class_cunt, ldg_math_stat_temp_t *out);
+LDG_EXPORT uint32_t ldg_math_stat_temp_apply(const ldg_math_stat_temp_t *fit, const double *logit, uint32_t class_cunt, double *dst, uint32_t cap);
 
 #define LDG_MATH_STAT_SENTENCEPIECE_BYTE_CUNT 256
 
@@ -1412,7 +1412,7 @@ LDG_EXPORT uint32_t ldg_math_stat_sentencepiece_shutdown(ldg_math_stat_sentencep
 LDG_EXPORT uint32_t ldg_math_stat_sentencepiece_buff_cunt_get(uint32_t len, uintptr_t *out);
 LDG_EXPORT uint32_t ldg_math_stat_sentencepiece_piece_cunt_get(const ldg_math_stat_sentencepiece_t *model, uint32_t *out);
 LDG_EXPORT uint32_t ldg_math_stat_sentencepiece_piece_id_get(const ldg_math_stat_sentencepiece_t *model, const uint8_t *piece, uint32_t len, uint32_t *out);
-LDG_EXPORT uint32_t ldg_math_stat_sentencepiece_encode(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, uint32_t *buff, uintptr_t buff_cunt, uint32_t *dst, uint32_t cap, uint32_t *out_cunt);
+LDG_EXPORT uint32_t ldg_math_stat_sentencepiece_encode(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, uint32_t *buff, uintptr_t buff_cunt, uint32_t *dst, uint32_t cap, uint32_t *out_cunt);
 
 typedef struct ldg_math_stat_density_axis
 {

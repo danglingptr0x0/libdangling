@@ -9,7 +9,7 @@
 
 #define LDG_MATH_SPARSE_LU_STEP 1
 #define LDG_MATH_SPARSE_LU_SLOT_NONE UINT32_MAX
-#define LDG_MATH_SPARSE_LU_FILL_EST 8
+#define LDG_MATH_SPARSE_LU_FILL_ESTIMATE 8
 
 typedef struct sparse_lu_upd
 {
@@ -86,7 +86,7 @@ static uint32_t sparse_lu_ld(ldg_math_sparse_lu_ctx_t *ctx, const ldg_math_spars
             ctx->row_cunt[row]++;
             ctx->col_cunt[col]++;
 
-            mag = ldg_math_abs_get(mat->vals[idx]);
+            mag = ldg_math_absolute_get(mat->vals[idx]);
             if (mag > peak) { peak = mag; }
         }
     }
@@ -121,7 +121,7 @@ static uint32_t sparse_lu_pivot_pick(ldg_math_sparse_lu_ctx_t *ctx, uint64_t *ou
             cell = (row * ctx->dim) + col;
             if (ctx->occ[cell] != LDG_TRUTH_TRUE) { continue; }
 
-            mag = ldg_math_abs_get(ctx->work[cell]);
+            mag = ldg_math_absolute_get(ctx->work[cell]);
             if (mag > col_max) { col_max = mag; }
         }
 
@@ -134,7 +134,7 @@ static uint32_t sparse_lu_pivot_pick(ldg_math_sparse_lu_ctx_t *ctx, uint64_t *ou
             cell = (row * ctx->dim) + col;
             if (ctx->occ[cell] != LDG_TRUTH_TRUE) { continue; }
 
-            mag = ldg_math_abs_get(ctx->work[cell]);
+            mag = ldg_math_absolute_get(ctx->work[cell]);
             if (mag < ctx->pivot_thresh * col_max) { continue; }
 
             mark = (ctx->row_cunt[row] - LDG_MATH_SPARSE_LU_STEP) * (ctx->col_cunt[col] - LDG_MATH_SPARSE_LU_STEP);
@@ -210,7 +210,7 @@ static uint32_t sparse_lu_eliminate(ldg_math_sparse_lu_ctx_t *ctx, uint8_t recor
         pivot_cell = (pivot_row * ctx->dim) + pivot_col;
         pivot_val = ctx->work[pivot_cell];
 
-        mag = ldg_math_abs_get(pivot_val);
+        mag = ldg_math_absolute_get(pivot_val);
         if (mag < worst) { worst = mag; }
 
         ret = sparse_lu_slot_reserve(ctx, pivot_cell, &pivot_slot);
@@ -389,7 +389,7 @@ static uint32_t sparse_lu_val_ld(ldg_math_sparse_lu_ctx_t *ctx, const ldg_math_s
     {
         ctx->val[idx] = mat->vals[idx];
 
-        mag = ldg_math_abs_get(mat->vals[idx]);
+        mag = ldg_math_absolute_get(mat->vals[idx]);
         if (mag > peak) { peak = mag; }
     }
 
@@ -432,7 +432,7 @@ LDG_EXPORT uint32_t ldg_math_sparse_lu_pool_size_get(uint64_t dim, uint64_t nnz,
     if (LDG_UNLIKELY(dim == 0 || nnz == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     cells = dim * dim;
-    fill = nnz * LDG_MATH_SPARSE_LU_FILL_EST;
+    fill = nnz * LDG_MATH_SPARSE_LU_FILL_ESTIMATE;
 
     total = (uint64_t)sizeof(ldg_math_sparse_lu_ctx_t);
     total += cells * (uint64_t)sizeof(double);
@@ -697,7 +697,7 @@ LDG_EXPORT uint32_t ldg_math_sparse_lu_refactor_compute(ldg_math_sparse_lu_ctx_t
     {
         pivot_val = ctx->val[steps[step].pivot];
 
-        mag = ldg_math_abs_get(pivot_val);
+        mag = ldg_math_absolute_get(pivot_val);
         if (mag < worst) { worst = mag; }
 
         if (LDG_UNLIKELY(mag <= 0.0)) { return LDG_ERR_MATH_PIVOT; }

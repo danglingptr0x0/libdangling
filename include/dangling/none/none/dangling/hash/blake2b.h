@@ -11,8 +11,8 @@
 typedef struct ldg_hash_blake2b
 {
     uint64_t lane[LDG_HASH_BLAKE2B_LANE_CUNT];
-    uint64_t cuntr_lo;
-    uint64_t cuntr_hi;
+    uint64_t cuntr_low;
+    uint64_t cuntr_high;
     uint8_t blk[LDG_HASH_BLAKE2B_BLK_SIZE];
     uint32_t blk_len;
     uint8_t pudding[4];

@@ -61,9 +61,9 @@ layout(std430, binding = 7) readonly buffer ozone_blk
 
 double sun_transmittance_corner(uint idx_a, double frac_a, uint idx_v, double frac_v, uint bin)
 {
-    uint row_lo = (idx_a * view_cunt + idx_v) * bin_cunt;
-    uint row_hi = ((idx_a + 1u) * view_cunt + idx_v) * bin_cunt;
-    return (transmittance[row_lo + bin] * (1.0lf - frac_v) + transmittance[row_lo + bin_cunt + bin] * frac_v) * (1.0lf - frac_a) + (transmittance[row_hi + bin] * (1.0lf - frac_v) + transmittance[row_hi + bin_cunt + bin] * frac_v) * frac_a;
+    uint row_low = (idx_a * view_cunt + idx_v) * bin_cunt;
+    uint row_high = ((idx_a + 1u) * view_cunt + idx_v) * bin_cunt;
+    return (transmittance[row_low + bin] * (1.0lf - frac_v) + transmittance[row_low + bin_cunt + bin] * frac_v) * (1.0lf - frac_a) + (transmittance[row_high + bin] * (1.0lf - frac_v) + transmittance[row_high + bin_cunt + bin] * frac_v) * frac_a;
 }
 
 void main()
@@ -104,10 +104,10 @@ void main()
     double altitude_prev = altitude;
     double density_rayleigh = 0.0lf;
     double density_mie = 0.0lf;
-    double fog_seg_lo = 0.0lf;
-    double fog_seg_hi = 0.0lf;
-    double ozone_seg_lo = 0.0lf;
-    double ozone_seg_hi = 0.0lf;
+    double fog_seg_low = 0.0lf;
+    double fog_seg_high = 0.0lf;
+    double ozone_seg_low = 0.0lf;
+    double ozone_seg_high = 0.0lf;
     double fog_start = 0.0lf;
     double fog_span_len = 0.0lf;
     double fog_step = 0.0lf;
@@ -139,18 +139,18 @@ void main()
         altitude_next = radius_next - planet_radius;
         density_rayleigh = atmosphere_density(altitude_dist, rayleigh_scale_height);
         density_mie = atmosphere_density(altitude_dist, mie_scale_height);
-        fog_seg_lo = segment_depth(altitude_prev, altitude_dist, step * 0.5lf, fog_scale_height);
-        fog_seg_hi = segment_depth(altitude_dist, altitude_next, step * 0.5lf, fog_scale_height);
-        ozone_seg_lo = ozone_segment_depth(altitude_prev, altitude_dist, step * 0.5lf, ozone_center_altitude, ozone_half_width);
-        ozone_seg_hi = ozone_segment_depth(altitude_dist, altitude_next, step * 0.5lf, ozone_center_altitude, ozone_half_width);
+        fog_seg_low = segment_depth(altitude_prev, altitude_dist, step * 0.5lf, fog_scale_height);
+        fog_seg_high = segment_depth(altitude_dist, altitude_next, step * 0.5lf, fog_scale_height);
+        ozone_seg_low = ozone_segment_depth(altitude_prev, altitude_dist, step * 0.5lf, ozone_center_altitude, ozone_half_width);
+        ozone_seg_high = ozone_segment_depth(altitude_dist, altitude_next, step * 0.5lf, ozone_center_altitude, ozone_half_width);
         depth_rayleigh_mid = depth_rayleigh + density_rayleigh * step * 0.5lf;
         depth_mie_mid = depth_mie + density_mie * step * 0.5lf;
-        depth_fog_mid = depth_fog + fog_seg_lo;
-        depth_ozone_mid = depth_ozone + ozone_seg_lo;
+        depth_fog_mid = depth_fog + fog_seg_low;
+        depth_ozone_mid = depth_ozone + ozone_seg_low;
         depth_rayleigh += density_rayleigh * step;
         depth_mie += density_mie * step;
-        depth_fog += fog_seg_lo + fog_seg_hi;
-        depth_ozone += ozone_seg_lo + ozone_seg_hi;
+        depth_fog += fog_seg_low + fog_seg_high;
+        depth_ozone += ozone_seg_low + ozone_seg_high;
         altitude_prev = altitude_next;
         mu_s_dist = (radius * mu_s + dist * nu) / radius_dist;
         if (mu_s_dist > 1.0lf) { mu_s_dist = 1.0lf; }
@@ -209,18 +209,18 @@ void main()
             altitude_next = radius_next - planet_radius;
             density_rayleigh = atmosphere_density(altitude_dist, rayleigh_scale_height);
             density_mie = atmosphere_density(altitude_dist, mie_scale_height);
-            fog_seg_lo = segment_depth(altitude_prev, altitude_dist, fog_step * 0.5lf, fog_scale_height);
-            fog_seg_hi = segment_depth(altitude_dist, altitude_next, fog_step * 0.5lf, fog_scale_height);
-            ozone_seg_lo = ozone_segment_depth(altitude_prev, altitude_dist, fog_step * 0.5lf, ozone_center_altitude, ozone_half_width);
-            ozone_seg_hi = ozone_segment_depth(altitude_dist, altitude_next, fog_step * 0.5lf, ozone_center_altitude, ozone_half_width);
+            fog_seg_low = segment_depth(altitude_prev, altitude_dist, fog_step * 0.5lf, fog_scale_height);
+            fog_seg_high = segment_depth(altitude_dist, altitude_next, fog_step * 0.5lf, fog_scale_height);
+            ozone_seg_low = ozone_segment_depth(altitude_prev, altitude_dist, fog_step * 0.5lf, ozone_center_altitude, ozone_half_width);
+            ozone_seg_high = ozone_segment_depth(altitude_dist, altitude_next, fog_step * 0.5lf, ozone_center_altitude, ozone_half_width);
             depth_rayleigh_mid = depth_rayleigh + density_rayleigh * fog_step * 0.5lf;
             depth_mie_mid = depth_mie + density_mie * fog_step * 0.5lf;
-            depth_fog_mid = depth_fog + fog_seg_lo;
-            depth_ozone_mid = depth_ozone + ozone_seg_lo;
+            depth_fog_mid = depth_fog + fog_seg_low;
+            depth_ozone_mid = depth_ozone + ozone_seg_low;
             depth_rayleigh += density_rayleigh * fog_step;
             depth_mie += density_mie * fog_step;
-            depth_fog += fog_seg_lo + fog_seg_hi;
-            depth_ozone += ozone_seg_lo + ozone_seg_hi;
+            depth_fog += fog_seg_low + fog_seg_high;
+            depth_ozone += ozone_seg_low + ozone_seg_high;
             altitude_prev = altitude_next;
             mu_s_dist = (radius * mu_s + dist * nu) / radius_dist;
             if (mu_s_dist > 1.0lf) { mu_s_dist = 1.0lf; }
@@ -236,7 +236,7 @@ void main()
             {
                 view_transmittance = ldg_exp(0.0lf - (rayleigh[bin] * depth_rayleigh_mid + mie_extinction * depth_mie_mid + fog_extinction * depth_fog_mid + ozone[bin] * depth_ozone_mid));
                 sun_transmittance = sun_transmittance_corner(sun_idx_a, frac_a, sun_idx_v, frac_v, bin);
-                delta_fog[base + bin] += view_transmittance * sun_transmittance * (fog_seg_lo + fog_seg_hi);
+                delta_fog[base + bin] += view_transmittance * sun_transmittance * (fog_seg_low + fog_seg_high);
             }
         }
     }

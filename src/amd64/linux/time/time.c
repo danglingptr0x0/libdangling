@@ -6,18 +6,6 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 
-#define LDG_TIME_CYCLE_HI_SHIFT 32
-
-uint64_t ldg_time_cycle_get(void)
-{
-    uint32_t lo = 0;
-    uint32_t hi = 0;
-
-    __asm__ __volatile__ ("rdtsc" : "=a" (lo), "=d" (hi));
-
-    return ((uint64_t)hi << LDG_TIME_CYCLE_HI_SHIFT) | (uint64_t)lo;
-}
-
 uint32_t ldg_time_ns_delay(uint64_t duration)
 {
     struct timespec span = LDG_STRUCT_ZERO_INIT;

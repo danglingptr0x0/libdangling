@@ -26,8 +26,8 @@
 #define LDG_FMT_SVG_TAU (LDG_FMT_SVG_PI * LDG_FMT_SVG_PAIR)
 #define LDG_FMT_SVG_HALF_PI (LDG_FMT_SVG_PI / LDG_FMT_SVG_PAIR)
 #define LDG_FMT_SVG_QUARTER_PI 51472LL
-#define LDG_FMT_SVG_ATAN_C0 16037LL
-#define LDG_FMT_SVG_ATAN_C1 4345LL
+#define LDG_FMT_SVG_ARCTAN_C0 16037LL
+#define LDG_FMT_SVG_ARCTAN_C1 4345LL
 #define LDG_FMT_SVG_SIN_DIV_3 6
 #define LDG_FMT_SVG_SIN_DIV_5 20
 #define LDG_FMT_SVG_SIN_DIV_7 42
@@ -43,7 +43,7 @@
 #define LDG_FMT_SVG_FLAG_OFF '0'
 #define LDG_FMT_SVG_SQRT_BIT_START (1ULL << 62)
 #define LDG_FMT_SVG_SQRT_BIT_STEP 2
-#define LDG_FMT_SVG_HYPOT_MAG_MAX 0x7FFFFFFFULL
+#define LDG_FMT_SVG_HYPOTENUSE_MAG_MAX 0x7FFFFFFFULL
 #define LDG_FMT_SVG_COORD_MAX ((int64_t)INT32_MAX)
 #define LDG_FMT_SVG_UNIT_MAX (1LL << 46)
 #define LDG_FMT_SVG_NONE UINT32_MAX
@@ -65,7 +65,7 @@
 #define LDG_FMT_SVG_ATTR_ASSIGN '='
 #define LDG_FMT_SVG_QUOTE_DOUBLE '"'
 #define LDG_FMT_SVG_QUOTE_SINGLE '\''
-#define LDG_FMT_SVG_ARG_SEP ','
+#define LDG_FMT_SVG_ARGUMENT_SEP ','
 #define LDG_FMT_SVG_SIGN_POS '+'
 #define LDG_FMT_SVG_SIGN_NEG '-'
 #define LDG_FMT_SVG_POINT '.'
@@ -85,14 +85,14 @@
 #define LDG_FMT_SVG_CMD_QUAD 'Q'
 #define LDG_FMT_SVG_CMD_ARC 'A'
 #define LDG_FMT_SVG_CMD_CLOSE 'Z'
-#define LDG_FMT_SVG_ARG_MAX 6
-#define LDG_FMT_SVG_ARG_PT_CUNT 2
-#define LDG_FMT_SVG_ARG_CUBIC_CUNT 6
-#define LDG_FMT_SVG_ARG_QUAD_CUNT 4
-#define LDG_FMT_SVG_ARG_SINGLE_CUNT 1
-#define LDG_FMT_SVG_ARG_A_IDX 0
-#define LDG_FMT_SVG_ARG_B_IDX 2
-#define LDG_FMT_SVG_ARG_C_IDX 4
+#define LDG_FMT_SVG_ARGUMENT_MAX 6
+#define LDG_FMT_SVG_ARGUMENT_PT_CUNT 2
+#define LDG_FMT_SVG_ARGUMENT_CUBIC_CUNT 6
+#define LDG_FMT_SVG_ARGUMENT_QUAD_CUNT 4
+#define LDG_FMT_SVG_ARGUMENT_SINGLE_CUNT 1
+#define LDG_FMT_SVG_ARGUMENT_A_IDX 0
+#define LDG_FMT_SVG_ARGUMENT_B_IDX 2
+#define LDG_FMT_SVG_ARGUMENT_C_IDX 4
 #define LDG_FMT_SVG_CUBIC_WEIGHT_CUNT 4
 #define LDG_FMT_SVG_WEIGHT_START_IDX 0
 #define LDG_FMT_SVG_WEIGHT_CONTROL_A_IDX 1
@@ -111,7 +111,7 @@
 #define LDG_FMT_SVG_CSS_COMMENT_LEN 2
 #define LDG_FMT_SVG_PROLOG_MARK '?'
 #define LDG_FMT_SVG_DECL_MARK '!'
-#define LDG_FMT_SVG_TRANSLATE_ARG_MAX 2
+#define LDG_FMT_SVG_TRANSLATE_ARGUMENT_MAX 2
 #define LDG_FMT_SVG_COMMENT_OPEN "<!--"
 #define LDG_FMT_SVG_COMMENT_CLOSE "-->"
 #define LDG_FMT_SVG_CDATA_OPEN "<![CDATA["
@@ -231,7 +231,7 @@ static int64_t svg_fixed_div(int64_t lhs, int64_t rhs)
     return (lhs * LDG_FMT_SVG_FIXED_ONE) / rhs;
 }
 
-static int64_t svg_abs_get(int64_t val)
+static int64_t svg_absolute_get(int64_t val)
 {
     return (val < 0) ? -val : val;
 }
@@ -265,13 +265,13 @@ static int64_t svg_fixed_sqrt_get(int64_t val)
     return (int64_t)svg_isqrt_get((uint64_t)val * (uint64_t)LDG_FMT_SVG_FIXED_ONE);
 }
 
-static int64_t svg_hypot_get(int64_t delta_x, int64_t delta_y)
+static int64_t svg_hypotenuse_get(int64_t delta_x, int64_t delta_y)
 {
-    uint64_t mag_x = (uint64_t)svg_abs_get(delta_x);
-    uint64_t mag_y = (uint64_t)svg_abs_get(delta_y);
+    uint64_t mag_x = (uint64_t)svg_absolute_get(delta_x);
+    uint64_t mag_y = (uint64_t)svg_absolute_get(delta_y);
     uint32_t shift = 0;
 
-    while (mag_x > LDG_FMT_SVG_HYPOT_MAG_MAX || mag_y > LDG_FMT_SVG_HYPOT_MAG_MAX)
+    while (mag_x > LDG_FMT_SVG_HYPOTENUSE_MAG_MAX || mag_y > LDG_FMT_SVG_HYPOTENUSE_MAG_MAX)
     {
         mag_x >>= LDG_FMT_SVG_STEP;
         mag_y >>= LDG_FMT_SVG_STEP;
@@ -319,22 +319,22 @@ static int64_t svg_sin_get(int64_t angle)
     return sum;
 }
 
-static int64_t svg_atan_unit_get(int64_t ratio)
+static int64_t svg_arctan_unit_get(int64_t ratio)
 {
-    int64_t mag = svg_abs_get(ratio);
+    int64_t mag = svg_absolute_get(ratio);
 
-    return svg_fixed_mul(LDG_FMT_SVG_QUARTER_PI, ratio) - svg_fixed_mul(svg_fixed_mul(ratio, mag - LDG_FMT_SVG_FIXED_ONE), LDG_FMT_SVG_ATAN_C0 + svg_fixed_mul(LDG_FMT_SVG_ATAN_C1, mag));
+    return svg_fixed_mul(LDG_FMT_SVG_QUARTER_PI, ratio) - svg_fixed_mul(svg_fixed_mul(ratio, mag - LDG_FMT_SVG_FIXED_ONE), LDG_FMT_SVG_ARCTAN_C0 + svg_fixed_mul(LDG_FMT_SVG_ARCTAN_C1, mag));
 }
 
-static int64_t svg_atan2_get(int64_t pos_y, int64_t pos_x)
+static int64_t svg_arctan2_get(int64_t pos_y, int64_t pos_x)
 {
     int64_t angle = 0;
 
     if (pos_x == 0 && pos_y == 0) { return angle; }
 
-    if (pos_x != 0 && (pos_y == 0 || svg_abs_get(pos_x) >= svg_abs_get(pos_y)))
+    if (pos_x != 0 && (pos_y == 0 || svg_absolute_get(pos_x) >= svg_absolute_get(pos_y)))
     {
-        angle = svg_atan_unit_get(svg_fixed_div(pos_y, pos_x));
+        angle = svg_arctan_unit_get(svg_fixed_div(pos_y, pos_x));
 
         if (pos_x < 0) { angle += (pos_y >= 0) ? LDG_FMT_SVG_PI : -LDG_FMT_SVG_PI; }
 
@@ -343,12 +343,12 @@ static int64_t svg_atan2_get(int64_t pos_y, int64_t pos_x)
 
     angle = (pos_y > 0) ? LDG_FMT_SVG_HALF_PI : -LDG_FMT_SVG_HALF_PI;
 
-    return angle - svg_atan_unit_get(svg_fixed_div(pos_x, pos_y));
+    return angle - svg_arctan_unit_get(svg_fixed_div(pos_x, pos_y));
 }
 
 static uint8_t svg_sep_is(uint8_t ch)
 {
-    if (ldg_char_space_is(ch) == LDG_TRUTH_TRUE || ch == LDG_FMT_SVG_ARG_SEP) { return LDG_TRUTH_TRUE; }
+    if (ldg_char_space_is(ch) == LDG_TRUTH_TRUE || ch == LDG_FMT_SVG_ARGUMENT_SEP) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
@@ -394,7 +394,7 @@ static void svg_slice_trim(const svg_sink_t *sink, svg_slice_t *slice)
     while (slice->len > 0 && ldg_char_space_is(sink->src[slice->off + slice->len - LDG_FMT_SVG_STEP]) == LDG_TRUTH_TRUE) { slice->len--; }
 }
 
-static uint32_t svg_number_fixed_get(uint64_t mantissa, int64_t scale, int64_t *out)
+static uint32_t svg_num_fixed_get(uint64_t mantissa, int64_t scale, int64_t *out)
 {
     int64_t val = 0;
     int64_t divisor = LDG_FMT_SVG_STEP;
@@ -454,7 +454,7 @@ static uint64_t svg_exp_parse(const uint8_t *src, uint64_t end, uint64_t at, int
     return look;
 }
 
-static uint32_t svg_number_parse(const uint8_t *src, uint64_t end, uint64_t *pos, int64_t *out)
+static uint32_t svg_num_parse(const uint8_t *src, uint64_t end, uint64_t *pos, int64_t *out)
 {
     uint64_t mantissa = 0;
     uint64_t at = *pos;
@@ -512,7 +512,7 @@ static uint32_t svg_number_parse(const uint8_t *src, uint64_t end, uint64_t *pos
         scale += exp_val;
     }
 
-    ret = svg_number_fixed_get(mantissa, scale, out);
+    ret = svg_num_fixed_get(mantissa, scale, out);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (neg == LDG_TRUTH_TRUE) { *out = -*out; }
@@ -522,11 +522,11 @@ static uint32_t svg_number_parse(const uint8_t *src, uint64_t end, uint64_t *pos
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_arg_next(const uint8_t *src, uint64_t end, uint64_t *pos, int64_t *out)
+static uint32_t svg_argument_next(const uint8_t *src, uint64_t end, uint64_t *pos, int64_t *out)
 {
     while (*pos < end && svg_sep_is(src[*pos]) == LDG_TRUTH_TRUE) { (*pos)++; }
 
-    return svg_number_parse(src, end, pos, out);
+    return svg_num_parse(src, end, pos, out);
 }
 
 static uint32_t svg_flag_next(const uint8_t *src, uint64_t end, uint64_t *pos, uint8_t *out)
@@ -661,7 +661,7 @@ static uint32_t svg_cubic_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *co
     orig_pt[LDG_FMT_SVG_X_IDX] = pen->curr[LDG_FMT_SVG_X_IDX];
     orig_pt[LDG_FMT_SVG_Y_IDX] = pen->curr[LDG_FMT_SVG_Y_IDX];
 
-    seg_cunt = svg_segment_cunt_get(svg_hypot_get(control_a[LDG_FMT_SVG_X_IDX] - orig_pt[LDG_FMT_SVG_X_IDX], control_a[LDG_FMT_SVG_Y_IDX] - orig_pt[LDG_FMT_SVG_Y_IDX]) + svg_hypot_get(control_b[LDG_FMT_SVG_X_IDX] - control_a[LDG_FMT_SVG_X_IDX], control_b[LDG_FMT_SVG_Y_IDX] - control_a[LDG_FMT_SVG_Y_IDX]) + svg_hypot_get(end_pt[LDG_FMT_SVG_X_IDX] - control_b[LDG_FMT_SVG_X_IDX], end_pt[LDG_FMT_SVG_Y_IDX] - control_b[LDG_FMT_SVG_Y_IDX]));
+    seg_cunt = svg_segment_cunt_get(svg_hypotenuse_get(control_a[LDG_FMT_SVG_X_IDX] - orig_pt[LDG_FMT_SVG_X_IDX], control_a[LDG_FMT_SVG_Y_IDX] - orig_pt[LDG_FMT_SVG_Y_IDX]) + svg_hypotenuse_get(control_b[LDG_FMT_SVG_X_IDX] - control_a[LDG_FMT_SVG_X_IDX], control_b[LDG_FMT_SVG_Y_IDX] - control_a[LDG_FMT_SVG_Y_IDX]) + svg_hypotenuse_get(end_pt[LDG_FMT_SVG_X_IDX] - control_b[LDG_FMT_SVG_X_IDX], end_pt[LDG_FMT_SVG_Y_IDX] - control_b[LDG_FMT_SVG_Y_IDX]));
     cube = seg_cunt * seg_cunt * seg_cunt;
 
     for (step = LDG_FMT_SVG_STEP; step <= seg_cunt; step++)
@@ -698,7 +698,7 @@ static uint32_t svg_quad_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *con
     orig_pt[LDG_FMT_SVG_X_IDX] = pen->curr[LDG_FMT_SVG_X_IDX];
     orig_pt[LDG_FMT_SVG_Y_IDX] = pen->curr[LDG_FMT_SVG_Y_IDX];
 
-    seg_cunt = svg_segment_cunt_get(svg_hypot_get(control[LDG_FMT_SVG_X_IDX] - orig_pt[LDG_FMT_SVG_X_IDX], control[LDG_FMT_SVG_Y_IDX] - orig_pt[LDG_FMT_SVG_Y_IDX]) + svg_hypot_get(end_pt[LDG_FMT_SVG_X_IDX] - control[LDG_FMT_SVG_X_IDX], end_pt[LDG_FMT_SVG_Y_IDX] - control[LDG_FMT_SVG_Y_IDX]));
+    seg_cunt = svg_segment_cunt_get(svg_hypotenuse_get(control[LDG_FMT_SVG_X_IDX] - orig_pt[LDG_FMT_SVG_X_IDX], control[LDG_FMT_SVG_Y_IDX] - orig_pt[LDG_FMT_SVG_Y_IDX]) + svg_hypotenuse_get(end_pt[LDG_FMT_SVG_X_IDX] - control[LDG_FMT_SVG_X_IDX], end_pt[LDG_FMT_SVG_Y_IDX] - control[LDG_FMT_SVG_Y_IDX]));
     square = seg_cunt * seg_cunt;
 
     for (step = LDG_FMT_SVG_STEP; step <= seg_cunt; step++)
@@ -723,8 +723,8 @@ static uint32_t svg_arc_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *arg,
     int64_t start_y = pen->curr[LDG_FMT_SVG_Y_IDX];
     int64_t end_x = arg[LDG_FMT_SVG_ARC_END_X_IDX];
     int64_t end_y = arg[LDG_FMT_SVG_ARC_END_Y_IDX];
-    int64_t radius_x = svg_abs_get(arg[LDG_FMT_SVG_ARC_RADIUS_X_IDX]);
-    int64_t radius_y = svg_abs_get(arg[LDG_FMT_SVG_ARC_RADIUS_Y_IDX]);
+    int64_t radius_x = svg_absolute_get(arg[LDG_FMT_SVG_ARC_RADIUS_X_IDX]);
+    int64_t radius_y = svg_absolute_get(arg[LDG_FMT_SVG_ARC_RADIUS_Y_IDX]);
     int64_t phi = 0;
     int64_t cos_phi = 0;
     int64_t sin_phi = 0;
@@ -758,7 +758,7 @@ static uint32_t svg_arc_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *arg,
     half_y = (start_y - end_y) / LDG_FMT_SVG_PAIR;
     unit_x = svg_fixed_div(svg_fixed_mul(cos_phi, half_x) + svg_fixed_mul(sin_phi, half_y), radius_x);
     unit_y = svg_fixed_div(svg_fixed_mul(cos_phi, half_y) - svg_fixed_mul(sin_phi, half_x), radius_y);
-    scale = svg_hypot_get(unit_x, unit_y);
+    scale = svg_hypotenuse_get(unit_x, unit_y);
 
     if (scale <= LDG_FMT_SVG_FIXED_ONE) { lam = svg_fixed_mul(unit_x, unit_x) + svg_fixed_mul(unit_y, unit_y); }
     else
@@ -769,7 +769,7 @@ static uint32_t svg_arc_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *arg,
         radius_y = svg_fixed_mul(radius_y, scale);
         norm = scale;
 
-        while (svg_abs_get(unit_x) > LDG_FMT_SVG_UNIT_MAX || svg_abs_get(unit_y) > LDG_FMT_SVG_UNIT_MAX)
+        while (svg_absolute_get(unit_x) > LDG_FMT_SVG_UNIT_MAX || svg_absolute_get(unit_y) > LDG_FMT_SVG_UNIT_MAX)
         {
             unit_x /= LDG_FMT_SVG_PAIR;
             unit_y /= LDG_FMT_SVG_PAIR;
@@ -792,14 +792,14 @@ static uint32_t svg_arc_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *arg,
     center_x = svg_fixed_mul(cos_phi, ellipse_x) - svg_fixed_mul(sin_phi, ellipse_y) + ((start_x + end_x) / LDG_FMT_SVG_PAIR);
     center_y = svg_fixed_mul(sin_phi, ellipse_x) + svg_fixed_mul(cos_phi, ellipse_y) + ((start_y + end_y) / LDG_FMT_SVG_PAIR);
 
-    angle_from = svg_atan2_get(unit_y + svg_fixed_mul(coef, unit_x), unit_x - svg_fixed_mul(coef, unit_y));
-    angle_span = svg_atan2_get(svg_fixed_mul(coef, unit_x) - unit_y, -unit_x - svg_fixed_mul(coef, unit_y)) - angle_from;
+    angle_from = svg_arctan2_get(unit_y + svg_fixed_mul(coef, unit_x), unit_x - svg_fixed_mul(coef, unit_y));
+    angle_span = svg_arctan2_get(svg_fixed_mul(coef, unit_x) - unit_y, -unit_x - svg_fixed_mul(coef, unit_y)) - angle_from;
 
     if (sweep != LDG_TRUTH_TRUE && angle_span > 0) { angle_span -= LDG_FMT_SVG_TAU; }
 
     if (sweep == LDG_TRUTH_TRUE && angle_span < 0) { angle_span += LDG_FMT_SVG_TAU; }
 
-    seg_cunt = svg_segment_cunt_get(svg_fixed_mul(svg_abs_get(angle_span), (radius_x > radius_y) ? radius_x : radius_y));
+    seg_cunt = svg_segment_cunt_get(svg_fixed_mul(svg_absolute_get(angle_span), (radius_x > radius_y) ? radius_x : radius_y));
 
     for (step = LDG_FMT_SVG_STEP; step < seg_cunt; step++)
     {
@@ -814,14 +814,14 @@ static uint32_t svg_arc_to(svg_sink_t *sink, svg_pen_t *pen, const int64_t *arg,
     return svg_ln_to(sink, pen, end_x, end_y);
 }
 
-static uint32_t svg_args_get(const uint8_t *src, uint64_t end, uint64_t *pos, int64_t *arg, uint32_t cunt)
+static uint32_t svg_argument_get(const uint8_t *src, uint64_t end, uint64_t *pos, int64_t *arg, uint32_t cunt)
 {
     uint32_t idx = 0;
     uint32_t ret = 0;
 
     for (idx = 0; idx < cunt; idx++)
     {
-        ret = svg_arg_next(src, end, pos, &arg[idx]);
+        ret = svg_argument_next(src, end, pos, &arg[idx]);
         if (LDG_UNLIKELY(ret == LDG_ERR_NOT_FOUND)) { return LDG_ERR_INVALID; }
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -830,7 +830,7 @@ static uint32_t svg_args_get(const uint8_t *src, uint64_t end, uint64_t *pos, in
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_args_shift(int64_t *arg, uint32_t cunt, const svg_pen_t *pen)
+static uint32_t svg_argument_shift(int64_t *arg, uint32_t cunt, const svg_pen_t *pen)
 {
     uint32_t idx = 0;
 
@@ -846,12 +846,12 @@ static uint32_t svg_args_shift(int64_t *arg, uint32_t cunt, const svg_pen_t *pen
 
 static uint32_t svg_arc_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t rel, const uint8_t *src, uint64_t end, uint64_t *pos)
 {
-    int64_t arg[LDG_FMT_SVG_ARG_MAX] = LDG_ARR_ZERO_INIT;
+    int64_t arg[LDG_FMT_SVG_ARGUMENT_MAX] = LDG_ARR_ZERO_INIT;
     uint8_t large = LDG_TRUTH_FALSE;
     uint8_t sweep = LDG_TRUTH_FALSE;
     uint32_t ret = 0;
 
-    ret = svg_args_get(src, end, pos, arg, LDG_FMT_SVG_ARC_LEAD_CUNT);
+    ret = svg_argument_get(src, end, pos, arg, LDG_FMT_SVG_ARC_LEAD_CUNT);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = svg_flag_next(src, end, pos, &large);
@@ -860,12 +860,12 @@ static uint32_t svg_arc_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t rel, 
     ret = svg_flag_next(src, end, pos, &sweep);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = svg_args_get(src, end, pos, &arg[LDG_FMT_SVG_ARC_END_X_IDX], LDG_FMT_SVG_ARG_PT_CUNT);
+    ret = svg_argument_get(src, end, pos, &arg[LDG_FMT_SVG_ARC_END_X_IDX], LDG_FMT_SVG_ARGUMENT_PT_CUNT);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (rel == LDG_TRUTH_TRUE)
     {
-        ret = svg_args_shift(&arg[LDG_FMT_SVG_ARC_END_X_IDX], LDG_FMT_SVG_ARG_PT_CUNT, pen);
+        ret = svg_argument_shift(&arg[LDG_FMT_SVG_ARC_END_X_IDX], LDG_FMT_SVG_ARGUMENT_PT_CUNT, pen);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -874,25 +874,25 @@ static uint32_t svg_arc_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t rel, 
 
 static uint32_t svg_curve_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t kind, uint8_t rel, const uint8_t *src, uint64_t end, uint64_t *pos)
 {
-    int64_t arg[LDG_FMT_SVG_ARG_MAX] = LDG_ARR_ZERO_INIT;
+    int64_t arg[LDG_FMT_SVG_ARGUMENT_MAX] = LDG_ARR_ZERO_INIT;
     int64_t reflect[LDG_FMT_SVG_PAIR] = LDG_ARR_ZERO_INIT;
-    uint32_t cunt = LDG_FMT_SVG_ARG_QUAD_CUNT;
+    uint32_t cunt = LDG_FMT_SVG_ARGUMENT_QUAD_CUNT;
     uint32_t ret = 0;
 
-    if (kind == LDG_FMT_SVG_CMD_CUBIC) { cunt = LDG_FMT_SVG_ARG_CUBIC_CUNT; }
+    if (kind == LDG_FMT_SVG_CMD_CUBIC) { cunt = LDG_FMT_SVG_ARGUMENT_CUBIC_CUNT; }
 
-    ret = svg_args_get(src, end, pos, arg, cunt);
+    ret = svg_argument_get(src, end, pos, arg, cunt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (rel == LDG_TRUTH_TRUE)
     {
-        ret = svg_args_shift(arg, cunt, pen);
+        ret = svg_argument_shift(arg, cunt, pen);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    if (kind == LDG_FMT_SVG_CMD_CUBIC) { return svg_cubic_to(sink, pen, &arg[LDG_FMT_SVG_ARG_A_IDX], &arg[LDG_FMT_SVG_ARG_B_IDX], &arg[LDG_FMT_SVG_ARG_C_IDX]); }
+    if (kind == LDG_FMT_SVG_CMD_CUBIC) { return svg_cubic_to(sink, pen, &arg[LDG_FMT_SVG_ARGUMENT_A_IDX], &arg[LDG_FMT_SVG_ARGUMENT_B_IDX], &arg[LDG_FMT_SVG_ARGUMENT_C_IDX]); }
 
-    if (kind == LDG_FMT_SVG_CMD_QUAD) { return svg_quad_to(sink, pen, &arg[LDG_FMT_SVG_ARG_A_IDX], &arg[LDG_FMT_SVG_ARG_B_IDX]); }
+    if (kind == LDG_FMT_SVG_CMD_QUAD) { return svg_quad_to(sink, pen, &arg[LDG_FMT_SVG_ARGUMENT_A_IDX], &arg[LDG_FMT_SVG_ARGUMENT_B_IDX]); }
 
     reflect[LDG_FMT_SVG_X_IDX] = pen->curr[LDG_FMT_SVG_X_IDX];
     reflect[LDG_FMT_SVG_Y_IDX] = pen->curr[LDG_FMT_SVG_Y_IDX];
@@ -903,12 +903,12 @@ static uint32_t svg_curve_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t kin
         reflect[LDG_FMT_SVG_Y_IDX] = (pen->curr[LDG_FMT_SVG_Y_IDX] * LDG_FMT_SVG_PAIR) - pen->control[LDG_FMT_SVG_Y_IDX];
     }
 
-    return svg_cubic_to(sink, pen, reflect, &arg[LDG_FMT_SVG_ARG_A_IDX], &arg[LDG_FMT_SVG_ARG_B_IDX]);
+    return svg_cubic_to(sink, pen, reflect, &arg[LDG_FMT_SVG_ARGUMENT_A_IDX], &arg[LDG_FMT_SVG_ARGUMENT_B_IDX]);
 }
 
 static uint32_t svg_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t cmd, const uint8_t *src, uint64_t end, uint64_t *pos)
 {
-    int64_t arg[LDG_FMT_SVG_ARG_MAX] = LDG_ARR_ZERO_INIT;
+    int64_t arg[LDG_FMT_SVG_ARGUMENT_MAX] = LDG_ARR_ZERO_INIT;
     uint8_t rel = ldg_char_lower_is(cmd);
     uint8_t kind = (uint8_t)ldg_char_upper_get((char)cmd);
     uint8_t cubic = LDG_TRUTH_FALSE;
@@ -916,12 +916,12 @@ static uint32_t svg_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t cmd, cons
 
     if (kind == LDG_FMT_SVG_CMD_MOV || kind == LDG_FMT_SVG_CMD_LN)
     {
-        ret = svg_args_get(src, end, pos, arg, LDG_FMT_SVG_ARG_PT_CUNT);
+        ret = svg_argument_get(src, end, pos, arg, LDG_FMT_SVG_ARGUMENT_PT_CUNT);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         if (rel == LDG_TRUTH_TRUE)
         {
-            ret = svg_args_shift(arg, LDG_FMT_SVG_ARG_PT_CUNT, pen);
+            ret = svg_argument_shift(arg, LDG_FMT_SVG_ARGUMENT_PT_CUNT, pen);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
         }
 
@@ -938,7 +938,7 @@ static uint32_t svg_cmd_exec(svg_sink_t *sink, svg_pen_t *pen, uint8_t cmd, cons
     }
     else if (kind == LDG_FMT_SVG_CMD_HORIZONTAL || kind == LDG_FMT_SVG_CMD_VERTICAL)
     {
-        ret = svg_args_get(src, end, pos, arg, LDG_FMT_SVG_ARG_SINGLE_CUNT);
+        ret = svg_argument_get(src, end, pos, arg, LDG_FMT_SVG_ARGUMENT_SINGLE_CUNT);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         if (kind == LDG_FMT_SVG_CMD_HORIZONTAL)
@@ -1037,53 +1037,53 @@ static uint8_t svg_name_end_is(uint8_t ch)
     return LDG_TRUTH_FALSE;
 }
 
-static void svg_tag_name_get(const svg_sink_t *sink, uint64_t pos, uint64_t hi, svg_slice_t *out)
+static void svg_tag_name_get(const svg_sink_t *sink, uint64_t pos, uint64_t high, svg_slice_t *out)
 {
     out->off = pos;
 
-    while (pos < hi && svg_name_end_is(sink->src[pos]) != LDG_TRUTH_TRUE) { pos++; }
+    while (pos < high && svg_name_end_is(sink->src[pos]) != LDG_TRUTH_TRUE) { pos++; }
 
     out->len = pos - out->off;
 }
 
-static uint32_t svg_attr_get(const svg_sink_t *sink, uint64_t lo, uint64_t hi, const char *name, svg_slice_t *out)
+static uint32_t svg_attr_get(const svg_sink_t *sink, uint64_t low, uint64_t high, const char *name, svg_slice_t *out)
 {
     svg_slice_t key = LDG_STRUCT_ZERO_INIT;
     svg_slice_t val = LDG_STRUCT_ZERO_INIT;
-    uint64_t pos = lo + LDG_FMT_SVG_STEP;
+    uint64_t pos = low + LDG_FMT_SVG_STEP;
     uint8_t quote = 0;
 
     out->off = 0;
     out->len = 0;
 
-    while (pos < hi && svg_name_end_is(sink->src[pos]) != LDG_TRUTH_TRUE) { pos++; }
+    while (pos < high && svg_name_end_is(sink->src[pos]) != LDG_TRUTH_TRUE) { pos++; }
 
-    while (pos < hi)
+    while (pos < high)
     {
-        while (pos < hi && ldg_char_space_is(sink->src[pos]) == LDG_TRUTH_TRUE) { pos++; }
+        while (pos < high && ldg_char_space_is(sink->src[pos]) == LDG_TRUTH_TRUE) { pos++; }
 
-        if (pos >= hi || sink->src[pos] == LDG_FMT_SVG_TAG_SLASH) { break; }
+        if (pos >= high || sink->src[pos] == LDG_FMT_SVG_TAG_SLASH) { break; }
 
-        svg_tag_name_get(sink, pos, hi, &key);
+        svg_tag_name_get(sink, pos, high, &key);
         pos = key.off + key.len;
         val.off = pos;
         val.len = 0;
 
-        while (pos < hi && ldg_char_space_is(sink->src[pos]) == LDG_TRUTH_TRUE) { pos++; }
+        while (pos < high && ldg_char_space_is(sink->src[pos]) == LDG_TRUTH_TRUE) { pos++; }
 
-        if (pos < hi && sink->src[pos] == LDG_FMT_SVG_ATTR_ASSIGN)
+        if (pos < high && sink->src[pos] == LDG_FMT_SVG_ATTR_ASSIGN)
         {
             pos++;
 
-            while (pos < hi && ldg_char_space_is(sink->src[pos]) == LDG_TRUTH_TRUE) { pos++; }
+            while (pos < high && ldg_char_space_is(sink->src[pos]) == LDG_TRUTH_TRUE) { pos++; }
 
-            if (LDG_UNLIKELY(pos >= hi || (sink->src[pos] != LDG_FMT_SVG_QUOTE_DOUBLE && sink->src[pos] != LDG_FMT_SVG_QUOTE_SINGLE))) { return LDG_ERR_INVALID; }
+            if (LDG_UNLIKELY(pos >= high || (sink->src[pos] != LDG_FMT_SVG_QUOTE_DOUBLE && sink->src[pos] != LDG_FMT_SVG_QUOTE_SINGLE))) { return LDG_ERR_INVALID; }
 
             quote = sink->src[pos];
             pos++;
             val.off = pos;
 
-            while (pos < hi && sink->src[pos] != quote) { pos++; }
+            while (pos < high && sink->src[pos] != quote) { pos++; }
 
             val.len = pos - val.off;
             pos++;
@@ -1114,21 +1114,21 @@ static uint32_t svg_decl_get(const svg_sink_t *sink, const svg_slice_t *decl, co
     svg_slice_t val = LDG_STRUCT_ZERO_INIT;
     uint64_t pos = decl->off;
     uint64_t end = decl->off + decl->len;
-    uint64_t item_hi = 0;
+    uint64_t item_high = 0;
     uint64_t colon = 0;
     uint32_t ret = LDG_ERR_NOT_FOUND;
 
     while (pos < end)
     {
-        item_hi = svg_byte_find(sink, pos, end, LDG_FMT_SVG_DECL_SEP);
-        colon = svg_byte_find(sink, pos, item_hi, LDG_FMT_SVG_DECL_ASSIGN);
+        item_high = svg_byte_find(sink, pos, end, LDG_FMT_SVG_DECL_SEP);
+        colon = svg_byte_find(sink, pos, item_high, LDG_FMT_SVG_DECL_ASSIGN);
 
-        if (colon < item_hi)
+        if (colon < item_high)
         {
             key.off = pos;
             key.len = colon - pos;
             val.off = colon + LDG_FMT_SVG_STEP;
-            val.len = item_hi - val.off;
+            val.len = item_high - val.off;
             svg_slice_trim(sink, &key);
             svg_slice_trim(sink, &val);
 
@@ -1139,7 +1139,7 @@ static uint32_t svg_decl_get(const svg_sink_t *sink, const svg_slice_t *decl, co
             }
         }
 
-        pos = item_hi + LDG_FMT_SVG_STEP;
+        pos = item_high + LDG_FMT_SVG_STEP;
     }
 
     return ret;
@@ -1150,7 +1150,7 @@ static uint32_t svg_fill_val_apply(const svg_sink_t *sink, const svg_slice_t *ra
     svg_slice_t val = *raw;
     svg_slice_t ref = LDG_STRUCT_ZERO_INIT;
     uint64_t lead = 0;
-    uint64_t ref_hi = 0;
+    uint64_t ref_high = 0;
 
     svg_slice_trim(sink, &val);
 
@@ -1163,12 +1163,12 @@ static uint32_t svg_fill_val_apply(const svg_sink_t *sink, const svg_slice_t *ra
     if (svg_prefix_is(sink, val.off, val.off + val.len, LDG_FMT_SVG_URL_OPEN) == LDG_TRUTH_TRUE)
     {
         lead = svg_byte_find(sink, val.off, val.off + val.len, LDG_FMT_SVG_ID_LEAD);
-        ref_hi = svg_byte_find(sink, lead, val.off + val.len, LDG_FMT_SVG_URL_CLOSE);
+        ref_high = svg_byte_find(sink, lead, val.off + val.len, LDG_FMT_SVG_URL_CLOSE);
 
-        if (LDG_UNLIKELY(lead >= ref_hi)) { return LDG_ERR_INVALID; }
+        if (LDG_UNLIKELY(lead >= ref_high)) { return LDG_ERR_INVALID; }
 
         ref.off = lead + LDG_FMT_SVG_STEP;
-        ref.len = ref_hi - ref.off;
+        ref.len = ref_high - ref.off;
         fill->kind = SVG_FILL_KIND_URL;
 
         return ldg_hash_fnv1a_64_compute(sink->src + ref.off, ref.len, &fill->url_hash);
@@ -1214,7 +1214,7 @@ static uint32_t svg_decl_apply(const svg_sink_t *sink, const svg_slice_t *decl, 
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_view_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
+static uint32_t svg_view_parse(svg_sink_t *sink, uint64_t low, uint64_t high)
 {
     svg_slice_t val = LDG_STRUCT_ZERO_INIT;
     int64_t view[LDG_FMT_SVG_VIEW_CUNT] = LDG_ARR_ZERO_INIT;
@@ -1222,11 +1222,11 @@ static uint32_t svg_view_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
     uint32_t idx = 0;
     uint32_t ret = 0;
 
-    if (svg_attr_get(sink, lo, hi, "viewBox", &val) != LDG_ERR_AOK) { return LDG_ERR_AOK; }
+    if (svg_attr_get(sink, low, high, "viewBox", &val) != LDG_ERR_AOK) { return LDG_ERR_AOK; }
 
     pos = val.off;
 
-    ret = svg_args_get(sink->src, val.off + val.len, &pos, view, LDG_FMT_SVG_VIEW_CUNT);
+    ret = svg_argument_get(sink->src, val.off + val.len, &pos, view, LDG_FMT_SVG_VIEW_CUNT);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (idx = 0; idx < LDG_FMT_SVG_VIEW_CUNT; idx++) { if (LDG_UNLIKELY(view[idx] > INT32_MAX || view[idx] < INT32_MIN)) { return LDG_ERR_RANGE; } }
@@ -1249,9 +1249,9 @@ static uint32_t svg_view_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
 static uint32_t svg_translate_parse(const svg_sink_t *sink, const svg_slice_t *raw, svg_pen_t *pen)
 {
     svg_slice_t val = *raw;
-    int64_t arg[LDG_FMT_SVG_TRANSLATE_ARG_MAX] = LDG_ARR_ZERO_INIT;
+    int64_t arg[LDG_FMT_SVG_TRANSLATE_ARGUMENT_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t pos = 0;
-    uint64_t paren_hi = 0;
+    uint64_t paren_high = 0;
     uint32_t ret = 0;
 
     svg_slice_trim(sink, &val);
@@ -1261,14 +1261,14 @@ static uint32_t svg_translate_parse(const svg_sink_t *sink, const svg_slice_t *r
     if (LDG_UNLIKELY(svg_prefix_is(sink, val.off, val.off + val.len, "translate") != LDG_TRUTH_TRUE)) { return LDG_ERR_UNSUPPORTED; }
 
     pos = svg_byte_find(sink, val.off, val.off + val.len, LDG_FMT_SVG_PAREN_OPEN) + LDG_FMT_SVG_STEP;
-    paren_hi = svg_byte_find(sink, pos, val.off + val.len, LDG_FMT_SVG_URL_CLOSE);
+    paren_high = svg_byte_find(sink, pos, val.off + val.len, LDG_FMT_SVG_URL_CLOSE);
 
-    if (LDG_UNLIKELY(paren_hi >= val.off + val.len)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(paren_high >= val.off + val.len)) { return LDG_ERR_INVALID; }
 
-    ret = svg_arg_next(sink->src, paren_hi, &pos, &arg[LDG_FMT_SVG_X_IDX]);
+    ret = svg_argument_next(sink->src, paren_high, &pos, &arg[LDG_FMT_SVG_X_IDX]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
 
-    ret = svg_arg_next(sink->src, paren_hi, &pos, &arg[LDG_FMT_SVG_Y_IDX]);
+    ret = svg_argument_next(sink->src, paren_high, &pos, &arg[LDG_FMT_SVG_Y_IDX]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK && ret != LDG_ERR_NOT_FOUND)) { return ret; }
 
     pen->shift[LDG_FMT_SVG_X_IDX] = arg[LDG_FMT_SVG_X_IDX];
@@ -1277,7 +1277,7 @@ static uint32_t svg_translate_parse(const svg_sink_t *sink, const svg_slice_t *r
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_shape_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
+static uint32_t svg_shape_parse(svg_sink_t *sink, uint64_t low, uint64_t high)
 {
     svg_pen_t pen = LDG_STRUCT_ZERO_INIT;
     svg_slice_t data = LDG_STRUCT_ZERO_INIT;
@@ -1287,9 +1287,9 @@ static uint32_t svg_shape_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
     uint64_t contour_first = 0;
     uint32_t ret = 0;
 
-    if (svg_attr_get(sink, lo, hi, "d", &data) != LDG_ERR_AOK) { return LDG_ERR_AOK; }
+    if (svg_attr_get(sink, low, high, "d", &data) != LDG_ERR_AOK) { return LDG_ERR_AOK; }
 
-    if (svg_attr_get(sink, lo, hi, "transform", &transform) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "transform", &transform) == LDG_ERR_AOK)
     {
         ret = svg_translate_parse(sink, &transform, &pen);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -1316,13 +1316,13 @@ static uint32_t svg_shape_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
         shape_src->shift_x = pen.shift[LDG_FMT_SVG_X_IDX];
         shape_src->shift_y = pen.shift[LDG_FMT_SVG_Y_IDX];
 
-        if (svg_attr_get(sink, lo, hi, "class", &shape_src->sel) != LDG_ERR_AOK) { shape_src->sel.len = 0; }
+        if (svg_attr_get(sink, low, high, "class", &shape_src->sel) != LDG_ERR_AOK) { shape_src->sel.len = 0; }
 
-        if (svg_attr_get(sink, lo, hi, "style", &shape_src->style) != LDG_ERR_AOK) { shape_src->style.len = 0; }
+        if (svg_attr_get(sink, low, high, "style", &shape_src->style) != LDG_ERR_AOK) { shape_src->style.len = 0; }
 
-        if (svg_attr_get(sink, lo, hi, "fill", &shape_src->fill) != LDG_ERR_AOK) { shape_src->fill.len = 0; }
+        if (svg_attr_get(sink, low, high, "fill", &shape_src->fill) != LDG_ERR_AOK) { shape_src->fill.len = 0; }
 
-        if (svg_attr_get(sink, lo, hi, "fill-rule", &shape_src->rule) != LDG_ERR_AOK) { shape_src->rule.len = 0; }
+        if (svg_attr_get(sink, low, high, "fill-rule", &shape_src->rule) != LDG_ERR_AOK) { shape_src->rule.len = 0; }
     }
 
     sink->shape_cunt++;
@@ -1332,7 +1332,7 @@ static uint32_t svg_shape_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_length_get(const svg_sink_t *sink, const svg_slice_t *raw, int64_t extent, int64_t *out)
+static uint32_t svg_len_get(const svg_sink_t *sink, const svg_slice_t *raw, int64_t extent, int64_t *out)
 {
     svg_slice_t val = *raw;
     uint64_t pos = 0;
@@ -1346,7 +1346,7 @@ static uint32_t svg_length_get(const svg_sink_t *sink, const svg_slice_t *raw, i
     pos = val.off;
     end = val.off + val.len;
 
-    ret = svg_number_parse(sink->src, end, &pos, &num);
+    ret = svg_num_parse(sink->src, end, &pos, &num);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
 
     if (pos < end && sink->src[pos] == LDG_FMT_SVG_PERCENT_SIGN)
@@ -1368,11 +1368,11 @@ static int64_t svg_view_diag_get(const ldg_fmt_svg_t *svg)
     return svg_fixed_sqrt_get((svg_fixed_mul(extent_x, extent_x) + svg_fixed_mul(extent_y, extent_y)) / LDG_FMT_SVG_PAIR);
 }
 
-static uint32_t svg_href_parse(const svg_sink_t *sink, uint64_t lo, uint64_t hi, svg_grad_t *grad)
+static uint32_t svg_href_parse(const svg_sink_t *sink, uint64_t low, uint64_t high, svg_grad_t *grad)
 {
     svg_slice_t val = LDG_STRUCT_ZERO_INIT;
 
-    if (svg_attr_get(sink, lo, hi, "xlink:href", &val) != LDG_ERR_AOK && svg_attr_get(sink, lo, hi, "href", &val) != LDG_ERR_AOK) { return LDG_ERR_AOK; }
+    if (svg_attr_get(sink, low, high, "xlink:href", &val) != LDG_ERR_AOK && svg_attr_get(sink, low, high, "href", &val) != LDG_ERR_AOK) { return LDG_ERR_AOK; }
 
     svg_slice_trim(sink, &val);
 
@@ -1383,7 +1383,7 @@ static uint32_t svg_href_parse(const svg_sink_t *sink, uint64_t lo, uint64_t hi,
     return ldg_hash_fnv1a_64_compute(sink->src + val.off + LDG_FMT_SVG_STEP, val.len - LDG_FMT_SVG_STEP, &grad->href_hash);
 }
 
-static uint32_t svg_grad_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi, uint8_t self_close)
+static uint32_t svg_grad_parse(svg_sink_t *sink, uint64_t low, uint64_t high, uint8_t self_close)
 {
     svg_state_t *state = sink->state;
     svg_grad_t *grad = 0x0;
@@ -1392,7 +1392,7 @@ static uint32_t svg_grad_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi, uint8
 
     if (!state) { return LDG_ERR_AOK; }
 
-    if (LDG_UNLIKELY(svg_attr_get(sink, lo, hi, "gradientTransform", &val) == LDG_ERR_AOK)) { return LDG_ERR_UNSUPPORTED; }
+    if (LDG_UNLIKELY(svg_attr_get(sink, low, high, "gradientTransform", &val) == LDG_ERR_AOK)) { return LDG_ERR_UNSUPPORTED; }
 
     if (LDG_UNLIKELY(state->grad_cunt >= LDG_FMT_SVG_GRAD_MAX)) { return LDG_ERR_FULL; }
 
@@ -1401,43 +1401,43 @@ static uint32_t svg_grad_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi, uint8
     ret = ldg_mem_zero(grad, (uint64_t)sizeof(svg_grad_t));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (svg_attr_get(sink, lo, hi, "id", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "id", &val) == LDG_ERR_AOK)
     {
         ret = ldg_hash_fnv1a_64_compute(sink->src + val.off, val.len, &grad->id_hash);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    if (svg_attr_get(sink, lo, hi, "cx", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "cx", &val) == LDG_ERR_AOK)
     {
-        ret = svg_length_get(sink, &val, sink->svg->view_extent[LDG_FMT_SVG_X_IDX], &grad->center_x);
+        ret = svg_len_get(sink, &val, sink->svg->view_extent[LDG_FMT_SVG_X_IDX], &grad->center_x);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         grad->center_x_set = LDG_TRUTH_TRUE;
     }
 
-    if (svg_attr_get(sink, lo, hi, "cy", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "cy", &val) == LDG_ERR_AOK)
     {
-        ret = svg_length_get(sink, &val, sink->svg->view_extent[LDG_FMT_SVG_Y_IDX], &grad->center_y);
+        ret = svg_len_get(sink, &val, sink->svg->view_extent[LDG_FMT_SVG_Y_IDX], &grad->center_y);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         grad->center_y_set = LDG_TRUTH_TRUE;
     }
 
-    if (svg_attr_get(sink, lo, hi, "r", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "r", &val) == LDG_ERR_AOK)
     {
-        ret = svg_length_get(sink, &val, svg_view_diag_get(sink->svg), &grad->radius);
+        ret = svg_len_get(sink, &val, svg_view_diag_get(sink->svg), &grad->radius);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         grad->radius_set = LDG_TRUTH_TRUE;
     }
 
-    if (svg_attr_get(sink, lo, hi, "gradientUnits", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "gradientUnits", &val) == LDG_ERR_AOK)
     {
         grad->space_set = LDG_TRUTH_TRUE;
         grad->user_space = svg_slice_eq_is(sink, &val, "userSpaceOnUse");
     }
 
-    ret = svg_href_parse(sink, lo, hi, grad);
+    ret = svg_href_parse(sink, low, high, grad);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     state->grad_open = (self_close == LDG_TRUTH_TRUE) ? LDG_FMT_SVG_NONE : state->grad_cunt;
@@ -1446,13 +1446,13 @@ static uint32_t svg_grad_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi, uint8
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_stop_color_get(const svg_sink_t *sink, uint64_t lo, uint64_t hi, svg_fill_t *out)
+static uint32_t svg_stop_color_get(const svg_sink_t *sink, uint64_t low, uint64_t high, svg_fill_t *out)
 {
     svg_slice_t val = LDG_STRUCT_ZERO_INIT;
     svg_slice_t style = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
 
-    if (svg_attr_get(sink, lo, hi, "stop-color", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "stop-color", &val) == LDG_ERR_AOK)
     {
         svg_slice_trim(sink, &val);
 
@@ -1460,12 +1460,12 @@ static uint32_t svg_stop_color_get(const svg_sink_t *sink, uint64_t lo, uint64_t
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    if (svg_attr_get(sink, lo, hi, "style", &style) == LDG_ERR_AOK && svg_decl_get(sink, &style, "stop-color", &val) == LDG_ERR_AOK) { return svg_color_parse(sink, &val, out); }
+    if (svg_attr_get(sink, low, high, "style", &style) == LDG_ERR_AOK && svg_decl_get(sink, &style, "stop-color", &val) == LDG_ERR_AOK) { return svg_color_parse(sink, &val, out); }
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_stop_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
+static uint32_t svg_stop_parse(svg_sink_t *sink, uint64_t low, uint64_t high)
 {
     svg_state_t *state = sink->state;
     svg_grad_t *grad = 0x0;
@@ -1481,9 +1481,9 @@ static uint32_t svg_stop_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
 
     if (LDG_UNLIKELY(grad->stop_cunt >= LDG_FMT_SVG_STOP_MAX)) { return LDG_ERR_FULL; }
 
-    if (svg_attr_get(sink, lo, hi, "offset", &val) == LDG_ERR_AOK)
+    if (svg_attr_get(sink, low, high, "offset", &val) == LDG_ERR_AOK)
     {
-        ret = svg_length_get(sink, &val, LDG_FMT_SVG_FIXED_ONE, &off);
+        ret = svg_len_get(sink, &val, LDG_FMT_SVG_FIXED_ONE, &off);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -1493,7 +1493,7 @@ static uint32_t svg_stop_parse(svg_sink_t *sink, uint64_t lo, uint64_t hi)
 
     if (grad->stop_cunt > 0 && off < grad->stop[grad->stop_cunt - LDG_FMT_SVG_STEP].off) { off = grad->stop[grad->stop_cunt - LDG_FMT_SVG_STEP].off; }
 
-    ret = svg_stop_color_get(sink, lo, hi, &color);
+    ret = svg_stop_color_get(sink, low, high, &color);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     stop = &grad->stop[grad->stop_cunt];
@@ -1527,10 +1527,10 @@ static uint32_t svg_css_parse(svg_sink_t *sink, uint64_t pos, uint64_t end)
 {
     svg_slice_t sel = LDG_STRUCT_ZERO_INIT;
     svg_slice_t decl = LDG_STRUCT_ZERO_INIT;
-    uint64_t blk_lo = 0;
-    uint64_t blk_hi = 0;
+    uint64_t blk_low = 0;
+    uint64_t blk_high = 0;
     uint64_t sel_pos = 0;
-    uint64_t sel_hi = 0;
+    uint64_t sel_high = 0;
     uint32_t ret = 0;
 
     if (!sink->state) { return LDG_ERR_AOK; }
@@ -1547,42 +1547,42 @@ static uint32_t svg_css_parse(svg_sink_t *sink, uint64_t pos, uint64_t end)
             continue;
         }
 
-        blk_lo = svg_byte_find(sink, pos, end, LDG_FMT_SVG_BLK_OPEN);
-        blk_hi = svg_byte_find(sink, blk_lo, end, LDG_FMT_SVG_BLK_CLOSE);
+        blk_low = svg_byte_find(sink, pos, end, LDG_FMT_SVG_BLK_OPEN);
+        blk_high = svg_byte_find(sink, blk_low, end, LDG_FMT_SVG_BLK_CLOSE);
 
-        if (LDG_UNLIKELY(blk_lo >= end || blk_hi >= end)) { return LDG_ERR_INVALID; }
+        if (LDG_UNLIKELY(blk_low >= end || blk_high >= end)) { return LDG_ERR_INVALID; }
 
-        decl.off = blk_lo + LDG_FMT_SVG_STEP;
-        decl.len = blk_hi - decl.off;
+        decl.off = blk_low + LDG_FMT_SVG_STEP;
+        decl.len = blk_high - decl.off;
         sel_pos = pos;
 
-        while (sel_pos < blk_lo)
+        while (sel_pos < blk_low)
         {
-            sel_hi = svg_byte_find(sink, sel_pos, blk_lo, LDG_FMT_SVG_SEL_SEP);
+            sel_high = svg_byte_find(sink, sel_pos, blk_low, LDG_FMT_SVG_SEL_SEP);
             sel.off = sel_pos;
-            sel.len = sel_hi - sel_pos;
+            sel.len = sel_high - sel_pos;
             svg_slice_trim(sink, &sel);
 
             ret = svg_css_rule_add(sink, &sel, &decl);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            sel_pos = sel_hi + LDG_FMT_SVG_STEP;
+            sel_pos = sel_high + LDG_FMT_SVG_STEP;
         }
 
-        pos = blk_hi + LDG_FMT_SVG_STEP;
+        pos = blk_high + LDG_FMT_SVG_STEP;
     }
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t svg_elem_handle(svg_sink_t *sink, uint64_t lo, uint64_t hi, uint8_t self_close)
+static uint32_t svg_elem_handle(svg_sink_t *sink, uint64_t low, uint64_t high, uint8_t self_close)
 {
     svg_slice_t name = LDG_STRUCT_ZERO_INIT;
     svg_slice_t val = LDG_STRUCT_ZERO_INIT;
 
-    svg_tag_name_get(sink, lo + LDG_FMT_SVG_STEP, hi, &name);
+    svg_tag_name_get(sink, low + LDG_FMT_SVG_STEP, high, &name);
 
-    if (svg_slice_eq_is(sink, &name, "svg") == LDG_TRUTH_TRUE) { return svg_view_parse(sink, lo, hi); }
+    if (svg_slice_eq_is(sink, &name, "svg") == LDG_TRUTH_TRUE) { return svg_view_parse(sink, low, high); }
 
     if (svg_slice_eq_is(sink, &name, "style") == LDG_TRUTH_TRUE)
     {
@@ -1591,22 +1591,22 @@ static uint32_t svg_elem_handle(svg_sink_t *sink, uint64_t lo, uint64_t hi, uint
         return LDG_ERR_AOK;
     }
 
-    if (svg_slice_eq_is(sink, &name, "radialGradient") == LDG_TRUTH_TRUE) { return svg_grad_parse(sink, lo, hi, self_close); }
+    if (svg_slice_eq_is(sink, &name, "radialGradient") == LDG_TRUTH_TRUE) { return svg_grad_parse(sink, low, high, self_close); }
 
-    if (svg_slice_eq_is(sink, &name, "stop") == LDG_TRUTH_TRUE) { return svg_stop_parse(sink, lo, hi); }
+    if (svg_slice_eq_is(sink, &name, "stop") == LDG_TRUTH_TRUE) { return svg_stop_parse(sink, low, high); }
 
-    if (svg_slice_eq_is(sink, &name, "path") == LDG_TRUTH_TRUE) { return svg_shape_parse(sink, lo, hi); }
+    if (svg_slice_eq_is(sink, &name, "path") == LDG_TRUTH_TRUE) { return svg_shape_parse(sink, low, high); }
 
-    if (svg_slice_eq_is(sink, &name, "g") == LDG_TRUTH_TRUE && LDG_UNLIKELY(svg_attr_get(sink, lo, hi, "transform", &val) == LDG_ERR_AOK)) { return LDG_ERR_UNSUPPORTED; }
+    if (svg_slice_eq_is(sink, &name, "g") == LDG_TRUTH_TRUE && LDG_UNLIKELY(svg_attr_get(sink, low, high, "transform", &val) == LDG_ERR_AOK)) { return LDG_ERR_UNSUPPORTED; }
 
     return LDG_ERR_AOK;
 }
 
-static void svg_elem_close(svg_sink_t *sink, uint64_t lo, uint64_t hi)
+static void svg_elem_close(svg_sink_t *sink, uint64_t low, uint64_t high)
 {
     svg_slice_t name = LDG_STRUCT_ZERO_INIT;
 
-    svg_tag_name_get(sink, lo + LDG_FMT_SVG_PAIR, hi, &name);
+    svg_tag_name_get(sink, low + LDG_FMT_SVG_PAIR, high, &name);
 
     if (svg_slice_eq_is(sink, &name, "style") == LDG_TRUTH_TRUE) { sink->style_open = LDG_TRUTH_FALSE; }
     else if (svg_slice_eq_is(sink, &name, "radialGradient") == LDG_TRUTH_TRUE && sink->state) { sink->state->grad_open = LDG_FMT_SVG_NONE; }
@@ -1615,7 +1615,7 @@ static void svg_elem_close(svg_sink_t *sink, uint64_t lo, uint64_t hi)
 static uint32_t svg_doc_walk(svg_sink_t *sink)
 {
     uint64_t pos = 0;
-    uint64_t hi = 0;
+    uint64_t high = 0;
     uint8_t mark = 0;
     uint8_t self_close = LDG_TRUTH_FALSE;
     uint32_t ret = 0;
@@ -1624,15 +1624,15 @@ static uint32_t svg_doc_walk(svg_sink_t *sink)
     {
         if (sink->src[pos] != LDG_FMT_SVG_TAG_OPEN)
         {
-            hi = svg_byte_find(sink, pos, sink->len, LDG_FMT_SVG_TAG_OPEN);
+            high = svg_byte_find(sink, pos, sink->len, LDG_FMT_SVG_TAG_OPEN);
 
             if (sink->style_open == LDG_TRUTH_TRUE)
             {
-                ret = svg_css_parse(sink, pos, hi);
+                ret = svg_css_parse(sink, pos, high);
                 if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
             }
 
-            pos = hi;
+            pos = high;
             continue;
         }
 
@@ -1644,33 +1644,33 @@ static uint32_t svg_doc_walk(svg_sink_t *sink)
 
         if (svg_prefix_is(sink, pos, sink->len, LDG_FMT_SVG_CDATA_OPEN) == LDG_TRUTH_TRUE)
         {
-            hi = svg_find(sink, pos + LDG_FMT_SVG_CDATA_OPEN_LEN, sink->len, LDG_FMT_SVG_CDATA_CLOSE);
+            high = svg_find(sink, pos + LDG_FMT_SVG_CDATA_OPEN_LEN, sink->len, LDG_FMT_SVG_CDATA_CLOSE);
 
             if (sink->style_open == LDG_TRUTH_TRUE)
             {
-                ret = svg_css_parse(sink, pos + LDG_FMT_SVG_CDATA_OPEN_LEN, hi);
+                ret = svg_css_parse(sink, pos + LDG_FMT_SVG_CDATA_OPEN_LEN, high);
                 if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
             }
 
-            pos = hi + LDG_FMT_SVG_CDATA_CLOSE_LEN;
+            pos = high + LDG_FMT_SVG_CDATA_CLOSE_LEN;
             continue;
         }
 
-        hi = svg_tag_end_get(sink, pos);
-        if (LDG_UNLIKELY(hi >= sink->len || pos + LDG_FMT_SVG_STEP >= hi)) { return LDG_ERR_INVALID; }
+        high = svg_tag_end_get(sink, pos);
+        if (LDG_UNLIKELY(high >= sink->len || pos + LDG_FMT_SVG_STEP >= high)) { return LDG_ERR_INVALID; }
 
         mark = sink->src[pos + LDG_FMT_SVG_STEP];
 
-        if (mark == LDG_FMT_SVG_TAG_SLASH) { svg_elem_close(sink, pos, hi); }
+        if (mark == LDG_FMT_SVG_TAG_SLASH) { svg_elem_close(sink, pos, high); }
         else if (mark != LDG_FMT_SVG_PROLOG_MARK && mark != LDG_FMT_SVG_DECL_MARK)
         {
-            self_close = (sink->src[hi - LDG_FMT_SVG_STEP] == LDG_FMT_SVG_TAG_SLASH) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+            self_close = (sink->src[high - LDG_FMT_SVG_STEP] == LDG_FMT_SVG_TAG_SLASH) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
-            ret = svg_elem_handle(sink, pos, hi, self_close);
+            ret = svg_elem_handle(sink, pos, high, self_close);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
         }
 
-        pos = hi + LDG_FMT_SVG_STEP;
+        pos = high + LDG_FMT_SVG_STEP;
     }
 
     return LDG_ERR_AOK;

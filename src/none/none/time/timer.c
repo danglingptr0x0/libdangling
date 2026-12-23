@@ -4,7 +4,7 @@
 #include <dangling/mem/cpy.h>
 #include <dangling/core/macros.h>
 
-static uint32_t timer_bkt_idx_calc(ldg_time_timer_wheel_t *wheel, uint64_t fire_time_ns)
+static uint32_t timer_bkt_idx_compute(ldg_time_timer_wheel_t *wheel, uint64_t fire_time_ns)
 {
     uint64_t fire_tick = 0;
     uint32_t bkt_idx = 0;
@@ -126,14 +126,14 @@ LDG_EXPORT uint32_t ldg_time_timer_create(ldg_time_timer_wheel_t *wheel, uint64_
 
     timer->id = idx + 1;
     timer->interval_ns = interval_ns;
-    timer->next_fire_ns = wheel->current_time_ns + interval_ns;
+    timer->next_fire_ns = wheel->curr_time_ns + interval_ns;
     timer->func = func;
     timer->arg = arg;
     timer->repeat = (repeat == LDG_TRUTH_TRUE) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     timer->is_active = LDG_TRUTH_TRUE;
     timer->next_in_bkt = 0;
 
-    bkt_idx = timer_bkt_idx_calc(wheel, timer->next_fire_ns);
+    bkt_idx = timer_bkt_idx_compute(wheel, timer->next_fire_ns);
     timer_bkt_insert(wheel, idx, bkt_idx);
 
     wheel->timer_cunt++;
@@ -215,8 +215,8 @@ LDG_EXPORT uint32_t ldg_time_timer_rst(ldg_time_timer_wheel_t *wheel, ldg_time_t
 
     timer_bkt_remove(wheel, idx, timer->bkt_idx);
 
-    timer->next_fire_ns = wheel->current_time_ns + timer->interval_ns;
-    new_bkt = timer_bkt_idx_calc(wheel, timer->next_fire_ns);
+    timer->next_fire_ns = wheel->curr_time_ns + timer->interval_ns;
+    new_bkt = timer_bkt_idx_compute(wheel, timer->next_fire_ns);
 
     timer_bkt_insert(wheel, idx, new_bkt);
 
@@ -246,7 +246,7 @@ LDG_EXPORT uint32_t ldg_time_timer_interval_set(ldg_time_timer_wheel_t *wheel, l
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uint64_t current_time_ns)
+LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uint64_t curr_time_ns)
 {
     ldg_time_timer_bkt_t *bkt = 0x0;
     ldg_time_timer_t *timer = 0x0;
@@ -264,21 +264,21 @@ LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uin
 
     if (wheel->is_anchored != LDG_TRUTH_TRUE)
     {
-        wheel->base_time_ns = current_time_ns;
+        wheel->base_time_ns = curr_time_ns;
         wheel->is_anchored = LDG_TRUTH_TRUE;
     }
 
-    if (LDG_UNLIKELY(current_time_ns < wheel->base_time_ns)) { return LDG_ERR_RANGE; }
+    if (LDG_UNLIKELY(curr_time_ns < wheel->base_time_ns)) { return LDG_ERR_RANGE; }
 
-    current_time_ns -= wheel->base_time_ns;
+    curr_time_ns -= wheel->base_time_ns;
 
-    wheel->current_time_ns = current_time_ns;
-    now_tick = current_time_ns / wheel->tick_interval_ns;
+    wheel->curr_time_ns = curr_time_ns;
+    now_tick = curr_time_ns / wheel->tick_interval_ns;
 
-    while (wheel->current_tick < now_tick)
+    while (wheel->curr_tick < now_tick)
     {
-        wheel->current_tick++;
-        bkt_idx = (uint32_t)(wheel->current_tick % LDG_TIME_TIMER_WHEEL_SIZE);
+        wheel->curr_tick++;
+        bkt_idx = (uint32_t)(wheel->curr_tick % LDG_TIME_TIMER_WHEEL_SIZE);
         bkt = &wheel->bkts[bkt_idx];
         curr = bkt->hd;
 
@@ -288,7 +288,7 @@ LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uin
             timer = &wheel->timers[timer_idx];
             next = timer->next_in_bkt;
 
-            if (timer->is_active == LDG_TRUTH_TRUE && timer->next_fire_ns <= current_time_ns)
+            if (timer->is_active == LDG_TRUTH_TRUE && timer->next_fire_ns <= curr_time_ns)
             {
                 if (timer->func) { timer->func(timer->id, timer->arg); }
 
@@ -296,8 +296,8 @@ LDG_EXPORT uint32_t ldg_time_timer_wheel_tick(ldg_time_timer_wheel_t *wheel, uin
 
                 if (timer->repeat == LDG_TRUTH_TRUE && timer->is_active == LDG_TRUTH_TRUE)
                 {
-                    timer->next_fire_ns = current_time_ns + timer->interval_ns;
-                    new_bkt = timer_bkt_idx_calc(wheel, timer->next_fire_ns);
+                    timer->next_fire_ns = curr_time_ns + timer->interval_ns;
+                    new_bkt = timer_bkt_idx_compute(wheel, timer->next_fire_ns);
                     timer_bkt_insert(wheel, timer_idx, new_bkt);
                 }
                 else
@@ -340,7 +340,7 @@ LDG_EXPORT uint64_t ldg_time_timer_remaining_get(ldg_time_timer_wheel_t *wheel, 
 
     if (LDG_UNLIKELY(timer->is_active != LDG_TRUTH_TRUE)) { return UINT64_MAX; }
 
-    if (timer->next_fire_ns > wheel->current_time_ns) { remaining = timer->next_fire_ns - wheel->current_time_ns; }
+    if (timer->next_fire_ns > wheel->curr_time_ns) { remaining = timer->next_fire_ns - wheel->curr_time_ns; }
 
     return remaining;
 }

@@ -52,7 +52,7 @@ static uint32_t cpuset_set_run(const char *entry_name, HANDLE tgt, const uint32_
     ret = cpuset_entry_get(entry_name, &lib, &func);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    entry = (ldg_sys_cpuset_set_t)func;
+    entry = (ldg_sys_cpuset_set_t)(uintptr_t)func;
 
     done = entry(tgt, (const ULONG *)id, (ULONG)cunt);
 
@@ -87,7 +87,7 @@ uint32_t ldg_sys_cpuset_list(ldg_sys_cpuset_t *out, uint64_t cap, uint64_t *out_
     ret = cpuset_entry_get(LDG_SYS_CPUSET_LIST_ENTRY, &lib, &func);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    entry = (ldg_sys_cpuset_list_t)func;
+    entry = (ldg_sys_cpuset_list_t)(uintptr_t)func;
 
     done = entry((SYSTEM_CPU_SET_INFORMATION *)(void *)buff, (ULONG)sizeof(buff), &need, GetCurrentProcess(), LDG_SYS_CPUSET_FLAG_NONE);
     fault = GetLastError();

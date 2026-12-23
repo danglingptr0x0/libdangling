@@ -14,8 +14,8 @@
 #define MATH_FP32_EXP_BIAS 127
 #define MATH_FP32_LOG2E 1.44269504088896340736
 #define MATH_FP32_LN2 0.69314718055994530942
-#define MATH_FP32_EXP_ARG_MAX 88.0
-#define MATH_FP32_EXP_ARG_MIN (-88.0)
+#define MATH_FP32_EXP_ARGUMENT_MAX 88.0
+#define MATH_FP32_EXP_ARGUMENT_MIN (-88.0)
 #define MATH_FP32_HUGE 3.4028234e38
 #define MATH_FP32_TAYLOR_0 1.0
 #define MATH_FP32_TAYLOR_1 1.0
@@ -34,22 +34,22 @@ typedef union math_fp32_bits
 float ldg_math_fp32_sqrt_get(float val)
 {
     math_fp32_bits_t bits = LDG_STRUCT_ZERO_INIT;
-    float est = 0.0;
+    float estimate = 0.0;
     uint32_t iter = 0;
 
     if (val <= 0.0) { return MATH_FP32_UNDERFLOW; }
 
     bits.val = val;
     bits.raw = MATH_FP32_RSQRT_SEED - (bits.raw >> MATH_FP32_RSQRT_SHIFT);
-    est = bits.val;
+    estimate = bits.val;
 
     while (iter < MATH_FP32_NEWTON_CUNT)
     {
-        est = est * (MATH_FP32_RSQRT_COEF_A - (MATH_FP32_RSQRT_COEF_B * val * est * est));
+        estimate = estimate * (MATH_FP32_RSQRT_COEF_A - (MATH_FP32_RSQRT_COEF_B * val * estimate * estimate));
         iter++;
     }
 
-    return val * est;
+    return val * estimate;
 }
 
 float ldg_math_fp32_exp_get(float val)
@@ -60,9 +60,9 @@ float ldg_math_fp32_exp_get(float val)
     float poly = 0.0;
     int32_t whole = 0;
 
-    if (val > MATH_FP32_EXP_ARG_MAX) { return MATH_FP32_HUGE; }
+    if (val > MATH_FP32_EXP_ARGUMENT_MAX) { return MATH_FP32_HUGE; }
 
-    if (val < MATH_FP32_EXP_ARG_MIN) { return MATH_FP32_UNDERFLOW; }
+    if (val < MATH_FP32_EXP_ARGUMENT_MIN) { return MATH_FP32_UNDERFLOW; }
 
     scaled = val * MATH_FP32_LOG2E;
 

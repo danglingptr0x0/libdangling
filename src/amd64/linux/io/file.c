@@ -167,7 +167,7 @@ uint32_t ldg_io_file_seek(ldg_io_file_t *file, uint64_t offset, uint32_t whence)
     if (LDG_UNLIKELY(whence > LDG_IO_SEEK_END)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (whence == LDG_IO_SEEK_START) { posix_whence = SEEK_SET; }
-    else if (whence == LDG_IO_SEEK_CURRENT) { posix_whence = SEEK_CUR; }
+    else if (whence == LDG_IO_SEEK_CURR) { posix_whence = SEEK_CUR; }
     else { posix_whence = SEEK_END; }
 
     res = (int64_t)lseek((int)file->handle, (off_t)offset, (int)posix_whence);

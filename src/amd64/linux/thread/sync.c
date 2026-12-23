@@ -11,9 +11,9 @@
 #include <dangling/mem/secure.h>
 #include <dangling/core/macros.h>
 
-#define LDG_SYNC_NSEC_CARRY_SEC 1
+#define LDG_SYNC_NS_CARRY_SEC 1
 
-static inline pthread_mutex_t* mut_mtx(ldg_mut_t *mut)
+static inline pthread_mutex_t* mut_native(ldg_mut_t *mut)
 {
     return (pthread_mutex_t *)mut->impl;
 }
@@ -53,7 +53,7 @@ uint32_t ldg_mut_init(ldg_mut_t *mut, uint8_t shared)
         }
     }
 
-    if (LDG_UNLIKELY(pthread_mutex_init(mut_mtx(mut), mut_attr(mut)) != 0))
+    if (LDG_UNLIKELY(pthread_mutex_init(mut_native(mut), mut_attr(mut)) != 0))
     {
         pthread_mutexattr_destroy(mut_attr(mut));
         return LDG_ERR_FUNC_ARG_INVALID;
@@ -73,7 +73,7 @@ uint32_t ldg_mut_destroy(ldg_mut_t *mut)
 
     if (LDG_UNLIKELY(mut->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_UNLIKELY(pthread_mutex_destroy(mut_mtx(mut)) != 0 && ret == LDG_ERR_AOK)) { ret = LDG_ERR_BUSY; }
+    if (LDG_UNLIKELY(pthread_mutex_destroy(mut_native(mut)) != 0 && ret == LDG_ERR_AOK)) { ret = LDG_ERR_BUSY; }
 
     if (LDG_UNLIKELY(pthread_mutexattr_destroy(mut_attr(mut)) != 0 && ret == LDG_ERR_AOK)) { ret = LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -88,7 +88,7 @@ uint32_t ldg_mut_lock(ldg_mut_t *mut)
 
     if (LDG_UNLIKELY(mut->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_UNLIKELY(pthread_mutex_lock(mut_mtx(mut)) != 0)) { return LDG_ERR_BUSY; }
+    if (LDG_UNLIKELY(pthread_mutex_lock(mut_native(mut)) != 0)) { return LDG_ERR_BUSY; }
 
     return LDG_ERR_AOK;
 }
@@ -99,7 +99,7 @@ uint32_t ldg_mut_unlock(ldg_mut_t *mut)
 
     if (LDG_UNLIKELY(mut->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_UNLIKELY(pthread_mutex_unlock(mut_mtx(mut)) != 0)) { return LDG_ERR_BUSY; }
+    if (LDG_UNLIKELY(pthread_mutex_unlock(mut_native(mut)) != 0)) { return LDG_ERR_BUSY; }
 
     return LDG_ERR_AOK;
 }
@@ -112,7 +112,7 @@ uint32_t ldg_mut_trylock(ldg_mut_t *mut)
 
     if (LDG_UNLIKELY(mut->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    ret = (int32_t)pthread_mutex_trylock(mut_mtx(mut));
+    ret = (int32_t)pthread_mutex_trylock(mut_native(mut));
     if (LDG_LIKELY(ret == 0)) { return LDG_ERR_AOK; }
 
     if (ret == EBUSY) { return LDG_ERR_BUSY; }
@@ -183,7 +183,7 @@ uint32_t ldg_cond_wait(ldg_cond_t *cond, ldg_mut_t *mut)
 
     if (LDG_UNLIKELY(cond->is_init != LDG_TRUTH_TRUE || mut->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_UNLIKELY(pthread_cond_wait(cond_cv(cond), mut_mtx(mut)) != 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(pthread_cond_wait(cond_cv(cond), mut_native(mut)) != 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     return LDG_ERR_AOK;
 }
@@ -201,7 +201,7 @@ uint32_t ldg_cond_timedwait(ldg_cond_t *cond, ldg_mut_t *mut, uint64_t timeout_m
 
     if (LDG_UNLIKELY(clock_gettime(CLOCK_MONOTONIC, &ts) != 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    headroom_sec = (uint64_t)(INT64_MAX - ts.tv_sec) - LDG_SYNC_NSEC_CARRY_SEC;
+    headroom_sec = (uint64_t)(INT64_MAX - ts.tv_sec) - LDG_SYNC_NS_CARRY_SEC;
     max_add_ms = UINT64_MAX;
     if (headroom_sec <= UINT64_MAX / LDG_MS_PER_SEC) { max_add_ms = headroom_sec * LDG_MS_PER_SEC; }
 
@@ -215,7 +215,7 @@ uint32_t ldg_cond_timedwait(ldg_cond_t *cond, ldg_mut_t *mut, uint64_t timeout_m
         ts.tv_nsec -= (int64_t)(LDG_NS_PER_SEC);
     }
 
-    ret = (int32_t)pthread_cond_timedwait(cond_cv(cond), mut_mtx(mut), &ts);
+    ret = (int32_t)pthread_cond_timedwait(cond_cv(cond), mut_native(mut), &ts);
     if (LDG_LIKELY(ret == 0)) { return LDG_ERR_AOK; }
 
     if (ret == ETIMEDOUT) { return LDG_ERR_TIMEOUT; }

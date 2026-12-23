@@ -295,14 +295,14 @@ static void predicate_cum(double *total, uint32_t *total_len, const double *adde
     *total_len = merged_len;
 }
 
-static void predicate_product_cum(double lhs, double rhs, uint8_t negate, double *total, uint32_t *total_len, double *buff)
+static void predicate_product_cum(double lhs, double rhs, uint8_t neg, double *total, uint32_t *total_len, double *buff)
 {
     double product[2] = LDG_ARR_ZERO_INIT;
     double product_high = 0x0;
     double product_low = 0x0;
     uint32_t product_len = 0x0;
     predicate_two_product_compute(lhs, rhs, &product_high, &product_low);
-    if (negate)
+    if (neg)
     {
         product_low = -product_low;
         product_high = -product_high;
@@ -336,7 +336,7 @@ static uint32_t predicate_orient2d_exact_compute(const double *point_a, const do
     return total_len;
 }
 
-static uint32_t predicate_triple_compute(double val_a, double val_b, double val_c, uint8_t negate, double *out)
+static uint32_t predicate_triple_compute(double val_a, double val_b, double val_c, uint8_t neg, double *out)
 {
     double product[2] = LDG_ARR_ZERO_INIT;
     double product_high = 0x0;
@@ -347,7 +347,7 @@ static uint32_t predicate_triple_compute(double val_a, double val_b, double val_
     product[0] = product_low;
     product[1] = product_high;
     len = predicate_scale(2, product, val_a, out);
-    if (negate) { for (idx = 0; idx < len; idx++) { out[idx] = -out[idx]; } }
+    if (neg) { for (idx = 0; idx < len; idx++) { out[idx] = -out[idx]; } }
 
     return len;
 }

@@ -104,7 +104,7 @@ static void sock_peer_set(uint32_t addr, uint16_t port, struct sockaddr_in *out)
     out->sin_addr.s_addr = htonl(addr);
 }
 
-static uint8_t sock_nonblock_set(int32_t fd)
+static uint8_t sock_non_blocking_set(int32_t fd)
 {
     int32_t flags = 0;
 
@@ -149,20 +149,20 @@ static uint32_t sock_connect_wait(int32_t fd, uint64_t timeout)
 static uint32_t sock_node_connect(const struct addrinfo *node, uint64_t timeout, uint64_t *out_handle)
 {
     int32_t fd = LDG_NET_SOCK_FD_INVALID;
-    int32_t nodelay = LDG_NET_SOCK_STEP;
+    int32_t no_delay = LDG_NET_SOCK_STEP;
     uint32_t ret = 0;
 
     fd = (int32_t)socket(node->ai_family, node->ai_socktype, node->ai_protocol);
 
     if (fd < 0) { return LDG_ERR_NET_CONN; }
 
-    if (sock_nonblock_set(fd) != LDG_TRUTH_TRUE)
+    if (sock_non_blocking_set(fd) != LDG_TRUTH_TRUE)
     {
         close(fd);
         return LDG_ERR_NET_CONN;
     }
 
-    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &nodelay, (socklen_t)sizeof(nodelay)) < 0)
+    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &no_delay, (socklen_t)sizeof(no_delay)) < 0)
     {
         close(fd);
         return LDG_ERR_NET_CONN;
@@ -278,7 +278,7 @@ uint32_t ldg_net_sock_shutdown(void)
 
 uint32_t ldg_net_sock_open(const char *host, uint16_t port, uint64_t timeout, ldg_net_sock_t *out)
 {
-    struct addrinfo hints = LDG_STRUCT_ZERO_INIT;
+    struct addrinfo hint = LDG_STRUCT_ZERO_INIT;
     struct addrinfo *list = 0x0;
     struct addrinfo *node = 0x0;
     char port_str[LDG_NET_SOCK_PORT_STR_CAP] = LDG_ARR_ZERO_INIT;
@@ -291,11 +291,11 @@ uint32_t ldg_net_sock_open(const char *host, uint16_t port, uint64_t timeout, ld
 
     sock_port_str_set(port, port_str);
 
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
+    hint.ai_family = AF_UNSPEC;
+    hint.ai_socktype = SOCK_STREAM;
+    hint.ai_protocol = IPPROTO_TCP;
 
-    if (getaddrinfo(host, port_str, &hints, &list) != 0) { return LDG_ERR_NET_DNS; }
+    if (getaddrinfo(host, port_str, &hint, &list) != 0) { return LDG_ERR_NET_DNS; }
 
     if (LDG_UNLIKELY(!list)) { return LDG_ERR_NET_DNS; }
 
@@ -500,7 +500,7 @@ static uint32_t sock_node_listen(const struct addrinfo *node, uint64_t *out_hand
 
     if (fd < 0) { return LDG_ERR_NET_CONN; }
 
-    if (sock_nonblock_set(fd) != LDG_TRUTH_TRUE)
+    if (sock_non_blocking_set(fd) != LDG_TRUTH_TRUE)
     {
         close(fd);
         return LDG_ERR_NET_CONN;
@@ -537,7 +537,7 @@ static uint32_t sock_node_listen(const struct addrinfo *node, uint64_t *out_hand
 
 uint32_t ldg_net_sock_listen(const char *addr, uint16_t port, ldg_net_sock_t *out)
 {
-    struct addrinfo hints = LDG_STRUCT_ZERO_INIT;
+    struct addrinfo hint = LDG_STRUCT_ZERO_INIT;
     struct addrinfo *list = 0x0;
     struct addrinfo *node = 0x0;
     char port_str[LDG_NET_SOCK_PORT_STR_CAP] = LDG_ARR_ZERO_INIT;
@@ -550,12 +550,12 @@ uint32_t ldg_net_sock_listen(const char *addr, uint16_t port, ldg_net_sock_t *ou
 
     sock_port_str_set(port, port_str);
 
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
-    hints.ai_flags = AI_PASSIVE;
+    hint.ai_family = AF_UNSPEC;
+    hint.ai_socktype = SOCK_STREAM;
+    hint.ai_protocol = IPPROTO_TCP;
+    hint.ai_flags = AI_PASSIVE;
 
-    if (getaddrinfo(addr, port_str, &hints, &list) != 0) { return LDG_ERR_NET_DNS; }
+    if (getaddrinfo(addr, port_str, &hint, &list) != 0) { return LDG_ERR_NET_DNS; }
 
     if (LDG_UNLIKELY(!list)) { return LDG_ERR_NET_DNS; }
 
@@ -581,7 +581,7 @@ uint32_t ldg_net_sock_accept(ldg_net_sock_t *listener, uint64_t timeout, ldg_net
 {
     uint64_t start = 0;
     int32_t fd = LDG_NET_SOCK_FD_INVALID;
-    int32_t nodelay = LDG_NET_SOCK_OPT_ON;
+    int32_t no_delay = LDG_NET_SOCK_OPT_ON;
     int32_t code = 0;
     uint32_t ret = 0;
 
@@ -602,7 +602,7 @@ uint32_t ldg_net_sock_accept(ldg_net_sock_t *listener, uint64_t timeout, ldg_net
 
         if (fd >= 0)
         {
-            if (sock_nonblock_set(fd) != LDG_TRUTH_TRUE || setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &nodelay, (socklen_t)sizeof(nodelay)) < 0)
+            if (sock_non_blocking_set(fd) != LDG_TRUTH_TRUE || setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &no_delay, (socklen_t)sizeof(no_delay)) < 0)
             {
                 close(fd);
                 return LDG_ERR_NET_CONN;
@@ -667,7 +667,7 @@ uint32_t ldg_net_sock_conn_open(uint32_t addr, uint16_t port, ldg_net_sock_t *ou
 {
     struct sockaddr_in peer = LDG_STRUCT_ZERO_INIT;
     int32_t fd = LDG_NET_SOCK_FD_INVALID;
-    int32_t nodelay = LDG_NET_SOCK_OPT_ON;
+    int32_t no_delay = LDG_NET_SOCK_OPT_ON;
     int32_t code = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -682,7 +682,7 @@ uint32_t ldg_net_sock_conn_open(uint32_t addr, uint16_t port, ldg_net_sock_t *ou
 
     if (fd < 0) { return LDG_ERR_NET_CONN; }
 
-    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &nodelay, (socklen_t)sizeof(nodelay)) < 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
+    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &no_delay, (socklen_t)sizeof(no_delay)) < 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
 
     if (connect(fd, (const struct sockaddr *)(const void *)&peer, (socklen_t)sizeof(peer)) == 0)
     {

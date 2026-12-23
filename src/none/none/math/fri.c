@@ -27,14 +27,14 @@ static uint32_t fri_log_get(uint64_t cunt)
     return log_cunt;
 }
 
-static uint32_t fri_denom_invert(uint64_t cunt, ldg_math_field_elem_t shift, ldg_math_field_elem_t *buff, ldg_math_field_elem_t **out_inverted)
+static uint32_t fri_denominator_invert(uint64_t cunt, ldg_math_field_elem_t shift, ldg_math_field_elem_t *buff, ldg_math_field_elem_t **out_inverted)
 {
     uint32_t ret = LDG_ERR_AOK;
     uint64_t half = 0;
     uint64_t idx = 0;
     ldg_math_field_elem_t root = 0;
     ldg_math_field_elem_t curr = 0;
-    ldg_math_field_elem_t *denom = 0x0;
+    ldg_math_field_elem_t *denominator = 0x0;
     ldg_math_field_elem_t *mid = 0x0;
     ldg_math_field_elem_t *inverted = 0x0;
 
@@ -43,7 +43,7 @@ static uint32_t fri_denom_invert(uint64_t cunt, ldg_math_field_elem_t shift, ldg
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     half = cunt / LDG_MATH_FRI_FOLD_RADIX;
-    denom = buff;
+    denominator = buff;
     mid = buff + half;
     inverted = mid + half;
 
@@ -51,11 +51,11 @@ static uint32_t fri_denom_invert(uint64_t cunt, ldg_math_field_elem_t shift, ldg
 
     for (idx = 0; idx < half; idx++)
     {
-        denom[idx] = curr;
+        denominator[idx] = curr;
         curr = ldg_math_field_mul(curr, root);
     }
 
-    ret = ldg_math_field_batch_invert(denom, half, mid, inverted);
+    ret = ldg_math_field_batch_invert(denominator, half, mid, inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -104,7 +104,7 @@ uint32_t ldg_math_fri_fold(const ldg_math_field_elem_t *src, uint64_t cunt, ldg_
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = fri_denom_invert(cunt, shift, buff, &inverted);
+    ret = fri_denominator_invert(cunt, shift, buff, &inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -124,7 +124,7 @@ uint32_t ldg_math_fri_fold_pair_get(ldg_math_field_elem_t lhs_val, ldg_math_fiel
 {
     uint32_t ret = LDG_ERR_AOK;
     ldg_math_field_elem_t radix_inverse = 0;
-    ldg_math_field_elem_t denom_inverse = 0;
+    ldg_math_field_elem_t denominator_inverse = 0;
     ldg_math_field_elem_t sum = 0;
     ldg_math_field_elem_t diff = 0;
 
@@ -138,13 +138,13 @@ uint32_t ldg_math_fri_fold_pair_get(ldg_math_field_elem_t lhs_val, ldg_math_fiel
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_field_invert_get(ldg_math_field_mul((ldg_math_field_elem_t)LDG_MATH_FRI_FOLD_RADIX, ldg_math_field_reduce(point)), &denom_inverse);
+    ret = ldg_math_field_invert_get(ldg_math_field_mul((ldg_math_field_elem_t)LDG_MATH_FRI_FOLD_RADIX, ldg_math_field_reduce(point)), &denominator_inverse);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     sum = ldg_math_field_add(lhs_val, rhs_val);
     diff = ldg_math_field_sub(lhs_val, rhs_val);
-    *out = ldg_math_field_add(ldg_math_field_mul(sum, radix_inverse), ldg_math_field_mul(ldg_math_field_reduce(alpha), ldg_math_field_mul(diff, denom_inverse)));
+    *out = ldg_math_field_add(ldg_math_field_mul(sum, radix_inverse), ldg_math_field_mul(ldg_math_field_reduce(alpha), ldg_math_field_mul(diff, denominator_inverse)));
 
     return LDG_ERR_AOK;
 }
@@ -231,7 +231,7 @@ uint32_t ldg_math_fri_ext_fold(const ldg_math_ext_t *src, uint64_t cunt, ldg_mat
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = fri_denom_invert(cunt, shift, buff, &inverted);
+    ret = fri_denominator_invert(cunt, shift, buff, &inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -251,7 +251,7 @@ uint32_t ldg_math_fri_ext_fold_pair_get(ldg_math_ext_t lhs_val, ldg_math_ext_t r
 {
     uint32_t ret = LDG_ERR_AOK;
     ldg_math_field_elem_t radix_inverse = 0;
-    ldg_math_field_elem_t denom_inverse = 0;
+    ldg_math_field_elem_t denominator_inverse = 0;
     ldg_math_ext_t sum = LDG_STRUCT_ZERO_INIT;
     ldg_math_ext_t diff = LDG_STRUCT_ZERO_INIT;
 
@@ -265,13 +265,13 @@ uint32_t ldg_math_fri_ext_fold_pair_get(ldg_math_ext_t lhs_val, ldg_math_ext_t r
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_field_invert_get(ldg_math_field_mul((ldg_math_field_elem_t)LDG_MATH_FRI_FOLD_RADIX, ldg_math_field_reduce(point)), &denom_inverse);
+    ret = ldg_math_field_invert_get(ldg_math_field_mul((ldg_math_field_elem_t)LDG_MATH_FRI_FOLD_RADIX, ldg_math_field_reduce(point)), &denominator_inverse);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     sum = ldg_math_ext_add(lhs_val, rhs_val);
     diff = ldg_math_ext_sub(lhs_val, rhs_val);
-    *out = ldg_math_ext_add(ldg_math_ext_scale(sum, radix_inverse), ldg_math_ext_mul(alpha, ldg_math_ext_scale(diff, denom_inverse)));
+    *out = ldg_math_ext_add(ldg_math_ext_scale(sum, radix_inverse), ldg_math_ext_mul(alpha, ldg_math_ext_scale(diff, denominator_inverse)));
 
     return LDG_ERR_AOK;
 }
@@ -280,8 +280,8 @@ uint32_t ldg_math_fri_ext_remainder_ck(const ldg_math_ext_t *src, uint64_t cunt,
 {
     uint32_t ret = LDG_ERR_AOK;
     uint64_t idx = 0;
-    ldg_math_field_elem_t *lo = 0x0;
-    ldg_math_field_elem_t *hi = 0x0;
+    ldg_math_field_elem_t *low = 0x0;
+    ldg_math_field_elem_t *high = 0x0;
 
     if (LDG_UNLIKELY(!src || !twiddle_inverse || !buff)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -293,24 +293,24 @@ uint32_t ldg_math_fri_ext_remainder_ck(const ldg_math_ext_t *src, uint64_t cunt,
 
     if (LDG_UNLIKELY(degree_bound > cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    lo = buff;
-    hi = buff + cunt;
+    low = buff;
+    high = buff + cunt;
 
     for (idx = 0; idx < cunt; idx++)
     {
-        lo[idx] = src[idx].lo;
-        hi[idx] = src[idx].hi;
+        low[idx] = src[idx].low;
+        high[idx] = src[idx].high;
     }
 
-    ret = ldg_math_ntt_coset_interpolate(lo, fri_log_get(cunt), shift, twiddle_inverse);
+    ret = ldg_math_ntt_coset_interpolate(low, fri_log_get(cunt), shift, twiddle_inverse);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_ntt_coset_interpolate(hi, fri_log_get(cunt), shift, twiddle_inverse);
+    ret = ldg_math_ntt_coset_interpolate(high, fri_log_get(cunt), shift, twiddle_inverse);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    for (idx = degree_bound; idx < cunt; idx++) { if (lo[idx] != LDG_MATH_FIELD_ADD_IDENT || hi[idx] != LDG_MATH_FIELD_ADD_IDENT) { return LDG_ERR_INVALID; } }
+    for (idx = degree_bound; idx < cunt; idx++) { if (low[idx] != LDG_MATH_FIELD_ADD_IDENT || high[idx] != LDG_MATH_FIELD_ADD_IDENT) { return LDG_ERR_INVALID; } }
 
     return LDG_ERR_AOK;
 }

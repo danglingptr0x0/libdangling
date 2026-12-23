@@ -7,7 +7,7 @@
 static uint32_t frame_fbos_ensure(ldg_gpu_ctx_t *ctx, ldg_gpu_swapchain_entry_t *sc, uint32_t renderpass_id, VkDevice dev)
 {
     VkFramebufferCreateInfo fb_info = { .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO };
-    VkImageView attachments[2] = { 0 };
+    VkImageView attachment[2] = { 0 };
     uint32_t attach_cunt = 0;
     uint32_t idx = 0;
 
@@ -22,20 +22,20 @@ static uint32_t frame_fbos_ensure(ldg_gpu_ctx_t *ctx, ldg_gpu_swapchain_entry_t 
 
     for (idx = 0; idx < sc->img_cunt && idx < LDG_GPU_SWAPCHAIN_IMG_MAX; idx++)
     {
-        attachments[0] = (VkImageView)sc->imgs[idx].img_view;
+        attachment[0] = (VkImageView)sc->imgs[idx].img_view;
         attach_cunt = 1;
 
         if (sc->depth_img_view)
         {
-            attachments[1] = (VkImageView)sc->depth_img_view;
+            attachment[1] = (VkImageView)sc->depth_img_view;
             attach_cunt = 2;
         }
 
         fb_info.renderPass = (VkRenderPass)ctx->renderpasses[renderpass_id].renderpass;
         fb_info.attachmentCount = attach_cunt;
-        fb_info.pAttachments = attachments;
-        fb_info.width = sc->w;
-        fb_info.height = sc->h;
+        fb_info.pAttachments = attachment;
+        fb_info.width = sc->width;
+        fb_info.height = sc->height;
         fb_info.layers = 1;
 
         if (LDG_UNLIKELY(vkCreateFramebuffer(dev, &fb_info, 0x0, (VkFramebuffer *)&sc->imgs[idx].fbo) != VK_SUCCESS)) { return LDG_ERR_GPU_FRAME_BEGIN; }
@@ -87,7 +87,7 @@ LDG_EXPORT uint32_t ldg_gpu_frame_begin(void *vk, uint32_t swapchain_id, ldg_gpu
         return LDG_ERR_FULL;
     }
 
-    fidx = sc->current_frame_idx;
+    fidx = sc->curr_frame_idx;
     cmd = (VkCommandBuffer)sc->frame_sync[fidx].cmd_buff;
 
     if (LDG_UNLIKELY(vkResetCommandBuffer(cmd, 0) != VK_SUCCESS))
@@ -182,8 +182,8 @@ LDG_EXPORT uint32_t ldg_gpu_frame_renderpass_begin(void *vk, ldg_gpu_frame_t *fr
     rp_begin.framebuffer = (VkFramebuffer)sc->imgs[frame_entry->img_idx].fbo;
     rp_begin.renderArea.offset.x = 0;
     rp_begin.renderArea.offset.y = 0;
-    rp_begin.renderArea.extent.width = sc->w;
-    rp_begin.renderArea.extent.height = sc->h;
+    rp_begin.renderArea.extent.width = sc->width;
+    rp_begin.renderArea.extent.height = sc->height;
     rp_begin.clearValueCount = clear_cunt;
     rp_begin.pClearValues = clear_vals;
 
@@ -191,14 +191,14 @@ LDG_EXPORT uint32_t ldg_gpu_frame_renderpass_begin(void *vk, ldg_gpu_frame_t *fr
 
     viewport.x = 0.0f;
     viewport.y = 0.0f;
-    viewport.width = (float)sc->w;
-    viewport.height = (float)sc->h;
+    viewport.width = (float)sc->width;
+    viewport.height = (float)sc->height;
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
     vkCmdSetViewport(cmd, 0, 1, &viewport);
 
-    scissor.extent.width = sc->w;
-    scissor.extent.height = sc->h;
+    scissor.extent.width = sc->width;
+    scissor.extent.height = sc->height;
     vkCmdSetScissor(cmd, 0, 1, &scissor);
 
     frame_entry->in_renderpass = 1;
@@ -541,7 +541,7 @@ LDG_EXPORT uint32_t ldg_gpu_frame_end(void *vk, ldg_gpu_frame_t *frame)
     }
 
     sc = &ctx->swapchains[frame_entry->swapchain_id];
-    wait_sem = (VkSemaphore)sc->frame_sync[frame_entry->frame_sync_idx].img_available_sem;
+    wait_sem = (VkSemaphore)sc->frame_sync[frame_entry->frame_sync_idx].img_avail_sem;
     sig_sem = (VkSemaphore)sc->frame_sync[frame_entry->frame_sync_idx].render_finished_sem;
     in_flight = (VkFence)sc->frame_sync[frame_entry->frame_sync_idx].in_flight_fence;
     submit_info.waitSemaphoreCount = 1;

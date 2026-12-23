@@ -21,7 +21,7 @@ typedef struct ldg_term_emit_conf
     uint8_t color_mode;
     uint8_t sync;
     uint8_t fg_only;
-    uint8_t pudding[1];
+    uint8_t ch_decode;
 } ldg_term_emit_conf_t;
 
 typedef struct ldg_term_emit
@@ -45,6 +45,9 @@ typedef struct ldg_term_emit
     uint8_t color_known;
     uint8_t fg_only;
     uint8_t last_attr;
+    uint8_t ch_decode;
+    uint8_t charset;
+    uint8_t pudding[6];
 } ldg_term_emit_t;
 
 LDG_EXPORT uint32_t ldg_term_emit_conf_default_get(ldg_term_emit_conf_t *out);

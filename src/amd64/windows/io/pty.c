@@ -36,9 +36,9 @@
 #include <dangling/core/macros.h>
 
 typedef void *ldg_hpcon_t;
-typedef HRESULT (WINAPI *ldg_conpty_create_fn)(COORD, HANDLE, HANDLE, DWORD, ldg_hpcon_t *);
-typedef HRESULT (WINAPI *ldg_conpty_resize_fn)(ldg_hpcon_t, COORD);
-typedef void (WINAPI *ldg_conpty_close_fn)(ldg_hpcon_t);
+typedef HRESULT (WINAPI *ldg_conpty_create_func)(COORD, HANDLE, HANDLE, DWORD, ldg_hpcon_t *);
+typedef HRESULT (WINAPI *ldg_conpty_resize_func)(ldg_hpcon_t, COORD);
+typedef void (WINAPI *ldg_conpty_close_func)(ldg_hpcon_t);
 
 static uint32_t pty_sys_shell_get(const WCHAR *sub, WCHAR *out, uint32_t cap)
 {
@@ -116,35 +116,35 @@ static uint32_t pty_kernel_sym_get(const char *name, ldg_sys_lib_func_t *out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t pty_create_fn_get(ldg_conpty_create_fn *out)
+static uint32_t pty_create_func_get(ldg_conpty_create_func *out)
 {
     ldg_sys_lib_func_t func = 0x0;
     uint32_t ret = 0;
 
     ret = pty_kernel_sym_get(LDG_IO_PTY_CREATE_SYM, &func);
-    *out = (ldg_conpty_create_fn)func;
+    *out = (ldg_conpty_create_func)(uintptr_t)func;
 
     return ret;
 }
 
-static uint32_t pty_resize_fn_get(ldg_conpty_resize_fn *out)
+static uint32_t pty_resize_func_get(ldg_conpty_resize_func *out)
 {
     ldg_sys_lib_func_t func = 0x0;
     uint32_t ret = 0;
 
     ret = pty_kernel_sym_get(LDG_IO_PTY_RESIZE_SYM, &func);
-    *out = (ldg_conpty_resize_fn)func;
+    *out = (ldg_conpty_resize_func)(uintptr_t)func;
 
     return ret;
 }
 
-static uint32_t pty_close_fn_get(ldg_conpty_close_fn *out)
+static uint32_t pty_close_func_get(ldg_conpty_close_func *out)
 {
     ldg_sys_lib_func_t func = 0x0;
     uint32_t ret = 0;
 
     ret = pty_kernel_sym_get(LDG_IO_PTY_CLOSE_SYM, &func);
-    *out = (ldg_conpty_close_fn)func;
+    *out = (ldg_conpty_close_func)(uintptr_t)func;
 
     return ret;
 }
@@ -196,8 +196,8 @@ uint32_t ldg_io_pty_open(const ldg_io_pty_conf_t *conf, ldg_io_pty_t *out)
     WCHAR cmd[LDG_IO_PTY_CMD_MAX] = LDG_ARR_ZERO_INIT;
     WCHAR dir[LDG_IO_PTY_CMD_MAX] = LDG_ARR_ZERO_INIT;
     uint8_t attr_buff[LDG_IO_PTY_ATTR_MAX] = LDG_ARR_ZERO_INIT;
-    ldg_conpty_create_fn create = 0x0;
-    ldg_conpty_close_fn destroy = 0x0;
+    ldg_conpty_create_func create = 0x0;
+    ldg_conpty_close_func destroy = 0x0;
     ldg_hpcon_t hpc = 0x0;
     HANDLE in_rd = INVALID_HANDLE_VALUE;
     HANDLE in_wr = INVALID_HANDLE_VALUE;
@@ -223,10 +223,10 @@ uint32_t ldg_io_pty_open(const ldg_io_pty_conf_t *conf, ldg_io_pty_t *out)
 
     if (LDG_UNLIKELY(conf->row_cunt == 0 || conf->row_cunt > LDG_IO_PTY_ROW_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ret = pty_create_fn_get(&create);
+    ret = pty_create_func_get(&create);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = pty_close_fn_get(&destroy);
+    ret = pty_close_func_get(&destroy);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (strcmp(conf->shell, LDG_IO_PTY_SHELL_DEFAULT) == 0) { ret = pty_sys_shell_get(LDG_IO_PTY_SHELL_DEFAULT_SUB, cmd, LDG_IO_PTY_CMD_MAX); }
@@ -387,7 +387,7 @@ uint32_t ldg_io_pty_wr(ldg_io_pty_t *pty, const ldg_byte_t *buff, uint64_t len, 
 
 uint32_t ldg_io_pty_resize(ldg_io_pty_t *pty, uint32_t col_cunt, uint32_t row_cunt)
 {
-    ldg_conpty_resize_fn resize = 0x0;
+    ldg_conpty_resize_func resize = 0x0;
     COORD size = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
 
@@ -399,7 +399,7 @@ uint32_t ldg_io_pty_resize(ldg_io_pty_t *pty, uint32_t col_cunt, uint32_t row_cu
 
     if (LDG_UNLIKELY(row_cunt == 0 || row_cunt > LDG_IO_PTY_ROW_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ret = pty_resize_fn_get(&resize);
+    ret = pty_resize_func_get(&resize);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     size.X = (SHORT)col_cunt;
@@ -427,7 +427,7 @@ uint32_t ldg_io_pty_exit_code_get(ldg_io_pty_t *pty, uint32_t *out_code)
 
 uint32_t ldg_io_pty_close(ldg_io_pty_t *pty)
 {
-    ldg_conpty_close_fn destroy = 0x0;
+    ldg_conpty_close_func destroy = 0x0;
     uint32_t ret = LDG_ERR_AOK;
 
     if (LDG_UNLIKELY(!pty)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -436,7 +436,7 @@ uint32_t ldg_io_pty_close(ldg_io_pty_t *pty)
 
     pty->open = LDG_TRUTH_FALSE;
 
-    ret = pty_close_fn_get(&destroy);
+    ret = pty_close_func_get(&destroy);
     if (ret == LDG_ERR_AOK) { destroy((ldg_hpcon_t)(uintptr_t)pty->ctl_handle); }
 
     CloseHandle((HANDLE)(uintptr_t)pty->wr_handle);

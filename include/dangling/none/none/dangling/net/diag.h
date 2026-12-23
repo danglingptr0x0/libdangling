@@ -8,7 +8,7 @@
 
 typedef struct ldg_net_diag_addr
 {
-    char text[LDG_NET_DIAG_ADDR_CAP];
+    char txt[LDG_NET_DIAG_ADDR_CAP];
 } ldg_net_diag_addr_t;
 
 LDG_EXPORT uint32_t ldg_net_diag_ping(const char *host, uint64_t timeout, uint64_t *out_rtt_us);

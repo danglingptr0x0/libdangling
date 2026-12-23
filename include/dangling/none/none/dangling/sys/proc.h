@@ -6,7 +6,8 @@
 #include <dangling/core/macros.h>
 #include <dangling/core/types.h>
 
-#define LDG_SYS_PROC_ARG_MAX 64
+#define LDG_SYS_PROC_PERM_SUSPEND 0x1U
+#define LDG_SYS_PROC_ARGUMENT_MAX 64
 #define LDG_SYS_PROC_HANDLE_NONE UINT64_MAX
 #define LDG_SYS_PROC_AFFINITY_CPU_MAX 64
 #define LDG_SYS_PROC_NAME_MAX 64
@@ -35,7 +36,8 @@ typedef struct ldg_sys_proc
     uint32_t exit_code;
     uint8_t alive;
     uint8_t attached;
-    uint8_t pudding[6];
+    uint8_t suspended;
+    uint8_t pudding[5];
 } ldg_sys_proc_t;
 
 typedef struct ldg_sys_proc_info
@@ -65,5 +67,9 @@ LDG_EXPORT uint32_t ldg_sys_proc_open(uint32_t pid, ldg_sys_proc_t *out);
 LDG_EXPORT uint32_t ldg_sys_proc_img_path_get(const ldg_sys_proc_t *proc, char *buff, uint64_t buff_size);
 LDG_EXPORT uint32_t ldg_sys_proc_cwd_get(const ldg_sys_proc_t *proc, char *buff, uint64_t buff_size);
 LDG_EXPORT uint32_t ldg_sys_proc_term(ldg_sys_proc_t *proc, uint32_t exit_code);
+LDG_EXPORT uint32_t ldg_sys_proc_perm_req(ldg_sys_proc_t *proc, uint32_t perm);
+LDG_EXPORT uint8_t ldg_sys_proc_perm_has(const ldg_sys_proc_t *proc, uint32_t perm);
+LDG_EXPORT uint32_t ldg_sys_proc_suspend(ldg_sys_proc_t *proc);
+LDG_EXPORT uint32_t ldg_sys_proc_resume(ldg_sys_proc_t *proc);
 
 #endif

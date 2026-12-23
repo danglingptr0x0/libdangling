@@ -25,14 +25,14 @@
 
 #define LDG_MATH_EPSILON 1e-9
 #define LDG_MATH_INFINITY __builtin_inf()
-#define LDG_MATH_EXP_ARG_MAX 709.782712893384
-#define LDG_MATH_EXP_ARG_MIN -745.133219101941
+#define LDG_MATH_EXP_ARGUMENT_MAX 709.782712893384
+#define LDG_MATH_EXP_ARGUMENT_MIN -745.133219101941
 
 LDG_EXPORT uint8_t ldg_math_nan_is(double val);
 LDG_EXPORT uint8_t ldg_math_inf_is(double val);
 LDG_EXPORT uint8_t ldg_math_finite_is(double val);
 
-LDG_EXPORT double ldg_math_abs_get(double val);
+LDG_EXPORT double ldg_math_absolute_get(double val);
 LDG_EXPORT double ldg_math_floor_get(double val);
 LDG_EXPORT double ldg_math_ceil_get(double val);
 LDG_EXPORT double ldg_math_trunc_get(double val);
@@ -48,14 +48,14 @@ LDG_EXPORT double ldg_math_pwr_get(double base, double exponent);
 LDG_EXPORT double ldg_math_sin_get(double val);
 LDG_EXPORT double ldg_math_cos_get(double val);
 LDG_EXPORT double ldg_math_arctan_get(double val);
-LDG_EXPORT double ldg_math_arctan2_get(double num, double den);
+LDG_EXPORT double ldg_math_arctan2_get(double num, double denominator);
 LDG_EXPORT double ldg_math_arcsin_get(double val);
 LDG_EXPORT double ldg_math_arccos_get(double val);
 LDG_EXPORT double ldg_math_tan_get(double val);
 LDG_EXPORT double ldg_math_log10_get(double val);
-LDG_EXPORT double ldg_math_remainder_get(double numer, double denom);
+LDG_EXPORT double ldg_math_remainder_get(double numer, double denominator);
 LDG_EXPORT uint32_t ldg_math_fraction_split(double val, double *out_fraction, int32_t *out_exponent);
 LDG_EXPORT uint32_t ldg_math_whole_split(double val, double *out_whole, double *out_fraction);
-LDG_EXPORT uint32_t ldg_math_int64_abs_get(int64_t val, int64_t *out);
+LDG_EXPORT uint32_t ldg_math_int64_absolute_get(int64_t val, int64_t *out);
 
 #endif

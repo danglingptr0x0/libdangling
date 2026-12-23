@@ -28,17 +28,17 @@
 #define LDG_IO_HID_ITEM_TYPE_MASK 0x03
 #define LDG_IO_HID_ITEM_TAG_SHIFT 4
 #define LDG_IO_HID_ITEM_TYPE_MAIN 0
-#define LDG_IO_HID_ITEM_TYPE_GLOBAL 1
+#define LDG_IO_HID_ITEM_TYPE_GLOB 1
 #define LDG_IO_HID_ITEM_TYPE_LOCAL 2
 #define LDG_IO_HID_MAIN_INPUT 0x8
 #define LDG_IO_HID_MAIN_OUTPUT 0x9
 #define LDG_IO_HID_MAIN_COLLECTION 0xA
 #define LDG_IO_HID_MAIN_FEATURE 0xB
 #define LDG_IO_HID_MAIN_COLLECTION_END 0xC
-#define LDG_IO_HID_GLOBAL_USAGE_PAGE 0x0
-#define LDG_IO_HID_GLOBAL_REPORT_SIZE 0x7
-#define LDG_IO_HID_GLOBAL_REPORT_ID 0x8
-#define LDG_IO_HID_GLOBAL_REPORT_CUNT 0x9
+#define LDG_IO_HID_GLOB_USAGE_PAGE 0x0
+#define LDG_IO_HID_GLOB_REPORT_SIZE 0x7
+#define LDG_IO_HID_GLOB_REPORT_ID 0x8
+#define LDG_IO_HID_GLOB_REPORT_CUNT 0x9
 #define LDG_IO_HID_LOCAL_USAGE 0x0
 #define LDG_IO_HID_COLLECTION_APPLICATION 1
 #define LDG_IO_HID_KIND_IN 0
@@ -110,7 +110,7 @@ static uint8_t io_hid_prefix_is(const char *ln, const char *tag, uint64_t *out_o
     return LDG_TRUTH_TRUE;
 }
 
-static void io_hid_text_cpy(char *dst, uint64_t cap, const char *src)
+static void io_hid_txt_cpy(char *dst, uint64_t cap, const char *src)
 {
     uint64_t idx = 0;
 
@@ -123,7 +123,7 @@ static void io_hid_text_cpy(char *dst, uint64_t cap, const char *src)
     dst[idx] = LDG_STR_TERM;
 }
 
-static uint32_t io_hid_id_parse(const char *text, ldg_io_hid_info_t *out)
+static uint32_t io_hid_id_parse(const char *txt, ldg_io_hid_info_t *out)
 {
     uint64_t bus = 0;
     uint64_t vid = 0;
@@ -132,21 +132,21 @@ static uint32_t io_hid_id_parse(const char *text, ldg_io_hid_info_t *out)
     uint64_t pos = 0;
     uint32_t ret = 0;
 
-    ret = ldg_str_uint_parse(text, LDG_BASE_HEX, LDG_IO_HID_ID_DIGIT_MAX, &bus);
+    ret = ldg_str_uint_parse(txt, LDG_BASE_HEX, LDG_IO_HID_ID_DIGIT_MAX, &bus);
     if (ret != LDG_ERR_AOK) { return ret; }
 
-    ret = ldg_str_char_find(text, LDG_IO_HID_ID_SEP, LDG_IO_HID_LN_MAX, &sep);
+    ret = ldg_str_char_find(txt, LDG_IO_HID_ID_SEP, LDG_IO_HID_LN_MAX, &sep);
     if (ret != LDG_ERR_AOK) { return ret; }
 
     pos = sep + LDG_IO_HID_STEP;
-    ret = ldg_str_uint_parse(&text[pos], LDG_BASE_HEX, LDG_IO_HID_ID_DIGIT_MAX, &vid);
+    ret = ldg_str_uint_parse(&txt[pos], LDG_BASE_HEX, LDG_IO_HID_ID_DIGIT_MAX, &vid);
     if (ret != LDG_ERR_AOK) { return ret; }
 
-    ret = ldg_str_char_find(&text[pos], LDG_IO_HID_ID_SEP, LDG_IO_HID_LN_MAX, &sep);
+    ret = ldg_str_char_find(&txt[pos], LDG_IO_HID_ID_SEP, LDG_IO_HID_LN_MAX, &sep);
     if (ret != LDG_ERR_AOK) { return ret; }
 
     pos += sep + LDG_IO_HID_STEP;
-    ret = ldg_str_uint_parse(&text[pos], LDG_BASE_HEX, LDG_IO_HID_ID_DIGIT_MAX, &pid);
+    ret = ldg_str_uint_parse(&txt[pos], LDG_BASE_HEX, LDG_IO_HID_ID_DIGIT_MAX, &pid);
     if (ret != LDG_ERR_AOK) { return ret; }
 
     out->vid = (uint16_t)(vid & UINT16_MAX);
@@ -174,7 +174,7 @@ static uint32_t io_hid_uevent_rd(const char *node, ldg_io_hid_info_t *out)
     if (!uevent) { return LDG_ERR_IO_NOT_FOUND; }
 
     while (fgets(ln, LDG_IO_HID_LN_MAX, uevent)) { if (io_hid_prefix_is(ln, LDG_IO_HID_ID_TAG, &off) == LDG_TRUTH_TRUE) { ret = io_hid_id_parse(&ln[off], out); }
-        else if (io_hid_prefix_is(ln, LDG_IO_HID_NAME_TAG, &off) == LDG_TRUTH_TRUE) { io_hid_text_cpy(out->name, LDG_IO_HID_NAME_MAX, &ln[off]); } }
+        else if (io_hid_prefix_is(ln, LDG_IO_HID_NAME_TAG, &off) == LDG_TRUTH_TRUE) { io_hid_txt_cpy(out->name, LDG_IO_HID_NAME_MAX, &ln[off]); } }
 
     if (LDG_UNLIKELY(fclose(uevent) != 0)) { return LDG_ERR_IO_CLOSE; }
 
@@ -218,10 +218,10 @@ static void io_hid_item_take(io_hid_desc_state_t *state, uint32_t prefix, uint32
     uint32_t tag = prefix >> LDG_IO_HID_ITEM_TAG_SHIFT;
 
     if (type == LDG_IO_HID_ITEM_TYPE_MAIN) { io_hid_main_take(state, tag, val, out); }
-    else if (type == LDG_IO_HID_ITEM_TYPE_GLOBAL) { if (tag == LDG_IO_HID_GLOBAL_USAGE_PAGE) { state->usage_page = val; }
-        else if (tag == LDG_IO_HID_GLOBAL_REPORT_SIZE) { state->report_size = val; }
-        else if (tag == LDG_IO_HID_GLOBAL_REPORT_CUNT) { state->report_cunt = val; }
-        else if (tag == LDG_IO_HID_GLOBAL_REPORT_ID)
+    else if (type == LDG_IO_HID_ITEM_TYPE_GLOB) { if (tag == LDG_IO_HID_GLOB_USAGE_PAGE) { state->usage_page = val; }
+        else if (tag == LDG_IO_HID_GLOB_REPORT_SIZE) { state->report_size = val; }
+        else if (tag == LDG_IO_HID_GLOB_REPORT_CUNT) { state->report_cunt = val; }
+        else if (tag == LDG_IO_HID_GLOB_REPORT_ID)
         {
             state->report_id = val & LDG_IO_HID_REPORT_ID_MASK;
             state->has_id = LDG_TRUTH_TRUE;
@@ -324,11 +324,13 @@ uint32_t ldg_io_hid_list(ldg_io_hid_info_t *out, uint32_t cap, uint32_t *out_cun
     uint32_t total = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     for (idx = 0; idx < LDG_IO_HID_NODE_MAX; idx++)
     {
@@ -342,6 +344,12 @@ uint32_t ldg_io_hid_list(ldg_io_hid_info_t *out, uint32_t cap, uint32_t *out_cun
 
         if (ret != LDG_ERR_AOK) { continue; }
 
+        if (!out)
+        {
+            total += LDG_IO_HID_STEP;
+            continue;
+        }
+
         ret = io_hid_desc_rd(node, &entry);
         if (LDG_UNLIKELY(ret == LDG_ERR_IO_CLOSE)) { return ret; }
 
@@ -350,6 +358,12 @@ uint32_t ldg_io_hid_list(ldg_io_hid_info_t *out, uint32_t cap, uint32_t *out_cun
         if (total < cap) { out[total] = entry; }
 
         total++;
+    }
+
+    if (!out)
+    {
+        *out_cunt = total;
+        return LDG_ERR_AOK;
     }
 
     *out_cunt = (total > cap) ? cap : total;

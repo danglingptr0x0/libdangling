@@ -154,7 +154,7 @@ uint32_t ldg_io_file_seek(ldg_io_file_t *file, uint64_t offset, uint32_t whence)
     if (LDG_UNLIKELY(whence > LDG_IO_SEEK_END)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (whence == LDG_IO_SEEK_START) { posix_whence = SEEK_SET; }
-    else if (whence == LDG_IO_SEEK_CURRENT) { posix_whence = SEEK_CUR; }
+    else if (whence == LDG_IO_SEEK_CURR) { posix_whence = SEEK_CUR; }
     else { posix_whence = SEEK_END; }
 
     res = (int64_t)_lseeki64((int)file->handle, (int64_t)offset, (int)posix_whence);
@@ -247,30 +247,30 @@ uint32_t ldg_io_file_truncate(ldg_io_file_t *file, uint64_t size)
 
 uint32_t ldg_io_file_lock(ldg_io_file_t *file)
 {
-    HANDLE h = 0x0;
+    HANDLE handle = 0x0;
     OVERLAPPED ov = { 0 };
 
     if (LDG_UNLIKELY(!file)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    h = (HANDLE)_get_osfhandle((int)file->handle);
-    if (LDG_UNLIKELY(h == INVALID_HANDLE_VALUE)) { return LDG_ERR_INVALID; }
+    handle = (HANDLE)_get_osfhandle((int)file->handle);
+    if (LDG_UNLIKELY(handle == INVALID_HANDLE_VALUE)) { return LDG_ERR_INVALID; }
 
-    if (LDG_UNLIKELY(!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK, 0, LDG_IO_LOCK_ALL, LDG_IO_LOCK_ALL, &ov))) { return LDG_ERR_IO_PERM; }
+    if (LDG_UNLIKELY(!LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK, 0, LDG_IO_LOCK_ALL, LDG_IO_LOCK_ALL, &ov))) { return LDG_ERR_IO_PERM; }
 
     return LDG_ERR_AOK;
 }
 
 uint32_t ldg_io_file_unlock(ldg_io_file_t *file)
 {
-    HANDLE h = 0x0;
+    HANDLE handle = 0x0;
     OVERLAPPED ov = { 0 };
 
     if (LDG_UNLIKELY(!file)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    h = (HANDLE)_get_osfhandle((int)file->handle);
-    if (LDG_UNLIKELY(h == INVALID_HANDLE_VALUE)) { return LDG_ERR_INVALID; }
+    handle = (HANDLE)_get_osfhandle((int)file->handle);
+    if (LDG_UNLIKELY(handle == INVALID_HANDLE_VALUE)) { return LDG_ERR_INVALID; }
 
-    if (LDG_UNLIKELY(!UnlockFileEx(h, 0, LDG_IO_LOCK_ALL, LDG_IO_LOCK_ALL, &ov))) { return ldg_io_errno_translate(); }
+    if (LDG_UNLIKELY(!UnlockFileEx(handle, 0, LDG_IO_LOCK_ALL, LDG_IO_LOCK_ALL, &ov))) { return ldg_io_errno_translate(); }
 
     return LDG_ERR_AOK;
 }

@@ -48,7 +48,7 @@ uint32_t ldg_mem_cpy(void *dst, const void *src, uint64_t len)
 
         while (src_byte < word_end)
         {
-            *(uint32_t *)dst_byte = *(const uint32_t *)src_byte;
+            *(uint32_t *)(void *)dst_byte = *(const uint32_t *)(const void *)src_byte;
             dst_byte += LDG_WORD_BYTES;
             src_byte += LDG_WORD_BYTES;
         }
@@ -114,7 +114,7 @@ uint32_t ldg_mem_zero(void *ptr, uint64_t len)
 
     while (byte < word_end)
     {
-        *(uint32_t *)byte = LDG_TRUTH_FALSE;
+        *(uint32_t *)(void *)byte = LDG_TRUTH_FALSE;
         byte += LDG_WORD_BYTES;
     }
 
@@ -152,7 +152,7 @@ uint32_t ldg_mem_fill(void *ptr, uint8_t val, uint64_t len)
 
     while (byte < word_end)
     {
-        *(uint32_t *)byte = pattern;
+        *(uint32_t *)(void *)byte = pattern;
         byte += LDG_WORD_BYTES;
     }
 

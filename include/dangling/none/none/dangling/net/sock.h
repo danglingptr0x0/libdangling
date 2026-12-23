@@ -47,6 +47,6 @@ LDG_EXPORT uint32_t ldg_net_sock_udp_open(ldg_net_sock_t *out);
 LDG_EXPORT uint32_t ldg_net_sock_udp_wr(ldg_net_sock_t *sock, uint32_t addr, uint16_t port, const ldg_byte_t *src, uint64_t len);
 LDG_EXPORT uint32_t ldg_net_sock_udp_rd(ldg_net_sock_t *sock, ldg_byte_t *dst, uint64_t cap, uint64_t *rd_len, uint32_t *src_addr, uint16_t *src_port);
 LDG_EXPORT uint32_t ldg_net_sock_poll(const ldg_net_sock_t *sock, const uint8_t *interest, uint32_t cunt, uint64_t timeout, uint8_t *out);
-LDG_EXPORT uint32_t ldg_net_sock_addr_parse(const char *text, uint32_t *out);
+LDG_EXPORT uint32_t ldg_net_sock_addr_parse(const char *txt, uint32_t *out);
 
 #endif

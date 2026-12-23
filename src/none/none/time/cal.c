@@ -15,7 +15,7 @@
 #define LDG_TIME_CAL_EPOCH_SHIFT 719468
 #define LDG_TIME_CAL_MONTH_NUMER 153
 #define LDG_TIME_CAL_MONTH_BIAS 2
-#define LDG_TIME_CAL_MONTH_DENOM 5
+#define LDG_TIME_CAL_MONTH_DENOMINATOR 5
 #define LDG_TIME_CAL_MARCH_PIVOT 2
 #define LDG_TIME_CAL_MARCH_BACK 3
 #define LDG_TIME_CAL_MARCH_FORWARD 9
@@ -23,51 +23,13 @@
 #define LDG_TIME_CAL_STEP 1
 #define LDG_TIME_CAL_EPOCH_WEEKDAY LDG_TIME_WEEKDAY_THURSDAY
 
-#define LDG_TIME_CAL_FEBRUARY 2
-#define LDG_TIME_CAL_SHORT_MONTH_DAYS 30
-#define LDG_TIME_CAL_LONG_MONTH_DAYS 31
-#define LDG_TIME_CAL_FEBRUARY_DAYS 28
-#define LDG_TIME_CAL_FEBRUARY_LEAP_DAYS 29
-#define LDG_TIME_CAL_LONG_MONTH_MASK 0x15AAU
 #define LDG_TIME_CAL_DIGIT_ZERO '0'
 #define LDG_TIME_CAL_DATE_SEP '-'
 #define LDG_TIME_CAL_TIME_SEP ':'
 #define LDG_TIME_CAL_FIELD_SEP ' '
 #define LDG_TIME_CAL_YEAR_WIDTH 4
 #define LDG_TIME_CAL_PAIR_WIDTH 2
-#define LDG_TIME_CAL_TEXT_LEN 19
-
-uint8_t ldg_time_leap_year_is(uint32_t year)
-{
-    if ((year % LDG_TIME_CAL_LEAP_STEP) != 0) { return LDG_TRUTH_FALSE; }
-
-    if ((year % LDG_TIME_CAL_CENTURY_STEP) != 0) { return LDG_TRUTH_TRUE; }
-
-    if ((year % LDG_TIME_CAL_ERA_YEARS) != 0) { return LDG_TRUTH_FALSE; }
-
-    return LDG_TRUTH_TRUE;
-}
-
-uint32_t ldg_time_month_day_cunt_get(uint32_t year, uint8_t month, uint8_t *out)
-{
-    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    *out = 0;
-
-    if (LDG_UNLIKELY(month < LDG_TIME_MONTH_JANUARY || month > LDG_TIME_MONTH_DECEMBER)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    if (month == LDG_TIME_CAL_FEBRUARY)
-    {
-        *out = (ldg_time_leap_year_is(year) == LDG_TRUTH_TRUE) ? LDG_TIME_CAL_FEBRUARY_LEAP_DAYS : LDG_TIME_CAL_FEBRUARY_DAYS;
-
-        return LDG_ERR_AOK;
-    }
-
-    if ((LDG_TIME_CAL_LONG_MONTH_MASK >> month) & LDG_TIME_CAL_STEP) { *out = LDG_TIME_CAL_LONG_MONTH_DAYS; }
-    else { *out = LDG_TIME_CAL_SHORT_MONTH_DAYS; }
-
-    return LDG_ERR_AOK;
-}
+#define LDG_TIME_CAL_TXT_LEN 19
 
 static uint16_t cal_year_day_get(uint32_t year, uint8_t month, uint8_t day)
 {
@@ -133,9 +95,9 @@ uint32_t ldg_time_cal_get(uint64_t epoch_sec, ldg_time_cal_t *out)
 
     day_of_year = day_of_era - ((LDG_TIME_CAL_YEAR_DAYS * year_of_era) + (year_of_era / LDG_TIME_CAL_LEAP_STEP) - (year_of_era / LDG_TIME_CAL_CENTURY_STEP));
 
-    month_slot = ((LDG_TIME_CAL_MONTH_DENOM * day_of_year) + LDG_TIME_CAL_MONTH_BIAS) / LDG_TIME_CAL_MONTH_NUMER;
+    month_slot = ((LDG_TIME_CAL_MONTH_DENOMINATOR * day_of_year) + LDG_TIME_CAL_MONTH_BIAS) / LDG_TIME_CAL_MONTH_NUMER;
 
-    day = day_of_year - (((LDG_TIME_CAL_MONTH_NUMER * month_slot) + LDG_TIME_CAL_MONTH_BIAS) / LDG_TIME_CAL_MONTH_DENOM) + LDG_TIME_CAL_STEP;
+    day = day_of_year - (((LDG_TIME_CAL_MONTH_NUMER * month_slot) + LDG_TIME_CAL_MONTH_BIAS) / LDG_TIME_CAL_MONTH_DENOMINATOR) + LDG_TIME_CAL_STEP;
 
     month = month_slot + ((month_slot < LDG_TIME_CAL_MONTH_ROLL) ? LDG_TIME_CAL_MARCH_BACK : -LDG_TIME_CAL_MARCH_FORWARD);
 
@@ -173,7 +135,7 @@ uint32_t ldg_time_cal_fmt(const ldg_time_cal_t *cal, char *dst, uint64_t cap, ui
 
     if (LDG_UNLIKELY(!cal || !dst)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(cap < (LDG_TIME_CAL_TEXT_LEN + LDG_STR_TERM_SIZE))) { return LDG_ERR_STR_TRUNC; }
+    if (LDG_UNLIKELY(cap < (LDG_TIME_CAL_TXT_LEN + LDG_STR_TERM_SIZE))) { return LDG_ERR_STR_TRUNC; }
 
     pos = cal_digits_wr(dst, pos, cal->year, LDG_TIME_CAL_YEAR_WIDTH);
 
@@ -248,7 +210,7 @@ uint32_t ldg_time_epoch_sec_get(const ldg_time_cal_t *cal, uint64_t *out)
     era = year / LDG_TIME_CAL_ERA_YEARS;
     year_of_era = year - (era * LDG_TIME_CAL_ERA_YEARS);
 
-    day_of_year = (((LDG_TIME_CAL_MONTH_NUMER * ((int64_t)cal->month + ((cal->month > LDG_TIME_CAL_MARCH_PIVOT) ? -LDG_TIME_CAL_MARCH_BACK : LDG_TIME_CAL_MARCH_FORWARD))) + LDG_TIME_CAL_MONTH_BIAS) / LDG_TIME_CAL_MONTH_DENOM) + (int64_t)cal->day - LDG_TIME_CAL_STEP;
+    day_of_year = (((LDG_TIME_CAL_MONTH_NUMER * ((int64_t)cal->month + ((cal->month > LDG_TIME_CAL_MARCH_PIVOT) ? -LDG_TIME_CAL_MARCH_BACK : LDG_TIME_CAL_MARCH_FORWARD))) + LDG_TIME_CAL_MONTH_BIAS) / LDG_TIME_CAL_MONTH_DENOMINATOR) + (int64_t)cal->day - LDG_TIME_CAL_STEP;
 
     day_of_era = (year_of_era * LDG_TIME_CAL_YEAR_DAYS) + (year_of_era / LDG_TIME_CAL_LEAP_STEP) - (year_of_era / LDG_TIME_CAL_CENTURY_STEP) + day_of_year;
 

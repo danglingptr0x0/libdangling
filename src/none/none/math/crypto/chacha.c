@@ -29,7 +29,7 @@
 #define CHACHA_SPIN_MID 12
 #define CHACHA_SPIN_BYTE 8
 #define CHACHA_SPIN_NARROW 7
-#define CHACHA_TEXT_CUNTR 0x1U
+#define CHACHA_TXT_CUNTR 0x1U
 #define CHACHA_ROTL(val, spin) (((val) << (spin)) | ((val) >> (CHACHA_WORD_BITS - (spin))))
 #define POLY_LIMB_CUNT 5
 #define POLY_LIMB_BITS 26
@@ -364,7 +364,7 @@ static void chacha_poly_finish(chacha_poly_t *poly, uint8_t *tag)
     }
 }
 
-static uint32_t chacha_tag_compute(uint32_t *base, const uint8_t *extra, uint32_t extra_len, const uint8_t *text, uint32_t len, uint8_t *tag)
+static uint32_t chacha_tag_compute(uint32_t *base, const uint8_t *extra, uint32_t extra_len, const uint8_t *txt, uint32_t len, uint8_t *tag)
 {
     chacha_poly_t poly = LDG_STRUCT_ZERO_INIT;
     uint8_t blk[CHACHA_BLK_SIZE] = LDG_ARR_ZERO_INIT;
@@ -377,7 +377,7 @@ static uint32_t chacha_tag_compute(uint32_t *base, const uint8_t *extra, uint32_
     {
         chacha_poly_init(&poly, blk);
         chacha_poly_span_cum(&poly, extra, extra_len);
-        chacha_poly_span_cum(&poly, text, len);
+        chacha_poly_span_cum(&poly, txt, len);
         chacha_poly_len_cum(&poly, extra_len, len);
         chacha_poly_finish(&poly, tag);
     }
@@ -396,7 +396,7 @@ uint32_t ldg_math_crypto_chacha20_poly1305_seal(const uint8_t *key, const uint8_
 
     if (LDG_UNLIKELY(!key || !nonce || !tag || (!extra && extra_len != 0) || ((!src || !dst) && len != 0))) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    chacha_base_set(base, key, nonce, CHACHA_TEXT_CUNTR);
+    chacha_base_set(base, key, nonce, CHACHA_TXT_CUNTR);
 
     ret = chacha_stream_apply(base, src, dst, len);
 
@@ -415,13 +415,13 @@ uint32_t ldg_math_crypto_chacha20_poly1305_open(const uint8_t *key, const uint8_
 
     if (LDG_UNLIKELY(!key || !nonce || !tag || (!extra && extra_len != 0) || ((!src || !dst) && len != 0))) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    chacha_base_set(base, key, nonce, CHACHA_TEXT_CUNTR);
+    chacha_base_set(base, key, nonce, CHACHA_TXT_CUNTR);
 
     ret = chacha_tag_compute(base, extra, extra_len, src, len, expected);
 
     if (ret == LDG_ERR_AOK && ldg_mem_secure_eq_is(expected, tag, LDG_MATH_CRYPTO_POLY1305_TAG_SIZE) != LDG_TRUTH_TRUE) { ret = LDG_ERR_DENIED; }
 
-    base[CHACHA_CUNTR_OFF] = CHACHA_TEXT_CUNTR;
+    base[CHACHA_CUNTR_OFF] = CHACHA_TXT_CUNTR;
 
     if (ret == LDG_ERR_AOK) { ret = chacha_stream_apply(base, src, dst, len); }
 

@@ -13,6 +13,6 @@ struct sd_bus_message;
 #define LDG_SYS_MEDIA_CAN_ALL (LDG_SYS_MEDIA_CAN_PLAY | LDG_SYS_MEDIA_CAN_PAUSE | LDG_SYS_MEDIA_CAN_NEXT | LDG_SYS_MEDIA_CAN_PREV)
 
 uint32_t ldg_sys_media_props_rd(struct sd_bus_message *reply, ldg_sys_media_info_t *out, uint8_t *can);
-uint8_t ldg_sys_media_root_browser_is(struct sd_bus_message *reply, const char *instance);
+uint8_t ldg_sys_media_root_browser_is(struct sd_bus_message *reply, const char *inst);
 
 #endif

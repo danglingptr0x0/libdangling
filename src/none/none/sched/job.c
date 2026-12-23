@@ -3,6 +3,7 @@
 #include <dangling/math/astar.h>
 #include <dangling/math/math.h>
 #include <dangling/arch/fence.h>
+#include <dangling/arch/cpu.h>
 #include <dangling/arch/atomic.h>
 #include <dangling/time/time.h>
 #include <dangling/core/err.h>
@@ -21,9 +22,9 @@ static uint32_t sched_job_pool_lock(ldg_sched_job_pool_t *pool)
     for (spin = 0; spin < LDG_SCHED_JOB_LOCK_SPIN_MAX; spin++)
     {
         expected = LDG_SCHED_LOCK_FREE;
-        if (LDG_CAS(&pool->lock, &expected, LDG_SCHED_LOCK_HELD)) { return LDG_ERR_AOK; }
+        if (ldg_atomic_uint32_cas_is(&pool->lock, &expected, LDG_SCHED_LOCK_HELD) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-        LDG_PAUSE;
+        ldg_cpu_spin();
     }
 
     return LDG_ERR_BUSY;
@@ -33,7 +34,7 @@ static void sched_job_ready_promote(ldg_sched_job_t *job, uint8_t from)
 {
     uint8_t expected = from;
 
-    if (LDG_CAS(&job->state, &expected, (uint8_t)LDG_SCHED_JOB_STATE_READY)) { return; }
+    if (ldg_atomic_uint8_cas_is(&job->state, &expected, (uint8_t)LDG_SCHED_JOB_STATE_READY) == LDG_TRUTH_TRUE) { return; }
 }
 
 LDG_EXPORT uint32_t ldg_sched_job_pool_init(ldg_sched_job_pool_t *pool)
@@ -56,13 +57,13 @@ LDG_EXPORT uint32_t ldg_sched_job_pool_init(ldg_sched_job_pool_t *pool)
 
     pool->free_hd = 0;
     pool->job_cunt = 0;
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_FRAME_DEADLINE_NUM_DEFAULT, LDG_SCHED_FRAME_DEADLINE_DEN_DEFAULT, &pool->frame_deadline) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_FRAME_DEADLINE_NUM_DEFAULT, LDG_SCHED_FRAME_DEADLINE_DENOMINATOR_DEFAULT, &pool->frame_deadline) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_CRIT_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_CRIT_DEN_DEFAULT, &pool->plot_weight_crit) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_CRIT_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_CRIT_DENOMINATOR_DEFAULT, &pool->plot_weight_crit) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_REMAINING_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_REMAINING_DEN_DEFAULT, &pool->plot_weight_remaining) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_REMAINING_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_REMAINING_DENOMINATOR_DEFAULT, &pool->plot_weight_remaining) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_DEADLINE_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_DEADLINE_DEN_DEFAULT, &pool->plot_weight_deadline) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_DEADLINE_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_DEADLINE_DENOMINATOR_DEFAULT, &pool->plot_weight_deadline) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
     pool->prio_cb = 0x0;
     pool->is_init = LDG_TRUTH_TRUE;
@@ -94,7 +95,7 @@ LDG_EXPORT uint32_t ldg_sched_job_create(ldg_sched_job_pool_t *pool, ldg_sched_j
 
     *out_id = LDG_SCHED_JOB_ID_INVALID;
 
-    if (LDG_UNLIKELY(prio >= LDG_SCHED_PRIO_LEVELS)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(prio >= LDG_SCHED_PRIO_LVLS)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = sched_job_pool_lock(pool);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -102,7 +103,7 @@ LDG_EXPORT uint32_t ldg_sched_job_create(ldg_sched_job_pool_t *pool, ldg_sched_j
     hd = pool->free_hd;
     if (LDG_UNLIKELY(hd >= LDG_SCHED_JOB_MAX))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
         return LDG_ERR_FULL;
     }
 
@@ -114,7 +115,7 @@ LDG_EXPORT uint32_t ldg_sched_job_create(ldg_sched_job_pool_t *pool, ldg_sched_j
     job->func = func;
     job->arg = arg;
     job->yield_ctx = 0x0;
-    job->est_duration = LDG_SCHED_DURATION_NONE;
+    job->estimate_duration = LDG_SCHED_DURATION_NONE;
     job->actual_duration = LDG_SCHED_DURATION_NONE;
     job->submit_time = 0;
     job->start_time = 0;
@@ -131,15 +132,15 @@ LDG_EXPORT uint32_t ldg_sched_job_create(ldg_sched_job_pool_t *pool, ldg_sched_j
 
     if (LDG_UNLIKELY(ldg_mem_fill(job->deps, LDG_SCHED_JOB_ID_INVALID, LDG_SCHED_DEP_MAX * sizeof(ldg_sched_job_id_t)) != LDG_ERR_AOK))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
         return LDG_ERR_INVALID;
     }
 
-    LDG_ST_RELEASE(job->state, LDG_SCHED_JOB_STATE_CREATED);
+    ldg_atomic_uint8_st_set(&job->state, LDG_SCHED_JOB_STATE_CREATED);
 
     *out_id = job->id;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -165,7 +166,7 @@ LDG_EXPORT uint32_t ldg_sched_job_destroy(ldg_sched_job_pool_t *pool, ldg_sched_
 
     if (LDG_UNLIKELY(job->state == LDG_SCHED_JOB_STATE_FREE))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
         return LDG_ERR_FUNC_ARG_INVALID;
     }
 
@@ -183,7 +184,7 @@ LDG_EXPORT uint32_t ldg_sched_job_destroy(ldg_sched_job_pool_t *pool, ldg_sched_
 
     pool->job_cunt--;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -249,7 +250,7 @@ LDG_EXPORT uint32_t ldg_sched_job_done_reclaim(ldg_sched_job_pool_t *pool, uint6
         freed++;
     }
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
 
     *out_cunt = freed;
 
@@ -279,14 +280,14 @@ LDG_EXPORT uint32_t ldg_sched_job_dep_add(ldg_sched_job_pool_t *pool, ldg_sched_
 
     if (LDG_UNLIKELY(job->dep_cunt >= LDG_SCHED_DEP_MAX)) { return LDG_ERR_FULL; }
 
-    if (LDG_UNLIKELY(LDG_LD_ACQUIRE(pool->jobs[dep_id - LDG_SCHED_STEP].state) == LDG_SCHED_JOB_STATE_FREE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&pool->jobs[dep_id - LDG_SCHED_STEP].state) == LDG_SCHED_JOB_STATE_FREE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     job->deps[job->dep_cunt] = dep_id;
     job->dep_cunt++;
 
-    if (LDG_LD_ACQUIRE(pool->jobs[dep_id - LDG_SCHED_STEP].state) == LDG_SCHED_JOB_STATE_DONE) { return LDG_ERR_AOK; }
+    if (ldg_atomic_uint8_ld_get(&pool->jobs[dep_id - LDG_SCHED_STEP].state) == LDG_SCHED_JOB_STATE_DONE) { return LDG_ERR_AOK; }
 
-    LDG_FETCH_ADD(job->deps_remaining, (uint8_t)LDG_SCHED_STEP);
+    ldg_atomic_uint8_add_get(&job->deps_remaining, (uint8_t)LDG_SCHED_STEP);
 
     return LDG_ERR_AOK;
 }
@@ -310,7 +311,7 @@ LDG_EXPORT uint32_t ldg_sched_job_dep_sig(ldg_sched_job_pool_t *pool, ldg_sched_
     for (job_idx = 0; job_idx < LDG_SCHED_JOB_MAX; job_idx++)
     {
         job = &pool->jobs[job_idx];
-        state = LDG_LD_ACQUIRE(job->state);
+        state = ldg_atomic_uint8_ld_get(&job->state);
 
         if (state != LDG_SCHED_JOB_STATE_PENDING && state != LDG_SCHED_JOB_STATE_CREATED) { continue; }
 
@@ -320,11 +321,11 @@ LDG_EXPORT uint32_t ldg_sched_job_dep_sig(ldg_sched_job_pool_t *pool, ldg_sched_
 
             for (attempt = 0; attempt < LDG_SCHED_JOB_CAS_RETRY_MAX; attempt++)
             {
-                old = LDG_RD_ONCE(job->deps_remaining);
+                old = ldg_atomic_uint8_ld_get(&job->deps_remaining);
 
                 if (old == 0) { break; }
 
-                if (LDG_CAS(&job->deps_remaining, &old, (uint8_t)(old - LDG_SCHED_STEP)))
+                if (ldg_atomic_uint8_cas_is(&job->deps_remaining, &old, (uint8_t)(old - LDG_SCHED_STEP)) == LDG_TRUTH_TRUE)
                 {
                     if (old == LDG_SCHED_STEP) { sched_job_ready_promote(job, LDG_SCHED_JOB_STATE_PENDING); }
 
@@ -379,14 +380,14 @@ LDG_EXPORT uint32_t ldg_sched_job_submit(ldg_sched_job_pool_t *pool, ldg_sched_j
     idx = id - LDG_SCHED_JOB_ID_BASE;
     job = &pool->jobs[idx];
 
-    if (LDG_UNLIKELY(LDG_LD_ACQUIRE(job->state) != LDG_SCHED_JOB_STATE_CREATED)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&job->state) != LDG_SCHED_JOB_STATE_CREATED)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = ldg_time_monotonic_ns_get(&job->submit_time);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    LDG_ST_RELEASE(job->state, LDG_SCHED_JOB_STATE_PENDING);
+    ldg_atomic_uint8_st_set(&job->state, LDG_SCHED_JOB_STATE_PENDING);
 
-    if (LDG_RD_ONCE(job->deps_remaining) == 0) { sched_job_ready_promote(job, LDG_SCHED_JOB_STATE_PENDING); }
+    if (ldg_atomic_uint8_ld_get(&job->deps_remaining) == 0) { sched_job_ready_promote(job, LDG_SCHED_JOB_STATE_PENDING); }
 
     return LDG_ERR_AOK;
 }
@@ -412,17 +413,17 @@ LDG_EXPORT uint32_t ldg_sched_job_run(ldg_sched_job_pool_t *pool, ldg_sched_job_
 
     prev = LDG_SCHED_JOB_STATE_READY;
 
-    if (!LDG_CAS(&job->state, &prev, (uint8_t)LDG_SCHED_JOB_STATE_RUNNING))
+    if (ldg_atomic_uint8_cas_is(&job->state, &prev, (uint8_t)LDG_SCHED_JOB_STATE_RUNNING) != LDG_TRUTH_TRUE)
     {
         prev = LDG_SCHED_JOB_STATE_YIELDED;
 
-        if (!LDG_CAS(&job->state, &prev, (uint8_t)LDG_SCHED_JOB_STATE_RUNNING)) { return LDG_ERR_BUSY; }
+        if (ldg_atomic_uint8_cas_is(&job->state, &prev, (uint8_t)LDG_SCHED_JOB_STATE_RUNNING) != LDG_TRUTH_TRUE) { return LDG_ERR_BUSY; }
     }
 
     ret = ldg_time_monotonic_ns_get(&job->start_time);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        LDG_ST_RELEASE(job->state, prev);
+        ldg_atomic_uint8_st_set(&job->state, prev);
         return ret;
     }
 
@@ -472,7 +473,7 @@ LDG_EXPORT uint32_t ldg_sched_job_yield_ctx_set(ldg_sched_job_pool_t *pool, ldg_
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_sched_job_est_duration_set(ldg_sched_job_pool_t *pool, ldg_sched_job_id_t id, uint64_t est)
+LDG_EXPORT uint32_t ldg_sched_job_estimate_duration_set(ldg_sched_job_pool_t *pool, ldg_sched_job_id_t id, uint64_t estimate)
 {
     ldg_sched_job_t *job = 0x0;
     uint32_t idx = 0;
@@ -485,7 +486,7 @@ LDG_EXPORT uint32_t ldg_sched_job_est_duration_set(ldg_sched_job_pool_t *pool, l
 
     idx = id - 1;
     job = &pool->jobs[idx];
-    job->est_duration = est;
+    job->estimate_duration = estimate;
 
     return LDG_ERR_AOK;
 }
@@ -570,7 +571,7 @@ static uint32_t sched_job_rational_uint64_set(uint64_t val, ldg_math_rational_t 
 {
     if (LDG_UNLIKELY(val > (uint64_t)INT64_MAX)) { return LDG_ERR_RANGE; }
 
-    return ldg_math_rational_set((int64_t)val, LDG_MATH_RATIONAL_WHOLE_DEN, out);
+    return ldg_math_rational_set((int64_t)val, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, out);
 }
 
 LDG_EXPORT uint32_t ldg_sched_prio_deadline_cb(const ldg_sched_job_t *job, ldg_math_rational_t *out)
@@ -589,7 +590,7 @@ LDG_EXPORT uint32_t ldg_sched_prio_fastest_cb(const ldg_sched_job_t *job, ldg_ma
 {
     if (LDG_UNLIKELY(!job || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return sched_job_rational_uint64_set(job->est_duration, out);
+    return sched_job_rational_uint64_set(job->estimate_duration, out);
 }
 
 LDG_EXPORT uint32_t ldg_sched_job_plot_weight_set(ldg_sched_job_pool_t *pool, const ldg_math_rational_t *weight_crit, const ldg_math_rational_t *weight_remaining, const ldg_math_rational_t *weight_deadline)
@@ -667,7 +668,7 @@ static uint32_t sched_job_crit_fill(ldg_sched_job_pool_t *pool)
 
             if (pool->plot_crit_cursor[curr] >= job->dep_cunt)
             {
-                pool->plot_crit[curr] += job->est_duration;
+                pool->plot_crit[curr] += job->estimate_duration;
                 pool->plot_crit_state[curr] = LDG_SCHED_PLOT_CRIT_SETTLED;
                 sp--;
                 continue;
@@ -705,7 +706,7 @@ static uint64_t sched_job_total_remaining_get(const ldg_sched_job_pool_t *pool)
     uint64_t total = 0;
     uint32_t idx = 0;
 
-    for (idx = 0; idx < LDG_SCHED_JOB_MAX; idx++) { if (pool->jobs[idx].state == LDG_SCHED_JOB_STATE_READY || pool->jobs[idx].state == LDG_SCHED_JOB_STATE_PENDING) { total += pool->jobs[idx].est_duration; } }
+    for (idx = 0; idx < LDG_SCHED_JOB_MAX; idx++) { if (pool->jobs[idx].state == LDG_SCHED_JOB_STATE_READY || pool->jobs[idx].state == LDG_SCHED_JOB_STATE_PENDING) { total += pool->jobs[idx].estimate_duration; } }
 
     return total;
 }
@@ -724,7 +725,7 @@ static uint32_t sched_job_plot_heur(uint64_t node, uint64_t goal, void *user_ctx
 
     pool = (ldg_sched_job_pool_t *)user_ctx;
 
-    if (node == goal || node >= LDG_SCHED_JOB_MAX) { return ldg_math_rational_set(LDG_SCHED_DURATION_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, out); }
+    if (node == goal || node >= LDG_SCHED_JOB_MAX) { return ldg_math_rational_set(LDG_SCHED_DURATION_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, out); }
 
     job = &pool->jobs[node];
 
@@ -738,7 +739,7 @@ static uint32_t sched_job_plot_heur(uint64_t node, uint64_t goal, void *user_ctx
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     remaining = LDG_SCHED_DURATION_NONE;
-    if (pool->plot_total_remaining > job->est_duration) { remaining = pool->plot_total_remaining - job->est_duration; }
+    if (pool->plot_total_remaining > job->estimate_duration) { remaining = pool->plot_total_remaining - job->estimate_duration; }
 
     ret = ldg_math_rational_uint64_mul(&pool->plot_weight_remaining, remaining, &term);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -746,7 +747,7 @@ static uint32_t sched_job_plot_heur(uint64_t node, uint64_t goal, void *user_ctx
     ret = ldg_math_rational_add(&res, &term, &res);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_rational_set(LDG_SCHED_PLOT_DEADLINE_BIAS, LDG_MATH_RATIONAL_WHOLE_DEN, &deadline_bias);
+    ret = ldg_math_rational_set(LDG_SCHED_PLOT_DEADLINE_BIAS, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, &deadline_bias);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_math_rational_add(&deadline_bias, &pool->frame_deadline, &deadline_dist);
@@ -768,7 +769,7 @@ static uint32_t sched_job_plot_heur(uint64_t node, uint64_t goal, void *user_ctx
     ret = ldg_math_rational_add(&res, &term, &res);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_rational_set((int64_t)(LDG_SCHED_PRIO_LEVELS - job->prio), LDG_MATH_RATIONAL_WHOLE_DEN, &term);
+    ret = ldg_math_rational_set((int64_t)(LDG_SCHED_PRIO_LVLS - job->prio), LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, &term);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_math_rational_sub(&res, &term, out);
@@ -799,7 +800,7 @@ static uint32_t sched_job_plot_succ(uint64_t node, uint64_t *nbr, ldg_math_ratio
                 if (out_cunt >= max_nbr) { return LDG_ERR_BOUNDS; }
 
                 nbr[out_cunt] = (uint64_t)idx;
-                ret = ldg_math_rational_set(LDG_SCHED_DURATION_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, &cost[out_cunt]);
+                ret = ldg_math_rational_set(LDG_SCHED_DURATION_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, &cost[out_cunt]);
                 if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
                 out_cunt++;
@@ -814,7 +815,7 @@ static uint32_t sched_job_plot_succ(uint64_t node, uint64_t *nbr, ldg_math_ratio
     if (node > LDG_SCHED_JOB_MAX) { return LDG_ERR_AOK; }
 
     curr_id = (ldg_sched_job_id_t)(node + LDG_SCHED_JOB_ID_BASE);
-    ret = sched_job_rational_uint64_set(pool->jobs[node].est_duration, &edge_cost);
+    ret = sched_job_rational_uint64_set(pool->jobs[node].estimate_duration, &edge_cost);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (idx = 0; idx < LDG_SCHED_JOB_MAX; idx++)
@@ -865,7 +866,7 @@ LDG_EXPORT uint32_t ldg_sched_job_plot(ldg_sched_job_pool_t *pool, ldg_math_asta
 {
     uint64_t order_cunt = 0;
     uint64_t order_idx = 0;
-    uint64_t copy_cunt = 0;
+    uint64_t cpy_cunt = 0;
     uint64_t node = 0;
     ldg_math_rational_t total_cost = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
@@ -884,7 +885,7 @@ LDG_EXPORT uint32_t ldg_sched_job_plot(ldg_sched_job_pool_t *pool, ldg_math_asta
     ret = sched_job_crit_fill(pool);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
         return ret;
     }
 
@@ -893,7 +894,7 @@ LDG_EXPORT uint32_t ldg_sched_job_plot(ldg_sched_job_pool_t *pool, ldg_math_asta
     ret = ldg_math_astar_traverse(astar, LDG_SCHED_PLOT_ROOT_NODE, sched_job_plot_succ, sched_job_plot_heur, pool, pool->plot_order, (uint64_t)LDG_SCHED_PLOT_NODE_CUNT, &order_cunt, &total_cost);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+        ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
         return ret;
     }
 
@@ -903,15 +904,15 @@ LDG_EXPORT uint32_t ldg_sched_job_plot(ldg_sched_job_pool_t *pool, ldg_math_asta
 
         if (node >= LDG_SCHED_JOB_MAX) { continue; }
 
-        if (copy_cunt >= max_cunt) { break; }
+        if (cpy_cunt >= max_cunt) { break; }
 
-        out_order[copy_cunt] = (ldg_sched_job_id_t)(node + LDG_SCHED_JOB_ID_BASE);
-        copy_cunt++;
+        out_order[cpy_cunt] = (ldg_sched_job_id_t)(node + LDG_SCHED_JOB_ID_BASE);
+        cpy_cunt++;
     }
 
-    *out_cunt = copy_cunt;
+    *out_cunt = cpy_cunt;
 
-    LDG_ST_RELEASE(pool->lock, LDG_SCHED_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&pool->lock, LDG_SCHED_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -969,15 +970,15 @@ LDG_EXPORT uint32_t ldg_sched_worker_deque_push(ldg_sched_worker_deque_t *deque,
 
     if (LDG_UNLIKELY(!deque)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    bottom = LDG_RD_ONCE(deque->bottom);
-    top = LDG_LD_ACQUIRE(deque->top);
+    bottom = ldg_atomic_uint64_ld_get(&deque->bottom);
+    top = ldg_atomic_uint64_ld_get(&deque->top);
     size = bottom - top;
 
     if (LDG_UNLIKELY(size >= LDG_SCHED_WORKER_DEQUE_SIZE - 1)) { return LDG_ERR_FULL; }
 
-    LDG_WR_ONCE(deque->jobs[bottom % LDG_SCHED_WORKER_DEQUE_SIZE], job);
+    ldg_atomic_uint32_st_set(&deque->jobs[bottom % LDG_SCHED_WORKER_DEQUE_SIZE], job);
 
-    LDG_ST_RELEASE(deque->bottom, bottom + 1);
+    ldg_atomic_uint64_st_set(&deque->bottom, bottom + 1);
 
     return LDG_ERR_AOK;
 }
@@ -993,28 +994,28 @@ LDG_EXPORT uint32_t ldg_sched_worker_deque_pop(ldg_sched_worker_deque_t *deque, 
 
     *out_job = LDG_SCHED_JOB_ID_INVALID;
 
-    bottom = LDG_RD_ONCE(deque->bottom);
+    bottom = ldg_atomic_uint64_ld_get(&deque->bottom);
     if (bottom == 0) { return LDG_ERR_EMPTY; }
 
     bottom = bottom - 1;
-    LDG_WR_ONCE(deque->bottom, bottom);
-    LDG_SMP_MB();
-    top = LDG_RD_ONCE(deque->top);
+    ldg_atomic_uint64_st_set(&deque->bottom, bottom);
+    ldg_fence_full();
+    top = ldg_atomic_uint64_ld_get(&deque->top);
 
     if (top > bottom)
     {
-        LDG_WR_ONCE(deque->bottom, top);
+        ldg_atomic_uint64_st_set(&deque->bottom, top);
         return LDG_ERR_EMPTY;
     }
 
-    job = LDG_RD_ONCE(deque->jobs[bottom % LDG_SCHED_WORKER_DEQUE_SIZE]);
+    job = ldg_atomic_uint32_ld_get(&deque->jobs[bottom % LDG_SCHED_WORKER_DEQUE_SIZE]);
 
     if (top == bottom)
     {
         expected = top;
-        if (!LDG_CAS(&deque->top, &expected, top + 1)) { job = LDG_SCHED_JOB_ID_INVALID; }
+        if (ldg_atomic_uint64_cas_is(&deque->top, &expected, top + 1) != LDG_TRUTH_TRUE) { job = LDG_SCHED_JOB_ID_INVALID; }
 
-        LDG_WR_ONCE(deque->bottom, top + 1);
+        ldg_atomic_uint64_st_set(&deque->bottom, top + 1);
     }
 
     if (job == LDG_SCHED_JOB_ID_INVALID) { return LDG_ERR_EMPTY; }
@@ -1035,15 +1036,15 @@ LDG_EXPORT uint32_t ldg_sched_worker_deque_steal(ldg_sched_worker_deque_t *deque
 
     *out_job = LDG_SCHED_JOB_ID_INVALID;
 
-    top = LDG_LD_ACQUIRE(deque->top);
-    bottom = LDG_LD_ACQUIRE(deque->bottom);
+    top = ldg_atomic_uint64_ld_get(&deque->top);
+    bottom = ldg_atomic_uint64_ld_get(&deque->bottom);
 
     if (top >= bottom) { return LDG_ERR_EMPTY; }
 
-    job = LDG_RD_ONCE(deque->jobs[top % LDG_SCHED_WORKER_DEQUE_SIZE]);
+    job = ldg_atomic_uint32_ld_get(&deque->jobs[top % LDG_SCHED_WORKER_DEQUE_SIZE]);
 
     expected = top;
-    if (!LDG_CAS(&deque->top, &expected, top + 1)) { return LDG_ERR_EMPTY; }
+    if (ldg_atomic_uint64_cas_is(&deque->top, &expected, top + 1) != LDG_TRUTH_TRUE) { return LDG_ERR_EMPTY; }
 
     *out_job = job;
 
@@ -1062,8 +1063,8 @@ LDG_EXPORT uint64_t ldg_sched_worker_deque_cunt_get(ldg_sched_worker_deque_t *de
         return res;
     }
 
-    top = LDG_LD_ACQUIRE(deque->top);
-    bottom = LDG_LD_ACQUIRE(deque->bottom);
+    top = ldg_atomic_uint64_ld_get(&deque->top);
+    bottom = ldg_atomic_uint64_ld_get(&deque->bottom);
 
     if (bottom <= top) { return res; }
 

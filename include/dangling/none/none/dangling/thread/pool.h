@@ -46,7 +46,7 @@ typedef struct ldg_thread_pool_worker
 {
     uint64_t handle;
     ldg_thread_pool_worker_func_t func;
-    void *func_arg;
+    void *func_argument;
     void *pool;
     uint32_t id;
     uint32_t core_id;
@@ -65,7 +65,9 @@ typedef struct ldg_thread_pool
     uint32_t priority;
     volatile uint8_t is_running;
     uint8_t is_init;
-    uint8_t pudding[34];
+    volatile uint8_t is_custom;
+    volatile uint8_t is_stopping;
+    uint8_t pudding[32];
 } LDG_ALIGNED ldg_thread_pool_t;
 
 LDG_EXPORT uint32_t ldg_thread_pool_init(ldg_thread_pool_t *pool, uint32_t worker_cunt);
@@ -74,6 +76,7 @@ LDG_EXPORT uint32_t ldg_thread_pool_start(ldg_thread_pool_t *pool, ldg_thread_po
 LDG_EXPORT uint32_t ldg_thread_pool_stop(ldg_thread_pool_t *pool);
 LDG_EXPORT uint64_t ldg_thread_pool_worker_cunt_get(ldg_thread_pool_t *pool);
 LDG_EXPORT uint32_t ldg_thread_pool_submit(ldg_thread_pool_t *pool, ldg_thread_pool_worker_func_t func, void *arg);
+LDG_EXPORT uint32_t ldg_thread_pool_task_run(ldg_thread_pool_t *pool, uint32_t worker_id);
 LDG_EXPORT uint32_t ldg_thread_pool_affinity_set(ldg_thread_pool_t *pool, ldg_thread_pool_affinity_t policy, uint64_t mask);
 LDG_EXPORT uint32_t ldg_thread_pool_priority_set(ldg_thread_pool_t *pool, ldg_thread_pool_priority_t lvl);
 

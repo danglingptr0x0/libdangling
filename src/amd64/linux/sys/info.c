@@ -52,11 +52,11 @@
 #define LDG_SYS_MEMINFO_LN_MAX 256
 #define LDG_SYS_MEMINFO_RD_MODE "r"
 #define LDG_SYS_ASCII_ZERO '0'
-#define LDG_SYS_CACHE_LEVEL_PATH "/sys/devices/system/cpu/cpu%u32/cache/index%u32/level"
+#define LDG_SYS_CACHE_LVL_PATH "/sys/devices/system/cpu/cpu%u32/cache/index%u32/level"
 #define LDG_SYS_CACHE_WIDTH_PATH "/sys/devices/system/cpu/cpu%u32/cache/index%u32/size"
 #define LDG_SYS_CPU_PERF_LIST_PATH "/sys/devices/cpu_core/cpus"
 #define LDG_SYS_CACHE_IDX_MAX 10
-#define LDG_SYS_SYSFS_TEXT_MAX 64
+#define LDG_SYS_SYSFS_TXT_MAX 64
 #define LDG_SYS_CPU_CLASS_BASE 0
 #define LDG_SYS_CPU_CLASS_PERF 1
 #define LDG_SYS_SCALE_KIB 'K'
@@ -118,7 +118,7 @@ uint32_t ldg_sys_page_size_get(uint64_t *size)
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_sysfs_text_get(const char *path, char *buff, uint64_t cap)
+static uint32_t sys_sysfs_txt_get(const char *path, char *buff, uint64_t cap)
 {
     FILE *node = 0x0;
     uint8_t got = 0;
@@ -141,13 +141,13 @@ static uint32_t sys_sysfs_text_get(const char *path, char *buff, uint64_t cap)
     return LDG_ERR_AOK;
 }
 
-static uint64_t sys_digits_take(const char *text, uint64_t *cursor)
+static uint64_t sys_digits_take(const char *txt, uint64_t *cursor)
 {
     uint64_t val = 0;
 
-    while (ldg_char_digit_is((uint8_t)text[*cursor]) == LDG_TRUTH_TRUE)
+    while (ldg_char_digit_is((uint8_t)txt[*cursor]) == LDG_TRUTH_TRUE)
     {
-        val = (val * LDG_BASE_DEC) + (uint64_t)(text[*cursor] - LDG_SYS_ASCII_ZERO);
+        val = (val * LDG_BASE_DEC) + (uint64_t)(txt[*cursor] - LDG_SYS_ASCII_ZERO);
         *cursor = *cursor + LDG_SYS_CURSOR_STEP;
     }
 
@@ -156,28 +156,28 @@ static uint64_t sys_digits_take(const char *text, uint64_t *cursor)
 
 static uint8_t sys_cpu_list_holds_is(const char *path, uint32_t cpu_idx)
 {
-    char text[LDG_SYS_SYSFS_TEXT_MAX] = LDG_ARR_ZERO_INIT;
+    char txt[LDG_SYS_SYSFS_TXT_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t cursor = 0;
     uint64_t low = 0;
     uint64_t high = 0;
 
-    if (sys_sysfs_text_get(path, text, LDG_SYS_SYSFS_TEXT_MAX) != LDG_ERR_AOK) { return LDG_TRUTH_FALSE; }
+    if (sys_sysfs_txt_get(path, txt, LDG_SYS_SYSFS_TXT_MAX) != LDG_ERR_AOK) { return LDG_TRUTH_FALSE; }
 
-    while (text[cursor] != LDG_STR_TERM)
+    while (txt[cursor] != LDG_STR_TERM)
     {
-        if (ldg_char_digit_is((uint8_t)text[cursor]) != LDG_TRUTH_TRUE)
+        if (ldg_char_digit_is((uint8_t)txt[cursor]) != LDG_TRUTH_TRUE)
         {
             cursor = cursor + LDG_SYS_CURSOR_STEP;
             continue;
         }
 
-        low = sys_digits_take(text, &cursor);
+        low = sys_digits_take(txt, &cursor);
         high = low;
 
-        if (text[cursor] == LDG_SYS_LIST_RANGE_SEP)
+        if (txt[cursor] == LDG_SYS_LIST_RANGE_SEP)
         {
             cursor = cursor + LDG_SYS_CURSOR_STEP;
-            high = sys_digits_take(text, &cursor);
+            high = sys_digits_take(txt, &cursor);
         }
 
         if ((uint64_t)cpu_idx >= low && (uint64_t)cpu_idx <= high) { return LDG_TRUTH_TRUE; }
@@ -186,10 +186,10 @@ static uint8_t sys_cpu_list_holds_is(const char *path, uint32_t cpu_idx)
     return LDG_TRUTH_FALSE;
 }
 
-uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t level, uint64_t *out)
+uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t lvl, uint64_t *out)
 {
     char path[LDG_SYS_PATH_BUFF_MAX] = LDG_ARR_ZERO_INIT;
-    char text[LDG_SYS_SYSFS_TEXT_MAX] = LDG_ARR_ZERO_INIT;
+    char txt[LDG_SYS_SYSFS_TXT_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t path_len = 0;
     uint64_t cursor = 0;
     uint64_t found = 0;
@@ -200,28 +200,28 @@ uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t level, uint64_t 
 
     *out = 0;
 
-    if (LDG_UNLIKELY(level == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(lvl == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     for (idx = 0; idx < LDG_SYS_CACHE_IDX_MAX; idx++)
     {
-        if (ldg_str_fmt(path, LDG_SYS_PATH_BUFF_MAX, &path_len, LDG_SYS_CACHE_LEVEL_PATH, cpu_idx, idx) != LDG_ERR_AOK) { return LDG_ERR_IO_FMT; }
+        if (ldg_str_fmt(path, LDG_SYS_PATH_BUFF_MAX, &path_len, LDG_SYS_CACHE_LVL_PATH, cpu_idx, idx) != LDG_ERR_AOK) { return LDG_ERR_IO_FMT; }
 
-        if (sys_sysfs_text_get(path, text, LDG_SYS_SYSFS_TEXT_MAX) != LDG_ERR_AOK) { continue; }
+        if (sys_sysfs_txt_get(path, txt, LDG_SYS_SYSFS_TXT_MAX) != LDG_ERR_AOK) { continue; }
 
         cursor = 0;
-        found = sys_digits_take(text, &cursor);
+        found = sys_digits_take(txt, &cursor);
 
-        if (found != (uint64_t)level) { continue; }
+        if (found != (uint64_t)lvl) { continue; }
 
         if (ldg_str_fmt(path, LDG_SYS_PATH_BUFF_MAX, &path_len, LDG_SYS_CACHE_WIDTH_PATH, cpu_idx, idx) != LDG_ERR_AOK) { return LDG_ERR_IO_FMT; }
 
-        if (sys_sysfs_text_get(path, text, LDG_SYS_SYSFS_TEXT_MAX) != LDG_ERR_AOK) { return LDG_ERR_IO_RD; }
+        if (sys_sysfs_txt_get(path, txt, LDG_SYS_SYSFS_TXT_MAX) != LDG_ERR_AOK) { return LDG_ERR_IO_RD; }
 
         cursor = 0;
-        width = sys_digits_take(text, &cursor);
+        width = sys_digits_take(txt, &cursor);
 
-        if (text[cursor] == LDG_SYS_SCALE_KIB) { width = width * LDG_KIB; }
-        else if (text[cursor] == LDG_SYS_SCALE_MIB) { width = width * LDG_MIB; }
+        if (txt[cursor] == LDG_SYS_SCALE_KIB) { width = width * LDG_KIB; }
+        else if (txt[cursor] == LDG_SYS_SCALE_MIB) { width = width * LDG_MIB; }
 
         if (LDG_UNLIKELY(width == 0)) { return LDG_ERR_NOT_FOUND; }
 
@@ -715,7 +715,7 @@ static uint32_t sys_notify_bus_open(void)
     return LDG_ERR_AOK;
 }
 
-static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
+static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *body, ldg_sys_notify_lvl_t lvl, uint64_t *out)
 {
     sd_bus_message *reply = 0x0;
     const char *dst = id ? g_sys_notify.owner : LDG_SYS_NOTIFY_SERVICE;
@@ -729,7 +729,7 @@ static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *b
 
     if (id && (!dst[0] || (id >> LDG_SYS_NOTIFY_EPOCH_SHIFT) != g_sys_notify.epoch)) { return LDG_ERR_NOT_FOUND; }
 
-    status = sd_bus_call_method(g_sys_notify.bus, dst, LDG_SYS_NOTIFY_PATH, LDG_SYS_NOTIFY_SERVICE, "Notify", 0x0, &reply, "susssasa{sv}i", LDG_SYS_NOTIFY_APP, (uint32_t)id, g_sys_notify.icon, title, body ? body : "", 0, LDG_SYS_NOTIFY_HINT_CUNT, "urgency", "y", (uint32_t)level, LDG_SYS_NOTIFY_EXPIRE_DEFAULT);
+    status = sd_bus_call_method(g_sys_notify.bus, dst, LDG_SYS_NOTIFY_PATH, LDG_SYS_NOTIFY_SERVICE, "Notify", 0x0, &reply, "susssasa{sv}i", LDG_SYS_NOTIFY_APP, (uint32_t)id, g_sys_notify.icon, title, body ? body : "", 0, LDG_SYS_NOTIFY_HINT_CUNT, "urgency", "y", (uint32_t)lvl, LDG_SYS_NOTIFY_EXPIRE_DEFAULT);
     if (LDG_UNLIKELY(status < 0)) { return LDG_ERR_IO_WR; }
 
     sender = sd_bus_message_get_sender(reply);
@@ -751,14 +751,14 @@ static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *b
     return res;
 }
 
-static uint32_t sys_notify_send(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
+static uint32_t sys_notify_send(uint64_t id, const char *title, const char *body, ldg_sys_notify_lvl_t lvl, uint64_t *out)
 {
     uint32_t ret = 0;
     uint32_t res = 0;
 
     if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!title[0] || (uint32_t)level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!title[0] || (uint32_t)lvl > LDG_SYS_NOTIFY_LVL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = sys_notify_mut_ready();
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -766,28 +766,28 @@ static uint32_t sys_notify_send(uint64_t id, const char *title, const char *body
     ret = ldg_mut_lock(&g_sys_notify.mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    res = sys_notify_publish(id, title, body, level, out);
+    res = sys_notify_publish(id, title, body, lvl, out);
     ret = ldg_mut_unlock(&g_sys_notify.mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return res;
 }
 
-uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out_id)
+uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_lvl_t lvl, uint64_t *out_id)
 {
     if (LDG_UNLIKELY(!out_id)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_id = 0;
-    return sys_notify_send(0, title, body, level, out_id);
+    return sys_notify_send(0, title, body, lvl, out_id);
 }
 
-uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level)
+uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_lvl_t lvl)
 {
     uint64_t out = 0;
 
     if (LDG_UNLIKELY(!(uint32_t)id)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    return sys_notify_send(id, title, body, level, &out);
+    return sys_notify_send(id, title, body, lvl, &out);
 }
 
 uint32_t ldg_sys_notify_close(uint64_t id)

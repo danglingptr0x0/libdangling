@@ -16,10 +16,12 @@
 #include <dangling/core/macros.h>
 #include <dangling/arch/amd64/atomic.h>
 #include <dangling/arch/amd64/fence.h>
+#include <dangling/arch/amd64/cpu.h>
 #include <dangling/str/fmt.h>
 
 #define LDG_MEM_LEAK_FMT "mem: leak; addr: %p; size: %u64\n"
 #define LDG_MEM_LEAK_LN_CAP 96
+#define LDG_MEM_POOL_OP_STEP 1U
 
 typedef struct ldg_mem_hdr
 {
@@ -386,7 +388,7 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
 {
     ldg_mem_hdr_t *hdr = 0x0;
     void *new_ptr = 0x0;
-    uint64_t copy_size = 0;
+    uint64_t cpy_size = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -434,8 +436,8 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
         return ret;
     }
 
-    copy_size = (hdr->size < size) ? hdr->size : size;
-    if (LDG_UNLIKELY(ldg_mem_secure_cpy(new_ptr, ptr, copy_size) != LDG_ERR_AOK))
+    cpy_size = (hdr->size < size) ? hdr->size : size;
+    if (LDG_UNLIKELY(ldg_mem_secure_cpy(new_ptr, ptr, cpy_size) != LDG_ERR_AOK))
     {
         ldg_mem_unlocked_dealloc(new_ptr);
         ldg_mut_unlock(&g_mem_mut);
@@ -476,19 +478,19 @@ static uint32_t ldg_mem_pool_op_lock(ldg_mem_pool_t *pool)
 {
     uint32_t ret = 0;
 
-    LDG_FETCH_ADD(pool->active_op_cunt, 1);
-    LDG_SMP_MB();
+    ldg_atomic_uint32_add_get(&pool->active_op_cunt, LDG_MEM_POOL_OP_STEP);
+    ldg_fence_full();
 
-    if (LDG_UNLIKELY(LDG_RD_ONCE(pool->is_destroying) == LDG_TRUTH_TRUE))
+    if (LDG_UNLIKELY(ldg_atomic_uint8_ld_get(&pool->is_destroying) == LDG_TRUTH_TRUE))
     {
-        LDG_FETCH_SUB(pool->active_op_cunt, 1);
+        ldg_atomic_uint32_sub_get(&pool->active_op_cunt, LDG_MEM_POOL_OP_STEP);
         return LDG_ERR_INVALID;
     }
 
     ret = ldg_mut_lock(&pool->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        LDG_FETCH_SUB(pool->active_op_cunt, 1);
+        ldg_atomic_uint32_sub_get(&pool->active_op_cunt, LDG_MEM_POOL_OP_STEP);
         return ret;
     }
 
@@ -500,7 +502,7 @@ static uint32_t ldg_mem_pool_op_unlock(ldg_mem_pool_t *pool)
     uint32_t ret = 0;
 
     ret = ldg_mut_unlock(&pool->mut);
-    LDG_FETCH_SUB(pool->active_op_cunt, 1);
+    ldg_atomic_uint32_sub_get(&pool->active_op_cunt, LDG_MEM_POOL_OP_STEP);
 
     return ret;
 }
@@ -804,21 +806,21 @@ uint32_t ldg_mem_pool_destroy(ldg_mem_pool_t **pool)
 
     if (LDG_UNLIKELY(!pool || !*pool)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!LDG_CAS(&(*pool)->is_destroying, &expected, LDG_TRUTH_TRUE))) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(ldg_atomic_uint8_cas_is(&(*pool)->is_destroying, &expected, LDG_TRUTH_TRUE) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; }
 
-    LDG_SMP_MB();
+    ldg_fence_full();
 
-    while (LDG_RD_ONCE((*pool)->active_op_cunt) > 0)
+    while (ldg_atomic_uint32_ld_get(&(*pool)->active_op_cunt) > 0)
     {
         if (LDG_UNLIKELY(spin_cunt >= LDG_MEM_POOL_DESTROY_SPIN_MAX))
         {
             LDG_ERRLOG_ERR("mem: pool destroy abandoned; active ops outstanding");
-            LDG_WR_ONCE((*pool)->is_destroying, LDG_TRUTH_FALSE);
+            ldg_atomic_uint8_st_set(&(*pool)->is_destroying, LDG_TRUTH_FALSE);
             return LDG_ERR_BUSY;
         }
 
         spin_cunt++;
-        LDG_PAUSE;
+        ldg_cpu_spin();
     }
 
     buff = (*pool)->buff;

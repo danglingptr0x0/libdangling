@@ -91,9 +91,9 @@ LDG_EXPORT uint32_t ldg_sys_window_event_poll(void *window, ldg_sys_window_event
 LDG_EXPORT uint32_t ldg_sys_window_event_wait(void *window, uint64_t timeout);
 LDG_EXPORT uint32_t ldg_sys_window_event_handle_get(void *window, void **out);
 LDG_EXPORT uint32_t ldg_sys_window_cell_size_get(void *window, uint32_t *width, uint32_t *height);
-LDG_EXPORT uint32_t ldg_sys_window_text_draw(void *window, uint32_t pos_x, uint32_t pos_y, const uint8_t *text, uint32_t len, uint32_t fg, uint32_t bg);
+LDG_EXPORT uint32_t ldg_sys_window_txt_draw(void *window, uint32_t pos_x, uint32_t pos_y, const uint8_t *txt, uint32_t len, uint32_t fg, uint32_t bg);
 LDG_EXPORT uint32_t ldg_sys_window_rectangle_fill(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, uint32_t color);
-LDG_EXPORT uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, const uint8_t *pixels, uint32_t stride);
+LDG_EXPORT uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, const uint8_t *pxl, uint32_t stride);
 LDG_EXPORT uint32_t ldg_sys_window_present(void *window);
 
 #endif

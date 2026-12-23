@@ -29,7 +29,7 @@
 #define LDG_FNV1A_64_OFFSET 14695981039346656037ULL
 #define LDG_FNV1A_64_PRIME 1099511628211ULL
 
-LDG_EXPORT uint32_t ldg_str_rbrcpy(char *dst, const char *src, uint64_t abssize);
+LDG_EXPORT uint32_t ldg_str_rbrcpy(char *dst, const char *src, uint64_t dst_size);
 
 static inline uint8_t ldg_char_space_is(uint8_t character)
 {
@@ -136,7 +136,7 @@ LDG_EXPORT uint32_t ldg_str_alloc_cpy(const char *src, uint64_t max, char **out)
 LDG_EXPORT uint32_t ldg_str_concatenate(char *dst, const char *src, uint64_t cap);
 LDG_EXPORT uint32_t ldg_str_char_find(const char *str, char tgt, uint64_t max, uint64_t *out_idx);
 LDG_EXPORT uint32_t ldg_str_char_last_find(const char *str, char tgt, uint64_t max, uint64_t *out_idx);
-LDG_EXPORT uint32_t ldg_str_substring_find(const char *text, const char *pattern, uint64_t max, uint64_t *out_idx);
+LDG_EXPORT uint32_t ldg_str_substring_find(const char *txt, const char *pattern, uint64_t max, uint64_t *out_idx);
 LDG_EXPORT uint32_t ldg_str_cmp(const char *lhs, const char *rhs, uint64_t max, uint32_t *out);
 LDG_EXPORT uint32_t ldg_str_case_cmp(const char *lhs, const char *rhs, uint64_t max, uint32_t *out);
 LDG_EXPORT uint32_t ldg_str_tok_get(const char *str, const char *delimiter, uint64_t *cursor, uint64_t max, uint64_t *out_start, uint64_t *out_len);
@@ -144,12 +144,12 @@ LDG_EXPORT uint32_t ldg_str_tok_get(const char *str, const char *delimiter, uint
 LDG_EXPORT uint32_t ldg_byte_to_hex(byte_t val, char out[3]);
 LDG_EXPORT uint32_t ldg_dword_to_hex(dword_t val, char *buff);
 LDG_EXPORT uint32_t ldg_str_to_dec(const char *str, dword_t *out);
-LDG_EXPORT uint32_t ldg_hex_to_nipple(char c, byte_t *nipple);
+LDG_EXPORT uint32_t ldg_hex_to_nipple(char digit, byte_t *nipple);
 LDG_EXPORT uint32_t ldg_hex_to_dword(const char *str, dword_t *out);
 LDG_EXPORT uint32_t ldg_hex_to_bytes(const char *hex, byte_t *out, uint64_t max);
 LDG_EXPORT uint8_t ldg_hex_str_is(const char *str);
 LDG_EXPORT uint32_t ldg_str_base64_encode(const uint8_t *raw, uint64_t len, char *out, uint64_t cap, uint64_t *out_len);
-LDG_EXPORT uint32_t ldg_str_base64_decode(const char *text, uint64_t len, uint8_t *out, uint64_t cap, uint64_t *out_len);
+LDG_EXPORT uint32_t ldg_str_base64_decode(const char *txt, uint64_t len, uint8_t *out, uint64_t cap, uint64_t *out_len);
 LDG_EXPORT uint32_t ldg_hash_fnv1a_32_compute(const uint8_t *data, uint64_t len, uint32_t *out);
 LDG_EXPORT uint32_t ldg_hash_fnv1a_64_compute(const uint8_t *data, uint64_t len, uint64_t *out);
 

@@ -11,7 +11,7 @@
 #define LDG_GPU_BIND_MAX 16
 #define LDG_GPU_BATCH_MAX 1024
 
-#define LDG_GPU_FLAG_SPILL_ENABLE 0x01
+#define LDG_GPU_FLAG_SPILL_EN 0x01
 #define LDG_GPU_FLAG_VALIDATION 0x02
 
 #define LDG_GPU_MEM_DEV_LOCAL 0x01
@@ -152,7 +152,7 @@ LDG_EXPORT uint32_t ldg_gpu_fence_poll(void *vk, ldg_gpu_fence_t *fence, uint8_t
 LDG_EXPORT uint32_t ldg_gpu_fence_destroy(void *vk, ldg_gpu_fence_t *fence);
 
 LDG_EXPORT uint32_t ldg_gpu_mem_stats_get(void *vk, ldg_gpu_mem_stats_t *stats);
-LDG_EXPORT uint32_t ldg_gpu_spirv_file_load(const char *path, uint32_t **code, uint64_t *size);
+LDG_EXPORT uint32_t ldg_gpu_spirv_file_ld(const char *path, uint32_t **code, uint64_t *size);
 LDG_EXPORT void ldg_gpu_spirv_file_free(uint32_t *code);
 
 typedef struct ldg_gpu_surface
@@ -164,8 +164,8 @@ typedef struct ldg_gpu_surface
 typedef struct ldg_gpu_swapchain_desc
 {
     uint32_t surface_id;
-    uint32_t w;
-    uint32_t h;
+    uint32_t width;
+    uint32_t height;
     uint32_t preferred_img_cunt;
     uint32_t present_mode;
     uint32_t depth_fmt;
@@ -176,15 +176,15 @@ typedef struct ldg_gpu_swapchain
 {
     uint32_t id;
     uint32_t img_cunt;
-    uint32_t w;
-    uint32_t h;
+    uint32_t width;
+    uint32_t height;
 } ldg_gpu_swapchain_t;
 
 typedef struct ldg_gpu_renderpass_desc
 {
     uint32_t color_fmt;
     uint32_t depth_fmt;
-    uint8_t load_clear;
+    uint8_t ld_clear;
     uint8_t pudding[3];
 } ldg_gpu_renderpass_desc_t;
 

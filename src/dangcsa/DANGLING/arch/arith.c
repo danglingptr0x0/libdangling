@@ -53,24 +53,24 @@ static uint64_t limb_borrow_sub(uint64_t lhs, uint64_t rhs, uint64_t borrow_in, 
     return diff;
 }
 
-static void limb_wide_mul(uint64_t lhs, uint64_t rhs, uint64_t *lo, uint64_t *hi)
+static void limb_wide_mul(uint64_t lhs, uint64_t rhs, uint64_t *low, uint64_t *high)
 {
-    uint64_t lhs_lo = lhs & LDG_ARITH_HALF_MASK;
-    uint64_t lhs_hi = lhs >> LDG_ARITH_HALF_BITS;
-    uint64_t rhs_lo = rhs & LDG_ARITH_HALF_MASK;
-    uint64_t rhs_hi = rhs >> LDG_ARITH_HALF_BITS;
-    uint64_t part_ll = lhs_lo * rhs_lo;
-    uint64_t part_lh = lhs_lo * rhs_hi;
-    uint64_t part_hl = lhs_hi * rhs_lo;
-    uint64_t part_hh = lhs_hi * rhs_hi;
+    uint64_t lhs_low = lhs & LDG_ARITH_HALF_MASK;
+    uint64_t lhs_high = lhs >> LDG_ARITH_HALF_BITS;
+    uint64_t rhs_low = rhs & LDG_ARITH_HALF_MASK;
+    uint64_t rhs_high = rhs >> LDG_ARITH_HALF_BITS;
+    uint64_t part_ll = lhs_low * rhs_low;
+    uint64_t part_lh = lhs_low * rhs_high;
+    uint64_t part_hl = lhs_high * rhs_low;
+    uint64_t part_hh = lhs_high * rhs_high;
     uint64_t mid = 0;
     uint64_t mid_carry = 0;
 
     mid = (part_ll >> LDG_ARITH_HALF_BITS) + (part_lh & LDG_ARITH_HALF_MASK) + (part_hl & LDG_ARITH_HALF_MASK);
     mid_carry = mid >> LDG_ARITH_HALF_BITS;
 
-    *lo = (part_ll & LDG_ARITH_HALF_MASK) | (mid << LDG_ARITH_HALF_BITS);
-    *hi = part_hh + (part_lh >> LDG_ARITH_HALF_BITS) + (part_hl >> LDG_ARITH_HALF_BITS) + mid_carry;
+    *low = (part_ll & LDG_ARITH_HALF_MASK) | (mid << LDG_ARITH_HALF_BITS);
+    *high = part_hh + (part_lh >> LDG_ARITH_HALF_BITS) + (part_hl >> LDG_ARITH_HALF_BITS) + mid_carry;
 }
 
 static uint64_t wide_add(const uint64_t *lhs, const uint64_t *rhs, uint64_t *out, uint32_t cunt)
@@ -127,7 +127,7 @@ static void wide_zero(uint64_t *val, uint32_t cunt)
     for (idx = 0; idx < cunt; idx++) { val[idx] = 0; }
 }
 
-static void wide_copy(const uint64_t *src, uint64_t *dst, uint32_t cunt)
+static void wide_cpy(const uint64_t *src, uint64_t *dst, uint32_t cunt)
 {
     uint32_t idx = 0;
 
@@ -228,8 +228,8 @@ static void wide_shr(const uint64_t *val, uint32_t amt, uint64_t *out, uint32_t 
 static uint8_t wide_mul(const uint64_t *lhs, const uint64_t *rhs, uint64_t *out, uint32_t cunt)
 {
     uint64_t acc[LDG_ARITH_LIMB_CUNT_MAX * 2] = LDG_ARR_ZERO_INIT;
-    uint64_t lo = 0;
-    uint64_t hi = 0;
+    uint64_t low = 0;
+    uint64_t high = 0;
     uint64_t carry = 0;
     uint64_t carry_out = 0;
     uint32_t outer = 0;
@@ -242,10 +242,10 @@ static uint8_t wide_mul(const uint64_t *lhs, const uint64_t *rhs, uint64_t *out,
 
         for (inner = 0; inner < cunt; inner++)
         {
-            limb_wide_mul(lhs[outer], rhs[inner], &lo, &hi);
+            limb_wide_mul(lhs[outer], rhs[inner], &low, &high);
 
-            acc[outer + inner] = limb_carry_add(acc[outer + inner], lo, carry, &carry_out);
-            carry = hi + carry_out;
+            acc[outer + inner] = limb_carry_add(acc[outer + inner], low, carry, &carry_out);
+            carry = high + carry_out;
         }
 
         idx = outer + cunt;
@@ -257,20 +257,20 @@ static uint8_t wide_mul(const uint64_t *lhs, const uint64_t *rhs, uint64_t *out,
         }
     }
 
-    wide_copy(acc, out, cunt);
+    wide_cpy(acc, out, cunt);
 
     for (idx = cunt; idx < (cunt * 2); idx++) { if (acc[idx] != 0) { return LDG_TRUTH_TRUE; } }
 
     return LDG_TRUTH_FALSE;
 }
 
-static uint32_t wide_div_compute(const uint64_t *num, const uint64_t *den, uint64_t *quot, uint64_t *rem, uint32_t cunt)
+static uint32_t wide_div_compute(const uint64_t *num, const uint64_t *denominator, uint64_t *quot, uint64_t *rem, uint32_t cunt)
 {
     uint64_t work[LDG_ARITH_LIMB_CUNT_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t shifted[LDG_ARITH_LIMB_CUNT_MAX] = LDG_ARR_ZERO_INIT;
     uint32_t bit = 0;
 
-    if (LDG_UNLIKELY(wide_zero_is(den, cunt) == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(wide_zero_is(denominator, cunt) == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     wide_zero(quot, cunt);
     wide_zero(work, cunt);
@@ -281,19 +281,19 @@ static uint32_t wide_div_compute(const uint64_t *num, const uint64_t *den, uint6
         bit--;
 
         wide_shl(work, LDG_ARITH_STEP, shifted, cunt);
-        wide_copy(shifted, work, cunt);
+        wide_cpy(shifted, work, cunt);
 
         if (wide_bit_get(num, bit) == LDG_TRUTH_TRUE) { work[0] |= (uint64_t)LDG_ARITH_STEP; }
 
-        if (wide_cmp(work, den, cunt) != LDG_ARITH_ORD_LT)
+        if (wide_cmp(work, denominator, cunt) != LDG_ARITH_ORD_LT)
         {
-            wide_sub(work, den, shifted, cunt);
-            wide_copy(shifted, work, cunt);
+            wide_sub(work, denominator, shifted, cunt);
+            wide_cpy(shifted, work, cunt);
             wide_bit_set(quot, bit);
         }
     }
 
-    wide_copy(work, rem, cunt);
+    wide_cpy(work, rem, cunt);
 
     return LDG_ERR_AOK;
 }
@@ -499,8 +499,8 @@ uint32_t ldg_arith_uint128_to_uint256_mul(const ldg_uint128_t *lhs, const ldg_ui
 
     if (LDG_UNLIKELY(!lhs || !rhs || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    wide_copy(lhs->limb, wide_lhs.limb, LDG_ARITH_UINT128_LIMB_CUNT);
-    wide_copy(rhs->limb, wide_rhs.limb, LDG_ARITH_UINT128_LIMB_CUNT);
+    wide_cpy(lhs->limb, wide_lhs.limb, LDG_ARITH_UINT128_LIMB_CUNT);
+    wide_cpy(rhs->limb, wide_rhs.limb, LDG_ARITH_UINT128_LIMB_CUNT);
 
     wide_mul(wide_lhs.limb, wide_rhs.limb, out->limb, LDG_ARITH_UINT256_LIMB_CUNT);
 

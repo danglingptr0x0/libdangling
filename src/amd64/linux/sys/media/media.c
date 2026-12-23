@@ -17,7 +17,7 @@
 #define MEDIA_BUS "org.freedesktop.DBus"
 #define MEDIA_BUS_PATH "/org/freedesktop/DBus"
 #define MEDIA_PREFIX_LEN (sizeof(MEDIA_PREFIX) - LDG_STR_TERM_SIZE)
-#define MEDIA_CURRENT_CAP 1
+#define MEDIA_CURR_CAP 1
 
 typedef enum media_order
 {
@@ -36,7 +36,7 @@ typedef struct media_query
     uint32_t cap;
     uint32_t cunt;
     uint32_t end[MEDIA_ORDER_CUNT];
-    char owner[LDG_SYS_MEDIA_TEXT_MAX];
+    char owner[LDG_SYS_MEDIA_TXT_MAX];
     uint8_t can;
     uint8_t full;
     uint8_t pudding[6];
@@ -76,7 +76,7 @@ static uint32_t media_bus_res(int32_t status, const sd_bus_error *err)
 
 static uint32_t media_call(sd_bus *bus, const char *dst, const char *path, const char *interface, const char *member, const char *arg, sd_bus_message **out)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     sd_bus_message *req = 0x0;
     int32_t status = 0;
     uint32_t res = 0;
@@ -86,10 +86,10 @@ static uint32_t media_call(sd_bus *bus, const char *dst, const char *path, const
 
     if (status >= 0 && arg) { status = sd_bus_message_append(req, "s", arg); }
 
-    if (status >= 0) { status = sd_bus_call(bus, req, 0, &error, out); }
+    if (status >= 0) { status = sd_bus_call(bus, req, 0, &err, out); }
 
-    res = media_bus_res(status, &error);
-    sd_bus_error_free(&error);
+    res = media_bus_res(status, &err);
+    sd_bus_error_free(&err);
     sd_bus_message_unref(req);
     return res;
 }
@@ -239,7 +239,7 @@ uint32_t ldg_sys_media_info_get(ldg_sys_media_info_t *out)
     res = ldg_mem_zero(out, sizeof(*out));
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    res = ldg_sys_media_list(out, MEDIA_CURRENT_CAP, &cunt);
+    res = ldg_sys_media_list(out, MEDIA_CURR_CAP, &cunt);
     if (res != LDG_ERR_AOK && res != LDG_ERR_FULL) { return res; }
 
     return cunt ? LDG_ERR_AOK : LDG_ERR_NOT_FOUND;
@@ -248,16 +248,14 @@ uint32_t ldg_sys_media_info_get(ldg_sys_media_info_t *out)
 uint32_t ldg_sys_media_transport(const char *player, ldg_sys_media_op_t op)
 {
     ldg_sys_media_info_t info = LDG_STRUCT_ZERO_INIT;
-    media_query_t query = { .list = &info, .cap = MEDIA_CURRENT_CAP };
-    char name[LDG_SYS_MEDIA_TEXT_MAX] = MEDIA_PREFIX;
+    media_query_t query = { .list = &info, .cap = MEDIA_CURR_CAP };
+    char name[LDG_SYS_MEDIA_TXT_MAX] = MEDIA_PREFIX;
     const char *method = 0x0;
     sd_bus *bus = 0x0;
     uint32_t res = 0;
     uint8_t capability = 0;
 
-    if (LDG_UNLIKELY((uint32_t)op >= (uint32_t)LDG_SYS_MEDIA_OP_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
-
-    switch (op)
+    switch ((uint32_t)op)
     {
         case LDG_SYS_MEDIA_OP_PLAY:
         {
@@ -283,7 +281,7 @@ uint32_t ldg_sys_media_transport(const char *player, ldg_sys_media_op_t op)
             capability = LDG_SYS_MEDIA_CAN_PREV;
             break;
         }
-        case LDG_SYS_MEDIA_OP_CUNT: { return LDG_ERR_FUNC_ARG_INVALID;
+        default: { return LDG_ERR_FUNC_ARG_INVALID;
         }
     }
 

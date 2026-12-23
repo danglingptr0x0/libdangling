@@ -58,8 +58,8 @@ LDG_EXPORT uint32_t ldg_math_stat_svm_observe(ldg_math_stat_svm_t *svm, const do
     double predicted = 0.0;
     double err = 0.0;
     double loss = 0.0;
-    double norm_sq = 0.0;
-    double denom = 0.0;
+    double norm_square = 0.0;
+    double denominator = 0.0;
     double tau = 0.0;
     double sign = 0.0;
     uint32_t ret = 0;
@@ -73,7 +73,7 @@ LDG_EXPORT uint32_t ldg_math_stat_svm_observe(ldg_math_stat_svm_t *svm, const do
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     err = actual - predicted;
-    loss = __builtin_fabs(err) - svm->epsilon;
+    loss = ldg_math_absolute_get(err) - svm->epsilon;
 
     if (loss <= 0.0)
     {
@@ -81,11 +81,11 @@ LDG_EXPORT uint32_t ldg_math_stat_svm_observe(ldg_math_stat_svm_t *svm, const do
         return LDG_ERR_AOK;
     }
 
-    norm_sq = 1.0;
-    for (idx = 0; idx < svm->feat_cunt; idx++) { norm_sq += feat[idx] * feat[idx]; }
+    norm_square = 1.0;
+    for (idx = 0; idx < svm->feat_cunt; idx++) { norm_square += feat[idx] * feat[idx]; }
 
-    denom = norm_sq + 1.0 / (2.0 * svm->cost);
-    tau = loss / denom;
+    denominator = norm_square + 1.0 / (2.0 * svm->cost);
+    tau = loss / denominator;
 
     sign = (err > 0.0) ? 1.0 : -1.0;
 

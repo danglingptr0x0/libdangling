@@ -352,7 +352,7 @@ static uint32_t ppo_mask_row_ck(const uint8_t *mask, uint32_t dim)
     return LDG_ERR_AOK;
 }
 
-static uint32_t ppo_mask_arg_ck(const ldg_math_stat_ppo_t *ppo, const uint8_t *mask)
+static uint32_t ppo_mask_argument_ck(const ldg_math_stat_ppo_t *ppo, const uint8_t *mask)
 {
     if (!mask) { return LDG_ERR_AOK; }
 
@@ -455,7 +455,7 @@ static uint32_t ppo_logp_discrete_push(ldg_math_stat_ppo_t *ppo, uint32_t logits
 {
     uint32_t logp_all = 0;
     uint32_t prob = 0;
-    uint32_t prod = 0;
+    uint32_t product = 0;
     uint32_t row = 0;
     uint32_t ret = 0;
 
@@ -468,10 +468,10 @@ static uint32_t ppo_logp_discrete_push(ldg_math_stat_ppo_t *ppo, uint32_t logits
     ret = ldg_math_stat_autograd_exp_push(&ppo->graph, logp_all, &prob);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_mul_push(&ppo->graph, prob, logp_all, &prod);
+    ret = ldg_math_stat_autograd_mul_push(&ppo->graph, prob, logp_all, &product);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_row_sum_push(&ppo->graph, prod, &row);
+    ret = ldg_math_stat_autograd_row_sum_push(&ppo->graph, product, &row);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_math_stat_autograd_scale_push(&ppo->graph, row, PPO_UNIT_NEG, out_entropy);
@@ -483,7 +483,7 @@ static uint32_t ppo_logp_cont_push(ldg_math_stat_ppo_t *ppo, uint32_t mu, uint32
     uint32_t neg_log_std = 0;
     uint32_t diff = 0;
     uint32_t norm = 0;
-    uint32_t sq = 0;
+    uint32_t square = 0;
     uint32_t quad = 0;
     uint32_t scaled = 0;
     uint32_t log_std_sum = 0;
@@ -503,10 +503,10 @@ static uint32_t ppo_logp_cont_push(ldg_math_stat_ppo_t *ppo, uint32_t mu, uint32
     ret = ldg_math_stat_autograd_row_mul_push(&ppo->graph, diff, inv_scale, &norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_square_push(&ppo->graph, norm, &sq);
+    ret = ldg_math_stat_autograd_square_push(&ppo->graph, norm, &square);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_row_sum_push(&ppo->graph, sq, &quad);
+    ret = ldg_math_stat_autograd_row_sum_push(&ppo->graph, square, &quad);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_math_stat_autograd_scale_push(&ppo->graph, quad, PPO_GAUSS_QUAD_COEF, &scaled);
@@ -653,7 +653,7 @@ static uint32_t ppo_conf_ck(const ldg_math_stat_ppo_conf_t *conf)
     return LDG_ERR_AOK;
 }
 
-static uint32_t ppo_float_buff_alloc(uint64_t cunt, double **out)
+static uint32_t ppo_fp64_buff_alloc(uint64_t cunt, double **out)
 {
     void *ptr = 0x0;
     uint32_t ret = 0;
@@ -704,13 +704,13 @@ static uint32_t ppo_state_buff_alloc(ldg_math_stat_ppo_t *ppo)
     uint64_t body_len = state_len * (uint64_t)ppo->conf.body_cap;
     uint32_t ret = 0;
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->conf.step_cap * state_len, &ppo->state_buff);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->conf.step_cap * state_len, &ppo->state_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(body_len, &ppo->state_curr);
+    ret = ppo_fp64_buff_alloc(body_len, &ppo->state_curr);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ppo_float_buff_alloc(body_len, &ppo->state_pend);
+    return ppo_fp64_buff_alloc(body_len, &ppo->state_pend);
 }
 
 static uint32_t ppo_sil_buff_alloc(ldg_math_stat_ppo_t *ppo)
@@ -718,25 +718,25 @@ static uint32_t ppo_sil_buff_alloc(ldg_math_stat_ppo_t *ppo)
     uint64_t row_cunt = (uint64_t)ppo->conf.sil_seg_cap * (uint64_t)ppo->conf.seg_cap;
     uint32_t ret = 0;
 
-    ret = ppo_float_buff_alloc(row_cunt * (uint64_t)ppo->conf.obs_dim, &ppo->sil_obs);
+    ret = ppo_fp64_buff_alloc(row_cunt * (uint64_t)ppo->conf.obs_dim, &ppo->sil_obs);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
     {
-        ret = ppo_float_buff_alloc(row_cunt * (uint64_t)ppo->conf.critic_obs_dim, &ppo->sil_critic_obs);
+        ret = ppo_fp64_buff_alloc(row_cunt * (uint64_t)ppo->conf.critic_obs_dim, &ppo->sil_critic_obs);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    ret = ppo_float_buff_alloc(row_cunt * (uint64_t)ppo_action_width_get(ppo), &ppo->sil_action);
+    ret = ppo_fp64_buff_alloc(row_cunt * (uint64_t)ppo_action_width_get(ppo), &ppo->sil_action);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(row_cunt, &ppo->sil_tgt);
+    ret = ppo_fp64_buff_alloc(row_cunt, &ppo->sil_tgt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->conf.sil_seg_cap, &ppo->sil_prio);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->conf.sil_seg_cap, &ppo->sil_prio);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->conf.step_cap, &ppo->sil_step_buff);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->conf.step_cap, &ppo->sil_step_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo_mask_is(ppo) == LDG_TRUTH_TRUE)
@@ -750,7 +750,7 @@ static uint32_t ppo_sil_buff_alloc(ldg_math_stat_ppo_t *ppo)
 
     if (ppo_recur_is(ppo) != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-    return ppo_float_buff_alloc((uint64_t)ppo->conf.sil_seg_cap * (uint64_t)ppo_state_len_get(ppo), &ppo->sil_state);
+    return ppo_fp64_buff_alloc((uint64_t)ppo->conf.sil_seg_cap * (uint64_t)ppo_state_len_get(ppo), &ppo->sil_state);
 }
 
 static uint8_t ppo_act_is(const ldg_math_stat_ppo_t *ppo)
@@ -823,19 +823,19 @@ static uint32_t ppo_demo_buff_alloc(ldg_math_stat_ppo_t *ppo)
     uint64_t row_cunt = (uint64_t)ppo->conf.demo_seg_cap * (uint64_t)ppo->conf.seg_cap;
     uint32_t ret = 0;
 
-    ret = ppo_float_buff_alloc(row_cunt * (uint64_t)ppo->conf.obs_dim, &ppo->demo_obs);
+    ret = ppo_fp64_buff_alloc(row_cunt * (uint64_t)ppo->conf.obs_dim, &ppo->demo_obs);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
     {
-        ret = ppo_float_buff_alloc(row_cunt * (uint64_t)ppo->conf.critic_obs_dim, &ppo->demo_critic_obs);
+        ret = ppo_fp64_buff_alloc(row_cunt * (uint64_t)ppo->conf.critic_obs_dim, &ppo->demo_critic_obs);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    ret = ppo_float_buff_alloc(row_cunt * (uint64_t)ppo_action_width_get(ppo), &ppo->demo_action);
+    ret = ppo_fp64_buff_alloc(row_cunt * (uint64_t)ppo_action_width_get(ppo), &ppo->demo_action);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(row_cunt, &ppo->demo_weight);
+    ret = ppo_fp64_buff_alloc(row_cunt, &ppo->demo_weight);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo_mask_is(ppo) == LDG_TRUTH_TRUE)
@@ -856,40 +856,40 @@ static uint32_t ppo_buff_alloc(ldg_math_stat_ppo_t *ppo)
     uint64_t batch_len = 0;
     uint32_t ret = 0;
 
-    ret = ppo_float_buff_alloc(step_cap * (uint64_t)ppo->conf.obs_dim, &ppo->obs_buff);
+    ret = ppo_fp64_buff_alloc(step_cap * (uint64_t)ppo->conf.obs_dim, &ppo->obs_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
     {
-        ret = ppo_float_buff_alloc(step_cap * (uint64_t)ppo->conf.critic_obs_dim, &ppo->critic_obs_buff);
+        ret = ppo_fp64_buff_alloc(step_cap * (uint64_t)ppo->conf.critic_obs_dim, &ppo->critic_obs_buff);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    ret = ppo_float_buff_alloc(step_cap * width, &ppo->action_buff);
+    ret = ppo_fp64_buff_alloc(step_cap * width, &ppo->action_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(step_cap, &ppo->logp_buff);
+    ret = ppo_fp64_buff_alloc(step_cap, &ppo->logp_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(step_cap, &ppo->val_buff);
+    ret = ppo_fp64_buff_alloc(step_cap, &ppo->val_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(step_cap, &ppo->reward_buff);
+    ret = ppo_fp64_buff_alloc(step_cap, &ppo->reward_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(step_cap, &ppo->adv_buff);
+    ret = ppo_fp64_buff_alloc(step_cap, &ppo->adv_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(step_cap, &ppo->tgt_buff);
+    ret = ppo_fp64_buff_alloc(step_cap, &ppo->tgt_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(step_cap, &ppo->bootstrap_buff);
+    ret = ppo_fp64_buff_alloc(step_cap, &ppo->bootstrap_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->conf.body_cap, &ppo->body_carry);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->conf.body_cap, &ppo->body_carry);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->conf.body_cap, &ppo->body_next);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->conf.body_cap, &ppo->body_next);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ppo_idx_buff_alloc(step_cap, &ppo->idx_buff);
@@ -929,7 +929,7 @@ static uint32_t ppo_buff_alloc(ldg_math_stat_ppo_t *ppo)
 
     batch_len = (batch * ((uint64_t)ppo->conf.obs_dim + width + (uint64_t)PPO_BUFF_LANE_CUNT)) + (uint64_t)ppo_critic_lane_len_get(ppo) + (uint64_t)ppo_state_lane_len_get(ppo) + (uint64_t)ppo_sample_len_get(ppo);
 
-    ret = ppo_float_buff_alloc(batch_len, &ppo->batch_buff);
+    ret = ppo_fp64_buff_alloc(batch_len, &ppo->batch_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo_recur_is(ppo) == LDG_TRUTH_TRUE)
@@ -946,7 +946,7 @@ static uint32_t ppo_buff_alloc(ldg_math_stat_ppo_t *ppo)
 
     if (ppo_act_is(ppo) == LDG_TRUTH_TRUE)
     {
-        ret = ppo_float_buff_alloc((uint64_t)(ppo_act_net_len_get(ppo, PPO_NET_ACTOR) + ppo_act_net_len_get(ppo, PPO_NET_CRITIC) + ppo_act_attn_len_get(ppo, PPO_NET_ACTOR) + ppo_act_attn_len_get(ppo, PPO_NET_CRITIC)), &ppo->act_buff);
+        ret = ppo_fp64_buff_alloc((uint64_t)(ppo_act_net_len_get(ppo, PPO_NET_ACTOR) + ppo_act_net_len_get(ppo, PPO_NET_CRITIC) + ppo_act_attn_len_get(ppo, PPO_NET_ACTOR) + ppo_act_attn_len_get(ppo, PPO_NET_CRITIC)), &ppo->act_buff);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -1087,10 +1087,10 @@ static uint32_t ppo_snapshot_alloc(ldg_math_stat_ppo_t *ppo)
 
     if (cap == 0) { return LDG_ERR_AOK; }
 
-    ret = ppo_float_buff_alloc(cap * (uint64_t)ppo->actor.param_elem_cunt, &ppo->snapshot);
+    ret = ppo_fp64_buff_alloc(cap * (uint64_t)ppo->actor.param_elem_cunt, &ppo->snapshot);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc(cap, &ppo->snapshot_quality);
+    ret = ppo_fp64_buff_alloc(cap, &ppo->snapshot_quality);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_mem_alloc(cap * (uint64_t)sizeof(uint64_t), &ptr);
@@ -1101,7 +1101,7 @@ static uint32_t ppo_snapshot_alloc(ldg_math_stat_ppo_t *ppo)
     return ldg_mem_zero(ptr, cap * (uint64_t)sizeof(uint64_t));
 }
 
-static uint32_t ppo_opponent_layer_copy(ldg_math_stat_ppo_t *ppo, ldg_math_stat_ppo_opponent_t *opp)
+static uint32_t ppo_opponent_layer_cpy(ldg_math_stat_ppo_t *ppo, ldg_math_stat_ppo_opponent_t *opp)
 {
     const ldg_math_stat_layer_t *layer = 0x0;
     uint32_t layer_idx = 0;
@@ -1164,7 +1164,7 @@ static uint32_t ppo_opponent_build(ldg_math_stat_ppo_t *ppo, uint32_t opponent)
     ret = ldg_math_stat_model_init(&opp->model, &model_conf, &opp->graph, ppo->rng_cb, ppo->rng_ctx);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_opponent_layer_copy(ppo, opp);
+    ret = ppo_opponent_layer_cpy(ppo, opp);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     while (idx < ppo->actor.param_cunt)
@@ -1199,7 +1199,7 @@ static uint32_t ppo_opponent_build(ldg_math_stat_ppo_t *ppo, uint32_t opponent)
 
     if (opp->model.state_len == 0) { return LDG_ERR_AOK; }
 
-    return ppo_float_buff_alloc((uint64_t)ppo->conf.opponent_body_cap * (uint64_t)opp->model.state_len, &opp->state);
+    return ppo_fp64_buff_alloc((uint64_t)ppo->conf.opponent_body_cap * (uint64_t)opp->model.state_len, &opp->state);
 }
 
 static uint32_t ppo_model_shape_ck(const ldg_math_stat_ppo_t *ppo)
@@ -1300,10 +1300,10 @@ uint32_t ldg_math_stat_ppo_build(ldg_math_stat_ppo_t *ppo)
         opponent++;
     }
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->param_cunt, &ppo->adam_mean);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->param_cunt, &ppo->adam_mean);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_float_buff_alloc((uint64_t)ppo->param_cunt, &ppo->adam_var);
+    ret = ppo_fp64_buff_alloc((uint64_t)ppo->param_cunt, &ppo->adam_var);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ppo_frozen_alloc(ppo);
@@ -1463,19 +1463,7 @@ static uint32_t ppo_body_ck(const ldg_math_stat_ppo_t *ppo, uint32_t body)
     return LDG_ERR_AOK;
 }
 
-static void ppo_float_to_double_cpy(const double *src, double *dst, uintptr_t cunt)
-{
-    const double *end = src + cunt;
-
-    while (src < end)
-    {
-        *dst = (double)*src;
-        src++;
-        dst++;
-    }
-}
-
-static void ppo_double_to_float_cpy(const double *src, double *dst, uintptr_t cunt)
+static void ppo_fp64_cpy(const double *src, double *dst, uintptr_t cunt)
 {
     const double *end = src + cunt;
 
@@ -1525,7 +1513,7 @@ uint32_t ldg_math_stat_ppo_state_get(const ldg_math_stat_ppo_t *ppo, uint32_t bo
 
     if (LDG_UNLIKELY(dst_cap < (uint64_t)state_len)) { return LDG_ERR_BOUNDS; }
 
-    ppo_float_to_double_cpy(ppo_state_body_get(ppo, ppo->state_curr, body), dst, state_len);
+    ppo_fp64_cpy(ppo_state_body_get(ppo, ppo->state_curr, body), dst, state_len);
 
     *out_cunt = (uint64_t)state_len;
 
@@ -1545,7 +1533,7 @@ uint32_t ldg_math_stat_ppo_state_set(ldg_math_stat_ppo_t *ppo, uint32_t body, co
 
     if (LDG_UNLIKELY(cunt != (uint64_t)ppo_state_len_get(ppo))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ppo_double_to_float_cpy(src, ppo_state_body_get(ppo, ppo->state_curr, body), ppo_state_len_get(ppo));
+    ppo_fp64_cpy(src, ppo_state_body_get(ppo, ppo->state_curr, body), ppo_state_len_get(ppo));
 
     return LDG_ERR_AOK;
 }
@@ -1625,7 +1613,7 @@ uint32_t ldg_math_stat_ppo_reinit(ldg_math_stat_ppo_t *ppo)
 
     ppo->adam_step = 0;
     ppo->norm_mean = PPO_ZERO_SEED;
-    ppo->norm_sq = PPO_ZERO_SEED;
+    ppo->norm_square = PPO_ZERO_SEED;
     ppo->norm_cunt = 0;
     ppo->sil_cunt = 0;
     ppo->demo_cunt = 0;
@@ -1681,12 +1669,12 @@ uint32_t ldg_math_stat_ppo_entropy_set(ldg_math_stat_ppo_t *ppo, double entropy_
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_stat_ppo_norm_get(const ldg_math_stat_ppo_t *ppo, double *out_mean, double *out_sq, uint64_t *out_cunt)
+uint32_t ldg_math_stat_ppo_norm_get(const ldg_math_stat_ppo_t *ppo, double *out_mean, double *out_square, uint64_t *out_cunt)
 {
-    if (LDG_UNLIKELY(!ppo || !out_mean || !out_sq || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!ppo || !out_mean || !out_square || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_mean = 0.0;
-    *out_sq = 0.0;
+    *out_square = 0.0;
     *out_cunt = 0;
 
     if (LDG_UNLIKELY(ppo->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
@@ -1694,13 +1682,13 @@ uint32_t ldg_math_stat_ppo_norm_get(const ldg_math_stat_ppo_t *ppo, double *out_
     if (LDG_UNLIKELY(ppo_norm_is(ppo) != LDG_TRUTH_TRUE)) { return LDG_ERR_UNSUPPORTED; }
 
     *out_mean = ppo->norm_mean;
-    *out_sq = ppo->norm_sq;
+    *out_square = ppo->norm_square;
     *out_cunt = ppo->norm_cunt;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_stat_ppo_norm_set(ldg_math_stat_ppo_t *ppo, double mean, double sq, uint64_t cunt)
+uint32_t ldg_math_stat_ppo_norm_set(ldg_math_stat_ppo_t *ppo, double mean, double square, uint64_t cunt)
 {
     if (LDG_UNLIKELY(!ppo)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -1708,10 +1696,10 @@ uint32_t ldg_math_stat_ppo_norm_set(ldg_math_stat_ppo_t *ppo, double mean, doubl
 
     if (LDG_UNLIKELY(ppo_norm_is(ppo) != LDG_TRUTH_TRUE)) { return LDG_ERR_UNSUPPORTED; }
 
-    if (LDG_UNLIKELY(sq < (mean * mean))) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(square < (mean * mean))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ppo->norm_mean = mean;
-    ppo->norm_sq = sq;
+    ppo->norm_square = square;
     ppo->norm_cunt = cunt;
 
     return LDG_ERR_AOK;
@@ -1730,7 +1718,7 @@ static void ppo_norm_stat_get(const ldg_math_stat_ppo_t *ppo, double *out_mean, 
 
     corr = PPO_UNIT_POS - ldg_math_pwr_get(ppo->conf.norm_decay, (double)ppo->norm_cunt);
     mean = ppo->norm_mean / corr;
-    var = (ppo->norm_sq / corr) - (mean * mean);
+    var = (ppo->norm_square / corr) - (mean * mean);
     if (var < PPO_NORM_EPS) { var = PPO_NORM_EPS; }
 
     *out_mean = (double)mean;
@@ -1772,7 +1760,7 @@ static void ppo_norm_update(ldg_math_stat_ppo_t *ppo)
     {
         sample = ppo->tgt_buff[idx];
         ppo->norm_mean = (decay * ppo->norm_mean) + (rest * sample);
-        ppo->norm_sq = (decay * ppo->norm_sq) + (rest * sample * sample);
+        ppo->norm_square = (decay * ppo->norm_square) + (rest * sample * sample);
         ppo->norm_cunt++;
         idx++;
     }
@@ -1863,7 +1851,7 @@ uint32_t ldg_math_stat_ppo_params_get(const ldg_math_stat_ppo_t *ppo, double *ds
 
     if (LDG_UNLIKELY(dst_cap < (uint64_t)ppo->param_cunt)) { return LDG_ERR_BOUNDS; }
 
-    ppo_float_to_double_cpy(ppo->graph.val, dst, ppo->param_cunt);
+    ppo_fp64_cpy(ppo->graph.val, dst, ppo->param_cunt);
 
     *out_cunt = (uint64_t)ppo->param_cunt;
 
@@ -1878,7 +1866,7 @@ uint32_t ldg_math_stat_ppo_params_set(ldg_math_stat_ppo_t *ppo, const double *sr
 
     if (LDG_UNLIKELY(cunt != (uint64_t)ppo->param_cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ppo_double_to_float_cpy(src, ppo->graph.val, ppo->param_cunt);
+    ppo_fp64_cpy(src, ppo->graph.val, ppo->param_cunt);
 
     return LDG_ERR_AOK;
 }
@@ -1894,8 +1882,8 @@ uint32_t ldg_math_stat_ppo_adam_get(const ldg_math_stat_ppo_t *ppo, double *dst_
 
     if (LDG_UNLIKELY(dst_cap < (uint64_t)ppo->param_cunt)) { return LDG_ERR_BOUNDS; }
 
-    ppo_float_to_double_cpy(ppo->adam_mean, dst_mean, ppo->param_cunt);
-    ppo_float_to_double_cpy(ppo->adam_var, dst_var, ppo->param_cunt);
+    ppo_fp64_cpy(ppo->adam_mean, dst_mean, ppo->param_cunt);
+    ppo_fp64_cpy(ppo->adam_var, dst_var, ppo->param_cunt);
 
     *out_cunt = (uint64_t)ppo->param_cunt;
     *out_step = ppo->adam_step;
@@ -1911,8 +1899,8 @@ uint32_t ldg_math_stat_ppo_adam_set(ldg_math_stat_ppo_t *ppo, const double *src_
 
     if (LDG_UNLIKELY(cunt != (uint64_t)ppo->param_cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ppo_double_to_float_cpy(src_mean, ppo->adam_mean, ppo->param_cunt);
-    ppo_double_to_float_cpy(src_var, ppo->adam_var, ppo->param_cunt);
+    ppo_fp64_cpy(src_mean, ppo->adam_mean, ppo->param_cunt);
+    ppo_fp64_cpy(src_var, ppo->adam_var, ppo->param_cunt);
 
     ppo->adam_step = step;
 
@@ -2203,7 +2191,7 @@ uint32_t ldg_math_stat_ppo_snapshot_get(const ldg_math_stat_ppo_t *ppo, double *
     {
         dst[PPO_SNAPSHOT_ENTRY_TAG] = (double)ppo->snapshot_tag[slot];
         dst[PPO_SNAPSHOT_ENTRY_QUALITY] = (double)ppo->snapshot_quality[slot];
-        ppo_float_to_double_cpy(ppo_snapshot_slot_get(ppo, slot), dst + PPO_SNAPSHOT_ENTRY_HDR_CUNT, ppo_snapshot_len_get(ppo));
+        ppo_fp64_cpy(ppo_snapshot_slot_get(ppo, slot), dst + PPO_SNAPSHOT_ENTRY_HDR_CUNT, ppo_snapshot_len_get(ppo));
         dst = dst + entry_len;
         slot++;
     }
@@ -2249,7 +2237,7 @@ uint32_t ldg_math_stat_ppo_snapshot_set(ldg_math_stat_ppo_t *ppo, const double *
 
         ppo->snapshot_tag[slot] = (uint64_t)src[PPO_SNAPSHOT_ENTRY_TAG];
         ppo->snapshot_quality[slot] = (double)src[PPO_SNAPSHOT_ENTRY_QUALITY];
-        ppo_double_to_float_cpy(src + PPO_SNAPSHOT_ENTRY_HDR_CUNT, ppo_snapshot_slot_get(ppo, slot), ppo_snapshot_len_get(ppo));
+        ppo_fp64_cpy(src + PPO_SNAPSHOT_ENTRY_HDR_CUNT, ppo_snapshot_slot_get(ppo, slot), ppo_snapshot_len_get(ppo));
         src = src + entry_len;
         slot++;
     }
@@ -2403,7 +2391,7 @@ uint32_t ldg_math_stat_ppo_opponent_action_sel(ldg_math_stat_ppo_t *ppo, uint32_
 
     if (LDG_UNLIKELY(opp->ld_is != LDG_TRUTH_TRUE)) { return LDG_ERR_EMPTY; }
 
-    ret = ppo_mask_arg_ck(ppo, action_mask);
+    ret = ppo_mask_argument_ck(ppo, action_mask);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_math_stat_autograd_tape_rst(&opp->graph);
@@ -2491,7 +2479,7 @@ uint32_t ldg_math_stat_ppo_opponent_res_report(ldg_math_stat_ppo_t *ppo, uint32_
     return LDG_ERR_AOK;
 }
 
-static uint32_t ppo_critic_arg_ck(const ldg_math_stat_ppo_t *ppo, const double *critic_obs)
+static uint32_t ppo_critic_argument_ck(const ldg_math_stat_ppo_t *ppo, const double *critic_obs)
 {
     if (ppo_split_is(ppo) != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
@@ -2546,10 +2534,10 @@ uint32_t ldg_math_stat_ppo_action_sel(ldg_math_stat_ppo_t *ppo, uint32_t body, c
     ret = ppo_body_ck(ppo, body);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_critic_arg_ck(ppo, critic_obs);
+    ret = ppo_critic_argument_ck(ppo, critic_obs);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_mask_arg_ck(ppo, action_mask);
+    ret = ppo_mask_argument_ck(ppo, action_mask);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_math_stat_autograd_tape_rst(&ppo->graph);
@@ -2673,7 +2661,7 @@ uint32_t ldg_math_stat_ppo_act_get(const ldg_math_stat_ppo_t *ppo, uint32_t body
 
     if (LDG_UNLIKELY(dst_cap < (uint64_t)width)) { return LDG_ERR_BOUNDS; }
 
-    ppo_float_to_double_cpy(src, dst, width);
+    ppo_fp64_cpy(src, dst, width);
 
     *out_cunt = (uint64_t)width;
 
@@ -2700,7 +2688,7 @@ uint32_t ldg_math_stat_ppo_attn_get(const ldg_math_stat_ppo_t *ppo, uint32_t bod
 
     if (LDG_UNLIKELY(dst_cap < (uint64_t)width)) { return LDG_ERR_BOUNDS; }
 
-    ppo_float_to_double_cpy(ppo_act_attn_get(ppo, net), dst, width);
+    ppo_fp64_cpy(ppo_act_attn_get(ppo, net), dst, width);
 
     *out_cunt = (uint64_t)width;
 
@@ -2746,10 +2734,10 @@ uint32_t ldg_math_stat_ppo_observe(ldg_math_stat_ppo_t *ppo, uint32_t body, cons
     ret = ppo_body_ck(ppo, body);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_critic_arg_ck(ppo, critic_obs);
+    ret = ppo_critic_argument_ck(ppo, critic_obs);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_mask_arg_ck(ppo, action_mask);
+    ret = ppo_mask_argument_ck(ppo, action_mask);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(ppo->step_cunt >= ppo->conf.step_cap)) { return LDG_ERR_FULL; }
@@ -3125,15 +3113,15 @@ static uint32_t ppo_surr_push(ldg_math_stat_ppo_t *ppo, uint32_t logp, uint32_t 
     return ldg_math_stat_autograd_min_push(&ppo->graph, surr_raw, surr_clip, out_pick);
 }
 
-static uint32_t ppo_val_sq_push(ldg_math_stat_ppo_t *ppo, uint32_t val_node, uint32_t tgt_node, uint32_t *out)
+static uint32_t ppo_val_square_push(ldg_math_stat_ppo_t *ppo, uint32_t val_node, uint32_t tgt_node, uint32_t *out)
 {
-    uint32_t val_diff = 0;
+    uint32_t val_difference = 0;
     uint32_t ret = 0;
 
-    ret = ldg_math_stat_autograd_sub_push(&ppo->graph, val_node, tgt_node, &val_diff);
+    ret = ldg_math_stat_autograd_sub_push(&ppo->graph, val_node, tgt_node, &val_difference);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ldg_math_stat_autograd_square_push(&ppo->graph, val_diff, out);
+    return ldg_math_stat_autograd_square_push(&ppo->graph, val_difference, out);
 }
 
 static uint32_t ppo_step_finish(ldg_math_stat_ppo_t *ppo, uint32_t total, uint32_t obj, uint32_t val_loss, uint32_t entropy, uint32_t ratio, uint32_t cunt, const double *mask, uint8_t diag_is, ldg_math_stat_ppo_report_t *acc)
@@ -3193,7 +3181,7 @@ static uint32_t ppo_step_finish(ldg_math_stat_ppo_t *ppo, uint32_t total, uint32
         if (!mask || mask[idx] == PPO_MASK_ON)
         {
             gap = ratio_lane[idx] - PPO_UNIT_POS;
-            if (ldg_math_abs_get(gap) > ppo->conf.clip) { clip_cunt++; }
+            if (ldg_math_absolute_get(gap) > ppo->conf.clip) { clip_cunt++; }
 
             kl_cum = kl_cum + (gap - ldg_math_log_get(ratio_lane[idx]));
             valid++;
@@ -3224,7 +3212,7 @@ static uint32_t ppo_minibatch_run(ldg_math_stat_ppo_t *ppo, uint32_t cunt, ldg_m
     uint32_t pick = 0;
     uint32_t obj = 0;
     uint32_t val_node = 0;
-    uint32_t val_sq = 0;
+    uint32_t val_square = 0;
     uint32_t val_loss = 0;
     uint32_t total = 0;
     uint32_t ret = 0;
@@ -3262,10 +3250,10 @@ static uint32_t ppo_minibatch_run(ldg_math_stat_ppo_t *ppo, uint32_t cunt, ldg_m
     ret = ldg_math_stat_model_forward(&ppo->critic, ppo_lane_get(ppo, PPO_LANE_CRITIC_OBS), cunt, &val_node);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_val_sq_push(ppo, val_node, tgt_node, &val_sq);
+    ret = ppo_val_square_push(ppo, val_node, tgt_node, &val_square);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_mean_push(&ppo->graph, val_sq, &val_loss);
+    ret = ldg_math_stat_autograd_mean_push(&ppo->graph, val_square, &val_loss);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ppo_loss_push(ppo, obj, val_loss, entropy, &total);
@@ -3524,7 +3512,7 @@ static uint32_t ppo_recur_step_push(ldg_math_stat_ppo_t *ppo, uint32_t step, uin
     uint32_t row_ent = 0;
     uint32_t pick = 0;
     uint32_t val_node = 0;
-    uint32_t val_sq = 0;
+    uint32_t val_square = 0;
     uint32_t step_obj = 0;
     uint32_t step_val = 0;
     uint32_t ret = 0;
@@ -3553,10 +3541,10 @@ static uint32_t ppo_recur_step_push(ldg_math_stat_ppo_t *ppo, uint32_t step, uin
     ret = ldg_math_stat_model_forward(&ppo->critic, leaf.critic_obs, seg_in_batch, &val_node);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_val_sq_push(ppo, val_node, leaf.tgt_node, &val_sq);
+    ret = ppo_val_square_push(ppo, val_node, leaf.tgt_node, &val_square);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_masked_mean_push(ppo, val_sq, leaf.mask_node, &step_val);
+    ret = ppo_masked_mean_push(ppo, val_square, leaf.mask_node, &step_val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ppo_cum_push(ppo, cum->val, step_val, &cum->val);
@@ -3971,7 +3959,7 @@ static uint32_t ppo_sil_loss_push(ldg_math_stat_ppo_t *ppo, uint32_t logp, uint3
     uint32_t term = 0;
     uint32_t diff = 0;
     uint32_t pos = 0;
-    uint32_t sq = 0;
+    uint32_t square = 0;
     uint32_t half = 0;
     uint32_t ret = 0;
 
@@ -3987,10 +3975,10 @@ static uint32_t ppo_sil_loss_push(ldg_math_stat_ppo_t *ppo, uint32_t logp, uint3
     ret = ldg_math_stat_autograd_relu_push(&ppo->graph, diff, &pos);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_square_push(&ppo->graph, pos, &sq);
+    ret = ldg_math_stat_autograd_square_push(&ppo->graph, pos, &square);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_stat_autograd_scale_push(&ppo->graph, sq, PPO_SIL_VAL_HALF, &half);
+    ret = ldg_math_stat_autograd_scale_push(&ppo->graph, square, PPO_SIL_VAL_HALF, &half);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ppo_masked_mean_push(ppo, half, mask_node, out_val);
@@ -4258,23 +4246,23 @@ uint32_t ldg_math_stat_ppo_sil_get(const ldg_math_stat_ppo_t *ppo, double *dst, 
 
         if (state_len > 0)
         {
-            ppo_float_to_double_cpy(ppo_sil_state_get(ppo, slot), curr, state_len);
+            ppo_fp64_cpy(ppo_sil_state_get(ppo, slot), curr, state_len);
             curr = curr + state_len;
         }
 
-        ppo_float_to_double_cpy(ppo->sil_obs + (base * (uintptr_t)ppo->conf.obs_dim), curr, seg_cap * (uintptr_t)ppo->conf.obs_dim);
+        ppo_fp64_cpy(ppo->sil_obs + (base * (uintptr_t)ppo->conf.obs_dim), curr, seg_cap * (uintptr_t)ppo->conf.obs_dim);
         curr = curr + (seg_cap * (uintptr_t)ppo->conf.obs_dim);
 
         if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
         {
-            ppo_float_to_double_cpy(ppo->sil_critic_obs + (base * critic_dim), curr, seg_cap * critic_dim);
+            ppo_fp64_cpy(ppo->sil_critic_obs + (base * critic_dim), curr, seg_cap * critic_dim);
             curr = curr + (seg_cap * critic_dim);
         }
 
-        ppo_float_to_double_cpy(ppo->sil_action + (base * width), curr, seg_cap * width);
+        ppo_fp64_cpy(ppo->sil_action + (base * width), curr, seg_cap * width);
         curr = curr + (seg_cap * width);
 
-        ppo_float_to_double_cpy(ppo->sil_tgt + base, curr, seg_cap);
+        ppo_fp64_cpy(ppo->sil_tgt + base, curr, seg_cap);
         curr = curr + seg_cap;
 
         if (ppo_mask_is(ppo) == LDG_TRUTH_TRUE)
@@ -4344,23 +4332,23 @@ uint32_t ldg_math_stat_ppo_sil_set(ldg_math_stat_ppo_t *ppo, const double *src, 
 
         if (state_len > 0)
         {
-            ppo_double_to_float_cpy(curr, ppo_sil_state_get(ppo, slot), state_len);
+            ppo_fp64_cpy(curr, ppo_sil_state_get(ppo, slot), state_len);
             curr = curr + state_len;
         }
 
-        ppo_double_to_float_cpy(curr, ppo->sil_obs + (base * (uintptr_t)ppo->conf.obs_dim), seg_cap * (uintptr_t)ppo->conf.obs_dim);
+        ppo_fp64_cpy(curr, ppo->sil_obs + (base * (uintptr_t)ppo->conf.obs_dim), seg_cap * (uintptr_t)ppo->conf.obs_dim);
         curr = curr + (seg_cap * (uintptr_t)ppo->conf.obs_dim);
 
         if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
         {
-            ppo_double_to_float_cpy(curr, ppo->sil_critic_obs + (base * critic_dim), seg_cap * critic_dim);
+            ppo_fp64_cpy(curr, ppo->sil_critic_obs + (base * critic_dim), seg_cap * critic_dim);
             curr = curr + (seg_cap * critic_dim);
         }
 
-        ppo_double_to_float_cpy(curr, ppo->sil_action + (base * width), seg_cap * width);
+        ppo_fp64_cpy(curr, ppo->sil_action + (base * width), seg_cap * width);
         curr = curr + (seg_cap * width);
 
-        ppo_double_to_float_cpy(curr, ppo->sil_tgt + base, seg_cap);
+        ppo_fp64_cpy(curr, ppo->sil_tgt + base, seg_cap);
         curr = curr + seg_cap;
 
         if (ppo_mask_is(ppo) == LDG_TRUTH_TRUE)
@@ -4431,10 +4419,10 @@ uint32_t ldg_math_stat_ppo_demo_add(ldg_math_stat_ppo_t *ppo, const double *obs,
 
     if (LDG_UNLIKELY(ppo_demo_is(ppo) != LDG_TRUTH_TRUE)) { return LDG_ERR_UNSUPPORTED; }
 
-    ret = ppo_critic_arg_ck(ppo, critic_obs);
+    ret = ppo_critic_argument_ck(ppo, critic_obs);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ppo_mask_arg_ck(ppo, action_mask);
+    ret = ppo_mask_argument_ck(ppo, action_mask);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ppo->demo_open == UINT32_MAX)
@@ -4772,19 +4760,19 @@ uint32_t ldg_math_stat_ppo_demo_get(const ldg_math_stat_ppo_t *ppo, double *dst,
         *curr = (double)ppo->demo_len[slot];
         curr++;
 
-        ppo_float_to_double_cpy(ppo->demo_obs + (base * (uintptr_t)ppo->conf.obs_dim), curr, seg_cap * (uintptr_t)ppo->conf.obs_dim);
+        ppo_fp64_cpy(ppo->demo_obs + (base * (uintptr_t)ppo->conf.obs_dim), curr, seg_cap * (uintptr_t)ppo->conf.obs_dim);
         curr = curr + (seg_cap * (uintptr_t)ppo->conf.obs_dim);
 
         if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
         {
-            ppo_float_to_double_cpy(ppo->demo_critic_obs + (base * critic_dim), curr, seg_cap * critic_dim);
+            ppo_fp64_cpy(ppo->demo_critic_obs + (base * critic_dim), curr, seg_cap * critic_dim);
             curr = curr + (seg_cap * critic_dim);
         }
 
-        ppo_float_to_double_cpy(ppo->demo_action + (base * width), curr, seg_cap * width);
+        ppo_fp64_cpy(ppo->demo_action + (base * width), curr, seg_cap * width);
         curr = curr + (seg_cap * width);
 
-        ppo_float_to_double_cpy(ppo->demo_weight + base, curr, seg_cap);
+        ppo_fp64_cpy(ppo->demo_weight + base, curr, seg_cap);
         curr = curr + seg_cap;
 
         if (ppo_mask_is(ppo) == LDG_TRUTH_TRUE)
@@ -4848,19 +4836,19 @@ uint32_t ldg_math_stat_ppo_demo_set(ldg_math_stat_ppo_t *ppo, const double *src,
         ppo->demo_len[slot] = (uint32_t)*curr;
         curr++;
 
-        ppo_double_to_float_cpy(curr, ppo->demo_obs + (base * (uintptr_t)ppo->conf.obs_dim), seg_cap * (uintptr_t)ppo->conf.obs_dim);
+        ppo_fp64_cpy(curr, ppo->demo_obs + (base * (uintptr_t)ppo->conf.obs_dim), seg_cap * (uintptr_t)ppo->conf.obs_dim);
         curr = curr + (seg_cap * (uintptr_t)ppo->conf.obs_dim);
 
         if (ppo_split_is(ppo) == LDG_TRUTH_TRUE)
         {
-            ppo_double_to_float_cpy(curr, ppo->demo_critic_obs + (base * critic_dim), seg_cap * critic_dim);
+            ppo_fp64_cpy(curr, ppo->demo_critic_obs + (base * critic_dim), seg_cap * critic_dim);
             curr = curr + (seg_cap * critic_dim);
         }
 
-        ppo_double_to_float_cpy(curr, ppo->demo_action + (base * width), seg_cap * width);
+        ppo_fp64_cpy(curr, ppo->demo_action + (base * width), seg_cap * width);
         curr = curr + (seg_cap * width);
 
-        ppo_double_to_float_cpy(curr, ppo->demo_weight + base, seg_cap);
+        ppo_fp64_cpy(curr, ppo->demo_weight + base, seg_cap);
         curr = curr + seg_cap;
 
         if (ppo_mask_is(ppo) == LDG_TRUTH_TRUE)

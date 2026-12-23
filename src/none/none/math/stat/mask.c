@@ -8,7 +8,7 @@
 
 #define MASK_RATE_DEFAULT 0.15
 #define MASK_REPLACE_FRAC_DEFAULT 0.8
-#define MASK_RANDOM_FRAC_DEFAULT 0.1
+#define MASK_RAND_FRAC_DEFAULT 0.1
 #define MASK_TOK_DEFAULT 0
 #define MASK_VOCAB_CUNT_DEFAULT 0
 #define MASK_FRAC_MIN 0.0
@@ -22,7 +22,7 @@ uint32_t ldg_math_stat_mask_conf_default_get(ldg_math_stat_mask_conf_t *out)
 
     out->rate = MASK_RATE_DEFAULT;
     out->replace_frac = MASK_REPLACE_FRAC_DEFAULT;
-    out->random_frac = MASK_RANDOM_FRAC_DEFAULT;
+    out->rand_frac = MASK_RAND_FRAC_DEFAULT;
     out->mask_tok = MASK_TOK_DEFAULT;
     out->vocab_cunt = MASK_VOCAB_CUNT_DEFAULT;
 
@@ -35,9 +35,9 @@ static uint32_t mask_conf_ck(const ldg_math_stat_mask_conf_t *conf)
 
     if (LDG_UNLIKELY(conf->rate < MASK_FRAC_MIN || conf->rate > MASK_FRAC_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(conf->replace_frac < MASK_FRAC_MIN || conf->random_frac < MASK_FRAC_MIN)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(conf->replace_frac < MASK_FRAC_MIN || conf->rand_frac < MASK_FRAC_MIN)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(conf->replace_frac + conf->random_frac > MASK_FRAC_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(conf->replace_frac + conf->rand_frac > MASK_FRAC_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     return LDG_ERR_AOK;
 }
@@ -79,7 +79,7 @@ uint32_t ldg_math_stat_mask_tok_corrupt(const ldg_math_stat_mask_conf_t *conf, c
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             if (kind < conf->replace_frac) { dst_in[idx] = (double)conf->mask_tok; }
-            else if (kind < conf->replace_frac + conf->random_frac) { dst_in[idx] = (double)(rng_cb(rng_ctx) % (uint64_t)conf->vocab_cunt); }
+            else if (kind < conf->replace_frac + conf->rand_frac) { dst_in[idx] = (double)(rng_cb(rng_ctx) % (uint64_t)conf->vocab_cunt); }
         }
 
         idx++;

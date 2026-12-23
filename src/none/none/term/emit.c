@@ -49,15 +49,15 @@
 #define LDG_TERM_EMIT_SEQ_MAX 16
 #define LDG_TERM_EMIT_CUBE_BASE 16
 #define LDG_TERM_EMIT_CUBE_SIDE 6
-#define LDG_TERM_EMIT_CUBE_LEVEL_FIRST 95
-#define LDG_TERM_EMIT_CUBE_LEVEL_STEP 40
+#define LDG_TERM_EMIT_CUBE_LVL_FIRST 95
+#define LDG_TERM_EMIT_CUBE_LVL_STEP 40
 #define LDG_TERM_EMIT_GRAY_BASE 232
 #define LDG_TERM_EMIT_GRAY_CUNT 24
 #define LDG_TERM_EMIT_GRAY_FIRST 8
 #define LDG_TERM_EMIT_GRAY_STEP 10
 #define LDG_TERM_EMIT_GRAY_ROUND 3
 #define LDG_TERM_EMIT_CUBE_THRESHOLD_FIRST 48
-#define LDG_TERM_EMIT_LEVEL_DARKEST 0
+#define LDG_TERM_EMIT_LVL_DARKEST 0
 #define LDG_TERM_EMIT_CHANNEL_MIN 0
 #define LDG_TERM_EMIT_CHANNEL_MAX 255
 #define LDG_TERM_EMIT_PLANE_CUNT 2
@@ -193,13 +193,13 @@ static void emit_cup_st(emit_sink_t *sink, uint32_t col, uint32_t row)
     emit_byte_st(sink, LDG_TERM_EMIT_CUP_FINAL);
 }
 
-static uint8_t emit_cube_level_get(uint32_t step)
+static uint8_t emit_cube_lvl_get(uint32_t step)
 {
-    uint32_t level = 0;
+    uint32_t lvl = 0;
 
-    if (step > 0) { level = LDG_TERM_EMIT_CUBE_LEVEL_FIRST + ((step - LDG_TERM_EMIT_STEP) * LDG_TERM_EMIT_CUBE_LEVEL_STEP); }
+    if (step > 0) { lvl = LDG_TERM_EMIT_CUBE_LVL_FIRST + ((step - LDG_TERM_EMIT_STEP) * LDG_TERM_EMIT_CUBE_LVL_STEP); }
 
-    return (uint8_t)level;
+    return (uint8_t)lvl;
 }
 
 static void emit_palette_build(uint8_t *palette)
@@ -208,7 +208,7 @@ static void emit_palette_build(uint8_t *palette)
     uint32_t red = 0;
     uint32_t green = 0;
     uint32_t blue = 0;
-    uint32_t level = 0;
+    uint32_t lvl = 0;
     uint8_t *entry = 0x0;
 
     for (idx = 0; idx < LDG_TERM_EMIT_CUBE_BASE; idx++)
@@ -223,31 +223,31 @@ static void emit_palette_build(uint8_t *palette)
             {
                 idx = LDG_TERM_EMIT_CUBE_BASE + (red * LDG_TERM_EMIT_CUBE_SIDE * LDG_TERM_EMIT_CUBE_SIDE) + (green * LDG_TERM_EMIT_CUBE_SIDE) + blue;
                 entry = &palette[idx * LDG_TERM_EMIT_RGB_CUNT];
-                entry[LDG_TERM_EMIT_RED_IDX] = emit_cube_level_get(red);
-                entry[LDG_TERM_EMIT_GREEN_IDX] = emit_cube_level_get(green);
-                entry[LDG_TERM_EMIT_BLUE_IDX] = emit_cube_level_get(blue);
+                entry[LDG_TERM_EMIT_RED_IDX] = emit_cube_lvl_get(red);
+                entry[LDG_TERM_EMIT_GREEN_IDX] = emit_cube_lvl_get(green);
+                entry[LDG_TERM_EMIT_BLUE_IDX] = emit_cube_lvl_get(blue);
             }
         } }
 
     for (idx = 0; idx < LDG_TERM_EMIT_GRAY_CUNT; idx++)
     {
-        level = LDG_TERM_EMIT_GRAY_FIRST + (idx * LDG_TERM_EMIT_GRAY_STEP);
+        lvl = LDG_TERM_EMIT_GRAY_FIRST + (idx * LDG_TERM_EMIT_GRAY_STEP);
         entry = &palette[(LDG_TERM_EMIT_GRAY_BASE + idx) * LDG_TERM_EMIT_RGB_CUNT];
-        entry[LDG_TERM_EMIT_RED_IDX] = (uint8_t)level;
-        entry[LDG_TERM_EMIT_GREEN_IDX] = (uint8_t)level;
-        entry[LDG_TERM_EMIT_BLUE_IDX] = (uint8_t)level;
+        entry[LDG_TERM_EMIT_RED_IDX] = (uint8_t)lvl;
+        entry[LDG_TERM_EMIT_GREEN_IDX] = (uint8_t)lvl;
+        entry[LDG_TERM_EMIT_BLUE_IDX] = (uint8_t)lvl;
     }
 }
 
 static uint32_t emit_cube_step_get(uint32_t val)
 {
-    uint32_t step = LDG_TERM_EMIT_LEVEL_DARKEST;
+    uint32_t step = LDG_TERM_EMIT_LVL_DARKEST;
 
     if (val < LDG_TERM_EMIT_CUBE_THRESHOLD_FIRST) { return step; }
 
     if (val < LDG_TERM_EMIT_CUBE_THRESHOLD_SECOND) { return LDG_TERM_EMIT_STEP; }
 
-    step = LDG_TERM_EMIT_STEP + LDG_TERM_EMIT_STEP + ((val - LDG_TERM_EMIT_CUBE_THRESHOLD_SECOND) / LDG_TERM_EMIT_CUBE_LEVEL_STEP);
+    step = LDG_TERM_EMIT_STEP + LDG_TERM_EMIT_STEP + ((val - LDG_TERM_EMIT_CUBE_THRESHOLD_SECOND) / LDG_TERM_EMIT_CUBE_LVL_STEP);
 
     if (step >= LDG_TERM_EMIT_CUBE_SIDE) { step = LDG_TERM_EMIT_CUBE_SIDE - LDG_TERM_EMIT_STEP; }
 
@@ -273,7 +273,7 @@ static int64_t emit_palette_dist_get(const uint8_t *palette, uint32_t idx, const
 static uint32_t emit_palette_nearest_get(const uint8_t *palette, const uint8_t *rgb)
 {
     uint32_t cube_idx = 0;
-    uint32_t gray_idx = LDG_TERM_EMIT_LEVEL_DARKEST;
+    uint32_t gray_idx = LDG_TERM_EMIT_LVL_DARKEST;
     uint32_t mean = 0;
 
     cube_idx = LDG_TERM_EMIT_CUBE_BASE + (emit_cube_step_get(rgb[LDG_TERM_EMIT_RED_IDX]) * LDG_TERM_EMIT_CUBE_SIDE * LDG_TERM_EMIT_CUBE_SIDE) + (emit_cube_step_get(rgb[LDG_TERM_EMIT_GREEN_IDX]) * LDG_TERM_EMIT_CUBE_SIDE) + emit_cube_step_get(rgb[LDG_TERM_EMIT_BLUE_IDX]);
@@ -505,6 +505,53 @@ static void emit_cell_arr_quantize(ldg_term_emit_t *emit, const ldg_term_cell_t 
     }
 }
 
+#define LDG_TERM_EMIT_CHARSET_UNKNOWN UINT8_MAX
+#define LDG_TERM_EMIT_G0_DESIGNATE '('
+#define LDG_TERM_EMIT_CHARSET_ASCII_FINAL 'B'
+#define LDG_TERM_EMIT_CHARSET_LN_DRAW_FINAL '0'
+
+static void emit_charset_st(emit_sink_t *sink, uint8_t charset)
+{
+    emit_byte_st(sink, LDG_TERM_EMIT_ESC);
+    emit_byte_st(sink, LDG_TERM_EMIT_G0_DESIGNATE);
+    emit_byte_st(sink, (charset == LDG_TERM_CHARSET_LN_DRAW) ? LDG_TERM_EMIT_CHARSET_LN_DRAW_FINAL : LDG_TERM_EMIT_CHARSET_ASCII_FINAL);
+}
+
+static uint32_t emit_ch_st(ldg_term_emit_t *emit, emit_sink_t *sink, uint8_t ch)
+{
+    ldg_term_ch_decoded_t decoded = LDG_STRUCT_ZERO_INIT;
+    uint32_t ret = 0;
+    uint8_t charset = LDG_TERM_CHARSET_ASCII;
+    uint8_t byte = 0;
+
+    if (emit->ch_decode != LDG_TRUTH_TRUE)
+    {
+        emit_byte_st(sink, ch);
+        return LDG_ERR_AOK;
+    }
+
+    ret = ldg_term_ch_decode(ch, &decoded);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    byte = decoded.ascii;
+
+    if (decoded.ln_draw != UINT8_MAX)
+    {
+        charset = LDG_TERM_CHARSET_LN_DRAW;
+        byte = decoded.ln_draw;
+    }
+
+    if (emit->charset != charset)
+    {
+        emit_charset_st(sink, charset);
+        emit->charset = charset;
+    }
+
+    emit_byte_st(sink, byte);
+
+    return LDG_ERR_AOK;
+}
+
 static uint32_t emit_cell_arr_put(ldg_term_emit_t *emit, emit_sink_t *sink, const ldg_term_cell_t *cell)
 {
     uint32_t col = 0;
@@ -529,6 +576,7 @@ static uint32_t emit_cell_arr_put(ldg_term_emit_t *emit, emit_sink_t *sink, cons
         emit->color_known = LDG_TRUTH_FALSE;
         emit->cursor_col = LDG_TERM_EMIT_CURSOR_UNKNOWN;
         emit->cursor_row = LDG_TERM_EMIT_CURSOR_UNKNOWN;
+        emit->charset = LDG_TERM_EMIT_CHARSET_UNKNOWN;
         emit->full_redraw = LDG_TRUTH_FALSE;
     }
 
@@ -546,7 +594,9 @@ static uint32_t emit_cell_arr_put(ldg_term_emit_t *emit, emit_sink_t *sink, cons
             if (emit->cursor_col != col || emit->cursor_row != row) { emit_cup_st(sink, col, row); }
 
             emit_sgr_st(emit, sink, &cell[idx]);
-            emit_byte_st(sink, cell[idx].ch);
+
+            ret = emit_ch_st(emit, sink, cell[idx].ch);
+            if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             emit->prev[idx] = cell[idx];
             emit->cursor_row = row;
@@ -558,6 +608,15 @@ static uint32_t emit_cell_arr_put(ldg_term_emit_t *emit, emit_sink_t *sink, cons
                 emit->cursor_row = LDG_TERM_EMIT_CURSOR_UNKNOWN;
             }
         }
+    }
+
+    if (emit->charset == LDG_TERM_CHARSET_LN_DRAW)
+    {
+        ret = emit_reserve(sink, LDG_TERM_EMIT_SEQ_MAX);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+        emit_charset_st(sink, LDG_TERM_CHARSET_ASCII);
+        emit->charset = LDG_TERM_CHARSET_ASCII;
     }
 
     if (emit->sync == LDG_TRUTH_TRUE)
@@ -610,7 +669,7 @@ uint32_t ldg_term_emit_conf_default_get(ldg_term_emit_conf_t *out)
     out->color_mode = LDG_TERM_EMIT_COLOR_TRUE;
     out->sync = LDG_TRUTH_TRUE;
     out->fg_only = LDG_TRUTH_FALSE;
-    out->pudding[0] = 0;
+    out->ch_decode = LDG_TRUTH_FALSE;
 
     return LDG_ERR_AOK;
 }
@@ -679,6 +738,7 @@ uint32_t ldg_term_emit_create(ldg_mem_pool_t *pool, const ldg_term_emit_conf_t *
     emit->color_mode = conf->color_mode;
     emit->sync = (conf->sync != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     emit->fg_only = (conf->fg_only != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
+    emit->ch_decode = (conf->ch_decode != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
     ret = ldg_mem_pool_alloc(pool, (uint64_t)conf->col_cunt * (uint64_t)conf->row_cunt * (uint64_t)sizeof(ldg_term_cell_t), &tmp);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -755,6 +815,7 @@ uint32_t ldg_term_emit_rst(ldg_term_emit_t *emit)
     emit->cursor_row = LDG_TERM_EMIT_CURSOR_UNKNOWN;
     emit->color_known = LDG_TRUTH_FALSE;
     emit->full_redraw = LDG_TRUTH_TRUE;
+    emit->charset = LDG_TERM_EMIT_CHARSET_UNKNOWN;
 
     return LDG_ERR_AOK;
 }

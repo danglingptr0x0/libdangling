@@ -26,7 +26,7 @@ static double ldg_math_phys_electrostatic_weight_get(const ldg_math_phys_electro
 {
     const double *inv_cell = medium->metric;
     const double *dual = 0x0;
-    uint64_t node_lo = (cell_a < cell_b) ? cell_a : cell_b;
+    uint64_t node_low = (cell_a < cell_b) ? cell_a : cell_b;
     uint64_t gap = (cell_a < cell_b) ? cell_b - cell_a : cell_a - cell_b;
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
@@ -35,9 +35,9 @@ static double ldg_math_phys_electrostatic_weight_get(const ldg_math_phys_electro
     if (!medium->metric || plane == 0) { return 1.0; }
 
     dual = inv_cell + medium->nx + medium->ny + medium->nz;
-    idx_x = node_lo % medium->nx;
-    idx_y = (node_lo / medium->nx) % medium->ny;
-    idx_z = node_lo / plane;
+    idx_x = node_low % medium->nx;
+    idx_y = (node_low / medium->nx) % medium->ny;
+    idx_z = node_low / plane;
     if (gap == LDG_MATH_PHYS_ELECTROSTATIC_NODE_STEP) { return inv_cell[idx_x] * dual[medium->nx + idx_y] * dual[medium->nx + medium->ny + idx_z]; }
 
     if (gap == medium->nx) { return inv_cell[medium->nx + idx_y] * dual[idx_x] * dual[medium->nx + medium->ny + idx_z]; }

@@ -13,7 +13,7 @@
 #define X509_TAG_BIT_STRING 0x03
 #define X509_TAG_OID 0x06
 #define X509_TAG_VERSION 0xA0
-#define X509_TAG_NUMBER_MASK 0x1F
+#define X509_TAG_NUM_MASK 0x1F
 #define X509_LEN_FORM_BIT 0x80
 #define X509_LEN_FORM_NARROW 0x81
 #define X509_LEN_FORM_WIDE 0x82
@@ -28,7 +28,7 @@
 #define X509_SIGN_BIT 0x80
 #define X509_OID_SIZE_MAX 16
 #define X509_HEX_PER_BYTE 2
-#define X509_OID_TEXT_CAP (X509_OID_SIZE_MAX * X509_HEX_PER_BYTE + LDG_STR_TERM_SIZE)
+#define X509_OID_TXT_CAP (X509_OID_SIZE_MAX * X509_HEX_PER_BYTE + LDG_STR_TERM_SIZE)
 #define X509_TAG_BOOLEAN 0x01
 #define X509_TAG_OCTET_STRING 0x04
 #define X509_TAG_UTC_TIME 0x17
@@ -159,7 +159,7 @@ static uint32_t x509_elem_rd(x509_cursor_t *cursor, x509_elem_t *out)
     uint32_t body_len = 0;
     uint32_t ret = 0;
 
-    if (avail < X509_HDR_SIZE || (at[0] & X509_TAG_NUMBER_MASK) == X509_TAG_NUMBER_MASK) { return LDG_ERR_INVALID; }
+    if (avail < X509_HDR_SIZE || (at[0] & X509_TAG_NUM_MASK) == X509_TAG_NUM_MASK) { return LDG_ERR_INVALID; }
 
     ret = x509_len_rd(at, avail, &hdr, &body_len);
     if (ret != LDG_ERR_AOK) { return ret; }
@@ -228,21 +228,21 @@ static uint8_t x509_span_eq_is(const uint8_t *lhs, uint32_t lhs_len, const uint8
     return (diff == 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 }
 
-static uint8_t x509_oid_match_is(const x509_elem_t *oid, const char *text)
+static uint8_t x509_oid_match_is(const x509_elem_t *oid, const char *txt)
 {
     uint8_t raw[X509_OID_SIZE_MAX] = LDG_ARR_ZERO_INIT;
     uint32_t size = 0;
 
-    while (text[size * X509_HEX_PER_BYTE] != LDG_STR_TERM) { size++; }
+    while (txt[size * X509_HEX_PER_BYTE] != LDG_STR_TERM) { size++; }
 
     if (size != oid->body_len || size > X509_OID_SIZE_MAX) { return LDG_TRUTH_FALSE; }
 
-    if (LDG_UNLIKELY(ldg_hex_to_bytes(text, raw, size) != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(ldg_hex_to_bytes(txt, raw, size) != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
 
     return x509_span_eq_is(oid->body, oid->body_len, raw, size);
 }
 
-static uint32_t x509_oid_find(x509_cursor_t *cursor, const char (*text)[X509_OID_TEXT_CAP], uint32_t text_cunt, uint32_t *out_idx)
+static uint32_t x509_oid_find(x509_cursor_t *cursor, const char (*txt)[X509_OID_TXT_CAP], uint32_t txt_cunt, uint32_t *out_idx)
 {
     x509_elem_t oid = LDG_STRUCT_ZERO_INIT;
     uint32_t idx = 0;
@@ -251,9 +251,9 @@ static uint32_t x509_oid_find(x509_cursor_t *cursor, const char (*text)[X509_OID
     ret = x509_tagged_elem_rd(cursor, X509_TAG_OID, &oid);
     if (ret != LDG_ERR_AOK) { return ret; }
 
-    while (idx < text_cunt)
+    while (idx < txt_cunt)
     {
-        if (x509_oid_match_is(&oid, text[idx]) == LDG_TRUTH_TRUE)
+        if (x509_oid_match_is(&oid, txt[idx]) == LDG_TRUTH_TRUE)
         {
             *out_idx = idx;
             return LDG_ERR_AOK;
@@ -267,14 +267,14 @@ static uint32_t x509_oid_find(x509_cursor_t *cursor, const char (*text)[X509_OID
 
 static uint32_t x509_sig_alg_get(const x509_elem_t *alg, ldg_math_crypto_x509_sig_t *out)
 {
-    const char text[][X509_OID_TEXT_CAP] = { "2a864886f70d01010b", "2a864886f70d01010c", "2a864886f70d01010d", "2a8648ce3d040302", "2a8648ce3d040303", "2a8648ce3d040304" };
+    const char txt[][X509_OID_TXT_CAP] = { "2a864886f70d01010b", "2a864886f70d01010c", "2a864886f70d01010d", "2a8648ce3d040302", "2a8648ce3d040303", "2a8648ce3d040304" };
     x509_cursor_t cursor = LDG_STRUCT_ZERO_INIT;
     uint32_t idx = 0;
     uint32_t ret = 0;
 
     x509_cursor_set(&cursor, alg->body, alg->body_len);
 
-    ret = x509_oid_find(&cursor, text, (uint32_t)(sizeof(text) / sizeof(text[0])), &idx);
+    ret = x509_oid_find(&cursor, txt, (uint32_t)(sizeof(txt) / sizeof(txt[0])), &idx);
     if (ret != LDG_ERR_AOK) { return ret; }
 
     *out = (ldg_math_crypto_x509_sig_t)idx;
@@ -312,11 +312,11 @@ static uint32_t x509_rsa_key_parse(const uint8_t *bits, uint32_t bits_len, ldg_m
 
 static uint32_t x509_curve_key_parse(x509_cursor_t *alg, const uint8_t *bits, uint32_t bits_len, ldg_math_crypto_x509_cert_t *out)
 {
-    const char text[][X509_OID_TEXT_CAP] = { "2a8648ce3d030107", "2b81040022", "2b8104000a" };
+    const char txt[][X509_OID_TXT_CAP] = { "2a8648ce3d030107", "2b81040022", "2b8104000a" };
     uint32_t idx = 0;
     uint32_t ret = 0;
 
-    ret = x509_oid_find(alg, text, (uint32_t)(sizeof(text) / sizeof(text[0])), &idx);
+    ret = x509_oid_find(alg, txt, (uint32_t)(sizeof(txt) / sizeof(txt[0])), &idx);
     if (ret != LDG_ERR_AOK) { return ret; }
 
     out->key_alg = (ldg_math_crypto_x509_key_t)((uint32_t)LDG_MATH_CRYPTO_X509_KEY_P256 + idx);
@@ -328,7 +328,7 @@ static uint32_t x509_curve_key_parse(x509_cursor_t *alg, const uint8_t *bits, ui
 
 static uint32_t x509_key_parse(const x509_elem_t *key_info, ldg_math_crypto_x509_cert_t *out)
 {
-    const char text[][X509_OID_TEXT_CAP] = { "2a864886f70d010101", "2a8648ce3d0201" };
+    const char txt[][X509_OID_TXT_CAP] = { "2a864886f70d010101", "2a8648ce3d0201" };
     x509_cursor_t cursor = LDG_STRUCT_ZERO_INIT;
     x509_elem_t alg = LDG_STRUCT_ZERO_INIT;
     x509_elem_t packed = LDG_STRUCT_ZERO_INIT;
@@ -350,7 +350,7 @@ static uint32_t x509_key_parse(const x509_elem_t *key_info, ldg_math_crypto_x509
 
     x509_cursor_set(&cursor, alg.body, alg.body_len);
 
-    ret = x509_oid_find(&cursor, text, (uint32_t)(sizeof(text) / sizeof(text[0])), &family);
+    ret = x509_oid_find(&cursor, txt, (uint32_t)(sizeof(txt) / sizeof(txt[0])), &family);
     if (ret != LDG_ERR_AOK) { return ret; }
 
     if (family == X509_FAMILY_RSA) { return x509_rsa_key_parse(bits, bits_len, out); }
@@ -358,10 +358,10 @@ static uint32_t x509_key_parse(const x509_elem_t *key_info, ldg_math_crypto_x509
     return x509_curve_key_parse(&cursor, bits, bits_len, out);
 }
 
-static uint32_t x509_pair_get(const uint8_t *text, uint32_t *out)
+static uint32_t x509_pair_get(const uint8_t *txt, uint32_t *out)
 {
-    uint32_t high = (uint32_t)text[0] - X509_DIGIT_BASE;
-    uint32_t low = (uint32_t)text[X509_ADJACENT_OFF] - X509_DIGIT_BASE;
+    uint32_t high = (uint32_t)txt[0] - X509_DIGIT_BASE;
+    uint32_t low = (uint32_t)txt[X509_ADJACENT_OFF] - X509_DIGIT_BASE;
 
     if (high >= X509_DIGIT_CUNT || low >= X509_DIGIT_CUNT) { return LDG_ERR_INVALID; }
 
@@ -503,7 +503,7 @@ static uint32_t x509_usage_parse(const x509_elem_t *val, ldg_math_crypto_x509_ce
 
 static uint32_t x509_purpose_parse(const x509_elem_t *val, ldg_math_crypto_x509_cert_t *out)
 {
-    const char text[][X509_OID_TEXT_CAP] = { "2b06010505070301", "551d2500" };
+    const char txt[][X509_OID_TXT_CAP] = { "2b06010505070301", "551d2500" };
     x509_cursor_t cursor = LDG_STRUCT_ZERO_INIT;
     x509_elem_t elem = LDG_STRUCT_ZERO_INIT;
     uint32_t kind = 0;
@@ -519,7 +519,7 @@ static uint32_t x509_purpose_parse(const x509_elem_t *val, ldg_math_crypto_x509_
 
     while (cursor.pos < cursor.len)
     {
-        ret = x509_oid_find(&cursor, text, (uint32_t)(sizeof(text) / sizeof(text[0])), &kind);
+        ret = x509_oid_find(&cursor, txt, (uint32_t)(sizeof(txt) / sizeof(txt[0])), &kind);
         if (ret == LDG_ERR_AOK) { out->ext_usage_server_is = LDG_TRUTH_TRUE; }
         else if (ret != LDG_ERR_UNSUPPORTED) { return ret; }
     }
@@ -546,7 +546,7 @@ static uint32_t x509_alt_name_parse(const x509_elem_t *val, ldg_math_crypto_x509
 
 static uint32_t x509_ext_parse(const x509_elem_t *ext, ldg_math_crypto_x509_cert_t *out)
 {
-    const char text[][X509_OID_TEXT_CAP] = { "551d13", "551d11", "551d0f", "551d25" };
+    const char txt[][X509_OID_TXT_CAP] = { "551d13", "551d11", "551d0f", "551d25" };
     x509_cursor_t cursor = LDG_STRUCT_ZERO_INIT;
     x509_elem_t elem = LDG_STRUCT_ZERO_INIT;
     uint32_t kind = 0;
@@ -556,7 +556,7 @@ static uint32_t x509_ext_parse(const x509_elem_t *ext, ldg_math_crypto_x509_cert
 
     x509_cursor_set(&cursor, ext->body, ext->body_len);
 
-    ret = x509_oid_find(&cursor, text, (uint32_t)(sizeof(text) / sizeof(text[0])), &kind);
+    ret = x509_oid_find(&cursor, txt, (uint32_t)(sizeof(txt) / sizeof(txt[0])), &kind);
     if (ret != LDG_ERR_AOK && ret != LDG_ERR_UNSUPPORTED) { return ret; }
 
     known_is = (ret == LDG_ERR_AOK) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
@@ -635,7 +635,7 @@ static uint8_t x509_char_fold(uint8_t ch)
     return (ch >= X509_UPPER_FIRST && ch <= X509_UPPER_LAST) ? (uint8_t)(ch | X509_CASE_BIT) : ch;
 }
 
-static uint8_t x509_text_eq_is(const uint8_t *lhs, uint32_t lhs_len, const uint8_t *rhs, uint32_t rhs_len)
+static uint8_t x509_txt_eq_is(const uint8_t *lhs, uint32_t lhs_len, const uint8_t *rhs, uint32_t rhs_len)
 {
     uint32_t idx = 0;
 
@@ -655,13 +655,13 @@ static uint8_t x509_host_match_is(const uint8_t *pattern, uint32_t pattern_len, 
 {
     uint32_t skip = 0;
 
-    if (pattern_len < X509_WILD_PREFIX_SIZE || pattern[0] != X509_CHAR_STAR || pattern[X509_ADJACENT_OFF] != X509_CHAR_DOT) { return x509_text_eq_is(pattern, pattern_len, host, host_len); }
+    if (pattern_len < X509_WILD_PREFIX_SIZE || pattern[0] != X509_CHAR_STAR || pattern[X509_ADJACENT_OFF] != X509_CHAR_DOT) { return x509_txt_eq_is(pattern, pattern_len, host, host_len); }
 
     while (skip < host_len && host[skip] != X509_CHAR_DOT) { skip++; }
 
     if (skip == 0 || skip == host_len) { return LDG_TRUTH_FALSE; }
 
-    return x509_text_eq_is(pattern + X509_ADJACENT_OFF, pattern_len - X509_ADJACENT_OFF, host + skip, host_len - skip);
+    return x509_txt_eq_is(pattern + X509_ADJACENT_OFF, pattern_len - X509_ADJACENT_OFF, host + skip, host_len - skip);
 }
 
 static uint32_t x509_name_rd(x509_cursor_t *cursor, const uint8_t **out, uint32_t *out_len)
@@ -898,7 +898,7 @@ uint8_t ldg_math_crypto_x509_cert_name_has(const ldg_math_crypto_x509_cert_t *ce
     return LDG_TRUTH_FALSE;
 }
 
-uint8_t ldg_math_crypto_x509_cert_current_is(const ldg_math_crypto_x509_cert_t *cert, uint64_t now)
+uint8_t ldg_math_crypto_x509_cert_curr_is(const ldg_math_crypto_x509_cert_t *cert, uint64_t now)
 {
     if (LDG_UNLIKELY(!cert)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -934,7 +934,7 @@ static uint8_t x509_anchor_signed_is(const ldg_math_crypto_x509_cert_t *cert, ui
     {
         verdict = LDG_TRUTH_FALSE;
 
-        if (ldg_math_crypto_x509_cert_current_is(&anchor[idx], now) == LDG_TRUTH_TRUE && x509_issuer_allowed_is(&anchor[idx], below_cunt) == LDG_TRUTH_TRUE) { verdict = ldg_math_crypto_x509_cert_signed_is(cert, &anchor[idx], buff, buff_cunt); }
+        if (ldg_math_crypto_x509_cert_curr_is(&anchor[idx], now) == LDG_TRUTH_TRUE && x509_issuer_allowed_is(&anchor[idx], below_cunt) == LDG_TRUTH_TRUE) { verdict = ldg_math_crypto_x509_cert_signed_is(cert, &anchor[idx], buff, buff_cunt); }
 
         if (verdict != LDG_TRUTH_FALSE) { return verdict; }
 
@@ -960,7 +960,7 @@ uint8_t ldg_math_crypto_x509_chain_valid_is(const ldg_math_crypto_x509_cert_t *c
 
     while (idx < chain_cunt)
     {
-        if (ldg_math_crypto_x509_cert_current_is(&chain[idx], now) != LDG_TRUTH_TRUE) { return LDG_TRUTH_FALSE; }
+        if (ldg_math_crypto_x509_cert_curr_is(&chain[idx], now) != LDG_TRUTH_TRUE) { return LDG_TRUTH_FALSE; }
 
         if (idx > 0 && !chain[idx].ca_is) { return LDG_TRUTH_FALSE; }
 

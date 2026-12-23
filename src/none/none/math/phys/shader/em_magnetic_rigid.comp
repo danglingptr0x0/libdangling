@@ -88,16 +88,16 @@ void main()
         for (uint probe_idx = 0u; probe_idx < probe_cunt; probe_idx++)
         {
             uint probe = 2u * cell_cunt + corner[probe_idx];
-            double lo_val = 0.0;
-            double hi_val = 0.0;
+            double low_val = 0.0;
+            double high_val = 0.0;
             double front = 0.0;
             double back = 0.0;
-            lo_val = electric(probe) + (electric(probe + 1) - electric(probe)) * frac_x[probe_idx];
-            hi_val = electric(probe + stride_y) + (electric(probe + stride_y + 1) - electric(probe + stride_y)) * frac_x[probe_idx];
-            front = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
-            lo_val = electric(probe + stride_z) + (electric(probe + stride_z + 1) - electric(probe + stride_z)) * frac_x[probe_idx];
-            hi_val = electric(probe + stride_z + stride_y) + (electric(probe + stride_z + stride_y + 1) - electric(probe + stride_z + stride_y)) * frac_x[probe_idx];
-            back = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
+            low_val = electric(probe) + (electric(probe + 1) - electric(probe)) * frac_x[probe_idx];
+            high_val = electric(probe + stride_y) + (electric(probe + stride_y + 1) - electric(probe + stride_y)) * frac_x[probe_idx];
+            front = low_val + (high_val - low_val) * frac_y[probe_idx];
+            low_val = electric(probe + stride_z) + (electric(probe + stride_z + 1) - electric(probe + stride_z)) * frac_x[probe_idx];
+            high_val = electric(probe + stride_z + stride_y) + (electric(probe + stride_z + stride_y + 1) - electric(probe + stride_z + stride_y)) * frac_x[probe_idx];
+            back = low_val + (high_val - low_val) * frac_y[probe_idx];
             tap_ring[tick * 8u + probe_idx] = front + (back - front) * frac_z[probe_idx];
         }
         seq = tick + 1u;

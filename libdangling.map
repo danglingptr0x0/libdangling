@@ -183,7 +183,6 @@ DANGLING_1.0 {
         ldg_math_nan_is;
         ldg_math_inf_is;
         ldg_math_finite_is;
-        ldg_math_abs_get;
         ldg_math_floor_get;
         ldg_math_ceil_get;
         ldg_math_trunc_get;
@@ -207,7 +206,6 @@ DANGLING_1.0 {
         ldg_math_remainder_get;
         ldg_math_fraction_split;
         ldg_math_whole_split;
-        ldg_math_int64_abs_get;
 
         /* mem/cpy */
         ldg_mem_cpy;
@@ -419,7 +417,6 @@ DANGLING_1.0 {
         ldg_cpuid_max_leaf_get;
         ldg_cpuid_max_ext_leaf_get;
         ldg_cpu_core_id_get;
-        ldg_cpu_relax;
         ldg_time_tsc_calibrate;
         ldg_time_tsc_to_ns_convert;
         ldg_time_tsc_sample_get;
@@ -490,7 +487,6 @@ DANGLING_1.0 {
         ldg_gpu_fence_poll;
         ldg_gpu_fence_destroy;
         ldg_gpu_mem_stats_get;
-        ldg_gpu_spirv_file_load;
         ldg_gpu_spirv_file_free;
 
     local:
@@ -637,7 +633,6 @@ DANGLING_4.0 {
         ldg_sched_job_submit;
         ldg_sched_job_run;
         ldg_sched_job_yield_ctx_set;
-        ldg_sched_job_est_duration_set;
         ldg_sched_job_actual_duration_get;
         ldg_sched_job_class_set;
         ldg_sched_job_class_get;
@@ -679,8 +674,6 @@ DANGLING_4.0 {
         ldg_sched_ctx_job_dep_add;
         ldg_sched_ctx_job_class_set;
         ldg_sched_ctx_job_deadline_set;
-        ldg_sched_ctx_est_strat_set;
-        ldg_sched_ctx_est_strat_get;
         ldg_sched_ctx_trace_push;
         ldg_sched_ctx_dt_get;
         ldg_sched_ctx_time_get;
@@ -782,8 +775,6 @@ DANGLING_5.0 {
         ldg_math_nurbs_surface_point_invert;
 
         /* math/triangulate */
-        ldg_math_polygon_triangulate;
-        ldg_math_delaunay_triangulate;
 
         /* math/predicate */
         ldg_math_2d_orient;
@@ -985,8 +976,6 @@ DANGLING_5.0 {
         ldg_math_complex_div;
         ldg_math_complex_scale;
         ldg_math_complex_conjugate;
-        ldg_math_complex_abs_get;
-        ldg_math_complex_arg_get;
         ldg_math_complex_exp_compute;
         ldg_math_complex_from_polar_compute;
 
@@ -1004,7 +993,6 @@ DANGLING_5.0 {
         ldg_math_lu_factor_compute;
         ldg_math_lu_solve_compute;
         ldg_math_lu_invert_compute;
-        ldg_math_lu_det_get;
         ldg_math_sparse_lu_ctx_create;
         ldg_math_sparse_lu_ctx_destroy;
         ldg_math_sparse_lu_factor_compute;
@@ -1260,7 +1248,7 @@ DANGLING_5.0 {
         ldg_term_img_st;
         ldg_term_img_drop;
         ldg_term_img_get;
-        ldg_term_img_pixel_get;
+        ldg_term_img_pxl_get;
         ldg_term_placement_add;
         ldg_term_placement_cunt_get;
         ldg_term_placement_get;
@@ -1382,7 +1370,6 @@ DANGLING_6.0 {
         ldg_term_render_ln_draw;
         ldg_term_render_tri_draw;
         ldg_term_render_rect_fill;
-        ldg_term_render_text_draw;
         ldg_term_render_tri3_draw;
         ldg_term_render_mesh_draw;
         ldg_term_render_resolve;
@@ -1439,7 +1426,6 @@ DANGLING_6.0 {
         ldg_math_rational_mul;
         ldg_math_rational_div;
         ldg_math_rational_neg;
-        ldg_math_rational_abs;
         ldg_math_rational_cmp;
         ldg_math_rational_min;
         ldg_math_rational_max;
@@ -1473,7 +1459,6 @@ DANGLING_6.0 {
         ldg_term_caption_style_set;
         ldg_term_caption_style_get;
         ldg_term_caption_mask_set;
-        ldg_term_caption_clock_set;
         ldg_term_caption_listener_set;
         ldg_term_caption_listener_clear;
         ldg_term_caption_cue_add;
@@ -1810,7 +1795,6 @@ DANGLING_6.0 {
         /* math/stat cusum */
         ldg_math_stat_cusum_init;
         ldg_math_stat_cusum_observe;
-        ldg_math_stat_cusum_level_get;
         ldg_math_stat_cusum_run_get;
         ldg_math_stat_cusum_obs_cunt_get;
         ldg_math_stat_cusum_rst;
@@ -1818,8 +1802,6 @@ DANGLING_6.0 {
         /* math/stat calibration */
         ldg_math_stat_platt_fit;
         ldg_math_stat_platt_apply;
-        ldg_math_stat_temperature_fit;
-        ldg_math_stat_temperature_apply;
 
         /* math/stat sentencepiece */
         ldg_math_stat_sentencepiece_init;
@@ -1852,7 +1834,6 @@ DANGLING_6.0 {
         ldg_math_crypto_x509_cert_parse;
         ldg_math_crypto_x509_cert_signed_is;
         ldg_math_crypto_x509_cert_name_has;
-        ldg_math_crypto_x509_cert_current_is;
         ldg_math_crypto_x509_chain_valid_is;
 
         /* math/crypto hmac */
@@ -1931,8 +1912,6 @@ DANGLING_6.0 {
         /* proto/cw */
         LDG_PROTO_CW_TABLE;
         ldg_proto_cw_dit_get;
-        ldg_proto_cw_text_to_pattern_convert;
-        ldg_proto_cw_pattern_to_text_convert;
         ldg_proto_cw_pattern_to_key_convert;
         ldg_proto_cw_key_to_pattern_convert;
 
@@ -2105,8 +2084,6 @@ DANGLING_7.0 {
         ldg_term_ln_uncreate;
         ldg_term_ln_rst;
         ldg_term_ln_key_put;
-        ldg_term_ln_text_get;
-        ldg_term_ln_text_set;
         ldg_term_ln_take;
         ldg_term_ln_prompt_set;
         ldg_term_ln_hist_cb_set;
@@ -2240,7 +2217,6 @@ DANGLING_10.0 {
         ldg_sys_window_event_wait;
         ldg_sys_window_event_handle_get;
         ldg_sys_window_cell_size_get;
-        ldg_sys_window_text_draw;
         ldg_sys_window_rectangle_fill;
         ldg_sys_window_img_draw;
         ldg_sys_window_present;
@@ -2262,3 +2238,143 @@ DANGLING_11.0 {
         /* store/table */
         ldg_store_table_ckpt;
 } DANGLING_10.0;
+
+DANGLING_12.0 {
+    global:
+        /* renamed from earlier nodes */
+        ldg_math_absolute_get;
+        ldg_math_int64_absolute_get;
+        ldg_gpu_spirv_file_ld;
+        ldg_sched_job_estimate_duration_set;
+        ldg_sched_ctx_estimate_strat_set;
+        ldg_sched_ctx_estimate_strat_get;
+        ldg_math_polygon_tri;
+        ldg_math_delaunay_tri;
+        ldg_math_complex_absolute_get;
+        ldg_math_complex_argument_get;
+        ldg_math_lu_determinant_get;
+        ldg_term_render_txt_draw;
+        ldg_math_rational_absolute_get;
+        ldg_term_caption_clk_set;
+        ldg_math_stat_cusum_lvl_get;
+        ldg_math_stat_temp_fit;
+        ldg_math_stat_temp_apply;
+        ldg_math_crypto_x509_cert_curr_is;
+        ldg_proto_cw_txt_to_pattern_convert;
+        ldg_proto_cw_pattern_to_txt_convert;
+        ldg_term_ln_txt_get;
+        ldg_term_ln_txt_set;
+        ldg_sys_window_txt_draw;
+        /* io/serial */
+        ldg_io_serial_emiemi_ident_req;
+        ldg_io_serial_emiemi_fbo_req;
+        ldg_io_serial_emiemi_ident_reply;
+        ldg_io_serial_emiemi_fbo_reply;
+        /* proto/emiemi */
+        ldg_emiemi_ident_encode;
+        ldg_emiemi_ident_decode;
+        ldg_emiemi_ident_send;
+        ldg_emiemi_fbo_encode;
+        ldg_emiemi_fbo_decode;
+        ldg_emiemi_fbo_send;
+        /* sys/machine */
+        ldg_sys_machine_get;
+        ldg_sys_machine_cpu_get;
+        ldg_sys_machine_firmware_date_parse;
+        ldg_sys_machine_video_maker_get;
+        ldg_sys_machine_video_rst;
+        /* term */
+        ldg_term_ch_decode;
+        ldg_term_render_view_transform_set;
+        ldg_term_render_view_cell_arr_get;
+        ldg_term_render_mat4_frustum_set;
+        ldg_term_render_mat4_view_set;
+        /* hash/crc32 */
+        ldg_hash_crc32_init;
+        ldg_hash_crc32_update;
+        ldg_hash_crc32_finish;
+        ldg_hash_crc32_compute;
+        /* hash/adler32 */
+        ldg_hash_adler32_init;
+        ldg_hash_adler32_update;
+        ldg_hash_adler32_finish;
+        ldg_hash_adler32_compute;
+        /* fmt/tga */
+        ldg_fmt_tga_size_get;
+        ldg_fmt_tga_encode;
+        /* fmt/png */
+        ldg_fmt_png_size_get;
+        ldg_fmt_png_buff_size_get;
+        ldg_fmt_png_encode;
+        /* fmt/gif */
+        ldg_fmt_gif_size_get;
+        ldg_fmt_gif_buff_size_get;
+        ldg_fmt_gif_encode;
+        /* arch/fence */
+        ldg_fence_ret;
+        ldg_fence_full;
+        ldg_fence_st;
+        ldg_fence_ld;
+        /* arch/cpu */
+        ldg_cpu_spin;
+        /* arch/prefetch */
+        ldg_prefetch_cache;
+        ldg_prefetch_stream;
+        /* arch/atomic */
+        ldg_dangcsa_dlu_irq_req_set;
+        ldg_atomic_uint8_ld_get;
+        ldg_atomic_uint8_st_set;
+        ldg_atomic_uint8_cas_is;
+        ldg_atomic_uint8_add_get;
+        ldg_atomic_uint8_sub_get;
+        ldg_atomic_uint32_ld_get;
+        ldg_atomic_uint32_st_set;
+        ldg_atomic_uint32_cas_is;
+        ldg_atomic_uint32_add_get;
+        ldg_atomic_uint32_sub_get;
+        ldg_atomic_uint64_ld_get;
+        ldg_atomic_uint64_st_set;
+        ldg_atomic_uint64_cas_is;
+        ldg_atomic_uint64_add_get;
+        ldg_atomic_uint64_sub_get;
+        ldg_atomic_uintptr_ld_get;
+        ldg_atomic_uintptr_st_set;
+        ldg_atomic_uintptr_cas_is;
+        ldg_thread_pool_task_run;
+        /* sys/proc */
+        ldg_sys_proc_perm_req;
+        ldg_sys_proc_perm_has;
+        ldg_sys_proc_suspend;
+        ldg_sys_proc_resume;
+        /* thread/trap */
+        ldg_thread_trap_kind_mask_set;
+        ldg_thread_trap_stack_set;
+        ldg_thread_trap_watch_arm;
+        ldg_thread_trap_watch_disarm;
+        ldg_thread_trap_page_watch_arm;
+        ldg_thread_trap_page_watch_disarm;
+        ldg_thread_trap_exit_arm;
+        ldg_thread_trap_exit_disarm;
+        /* runtime/il2cpp */
+        ldg_runtime_il2cpp_init;
+        ldg_runtime_il2cpp_class_find;
+        ldg_runtime_il2cpp_method_find;
+        ldg_runtime_il2cpp_invoke;
+        ldg_runtime_il2cpp_field_class_find;
+        ldg_runtime_il2cpp_field_kind_find;
+        ldg_runtime_il2cpp_str_ascii_get;
+        ldg_runtime_il2cpp_enum_name_get;
+        /* runtime/unity */
+        ldg_runtime_unity_init;
+        ldg_runtime_unity_obj_find;
+        ldg_runtime_unity_obj_hold;
+        ldg_runtime_unity_obj_alive_is;
+        ldg_runtime_unity_obj_name_get;
+        ldg_runtime_unity_pos_get;
+        /* runtime/lua */
+        ldg_runtime_lua_init;
+        ldg_runtime_lua_shutdown;
+        /* runtime/java */
+        ldg_runtime_java_init;
+        ldg_runtime_java_shutdown;
+} DANGLING_11.0;

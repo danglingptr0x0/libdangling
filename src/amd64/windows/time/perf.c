@@ -3,6 +3,7 @@
 
 #include <dangling/time/perf.h>
 #include <dangling/time/time.h>
+#include <dangling/arch/amd64/cpuid.h>
 #include <dangling/arch/amd64/tsc.h>
 #include <dangling/mem/secure.h>
 #include <dangling/core/arith.h>
@@ -10,7 +11,7 @@
 
 #define LDG_TSC_CALIBRATION_MS 100
 #define LDG_TSC_CORE_MASK_BIT ((DWORD_PTR)1)
-#define LDG_TSC_LIMB_HI_IDX 1
+#define LDG_TSC_LIMB_HIGH_IDX 1
 
 uint32_t ldg_time_init(ldg_time_ctx_t *ctx)
 {
@@ -126,6 +127,8 @@ uint32_t ldg_time_tsc_calibrate(ldg_time_tsc_ctx_t *ctx)
     ret = ldg_mem_secure_zero(ctx, sizeof(ldg_time_tsc_ctx_t));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
+    if (LDG_UNLIKELY(ldg_cpu_core_id_get() == UINT32_MAX)) { return LDG_ERR_UNSUPPORTED; }
+
     if (LDG_UNLIKELY(!QueryPerformanceFrequency(&qpc_freq))) { return LDG_ERR_TIME_NOT_CALIBRATED; }
 
     if (LDG_UNLIKELY(qpc_freq.QuadPart <= 0)) { return LDG_ERR_TIME_NOT_CALIBRATED; }
@@ -171,7 +174,7 @@ uint32_t ldg_time_tsc_calibrate(ldg_time_tsc_ctx_t *ctx)
     ret = ldg_arith_uint128_div(&product, &rhs, &quot);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(quot.limb[LDG_TSC_LIMB_HI_IDX] != 0 || quot.limb[0] == 0)) { return LDG_ERR_TIME_NOT_CALIBRATED; }
+    if (LDG_UNLIKELY(quot.limb[LDG_TSC_LIMB_HIGH_IDX] != 0 || quot.limb[0] == 0)) { return LDG_ERR_TIME_NOT_CALIBRATED; }
 
     ctx->freq = quot.limb[0];
     ctx->base = tsc_end;
@@ -204,7 +207,7 @@ uint32_t ldg_time_tsc_to_ns_convert(ldg_time_tsc_ctx_t *ctx, uint64_t cycles, ui
     ret = ldg_arith_uint128_div(&product, &rhs, &quot);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(quot.limb[LDG_TSC_LIMB_HI_IDX] != 0)) { return LDG_ERR_OVERFLOW; }
+    if (LDG_UNLIKELY(quot.limb[LDG_TSC_LIMB_HIGH_IDX] != 0)) { return LDG_ERR_OVERFLOW; }
 
     *out = quot.limb[0];
 

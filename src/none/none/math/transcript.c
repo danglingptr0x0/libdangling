@@ -191,12 +191,12 @@ uint32_t ldg_math_transcript_ext_absorb(ldg_math_transcript_t *ctx, const ldg_ma
 
     for (idx = 0; idx < cunt; idx++)
     {
-        transcript_word_st(ldg_math_field_reduce(src[idx].lo), word_buff);
+        transcript_word_st(ldg_math_field_reduce(src[idx].low), word_buff);
         ret = ldg_hash_blake2b_update(&hasher, word_buff, LDG_MATH_TRANSCRIPT_WORD_SIZE);
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        transcript_word_st(ldg_math_field_reduce(src[idx].hi), word_buff);
+        transcript_word_st(ldg_math_field_reduce(src[idx].high), word_buff);
         ret = ldg_hash_blake2b_update(&hasher, word_buff, LDG_MATH_TRANSCRIPT_WORD_SIZE);
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -211,14 +211,14 @@ uint32_t ldg_math_transcript_ext_get(ldg_math_transcript_t *ctx, ldg_math_ext_t 
 
     if (LDG_UNLIKELY(!ctx || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    out->lo = LDG_MATH_FIELD_ADD_IDENT;
-    out->hi = LDG_MATH_FIELD_ADD_IDENT;
+    out->low = LDG_MATH_FIELD_ADD_IDENT;
+    out->high = LDG_MATH_FIELD_ADD_IDENT;
 
-    ret = ldg_math_transcript_elem_get(ctx, &out->lo);
+    ret = ldg_math_transcript_elem_get(ctx, &out->low);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ldg_math_transcript_elem_get(ctx, &out->hi);
+    return ldg_math_transcript_elem_get(ctx, &out->high);
 }
 
 uint32_t ldg_math_transcript_idx_get(ldg_math_transcript_t *ctx, uint64_t bound, uint64_t *out)

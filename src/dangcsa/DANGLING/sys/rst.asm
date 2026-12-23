@@ -1,4 +1,5 @@
     .section .text._reset,"ax",@progbits
+    .p2align 3
     .globl _rst
     .type _rst,@function
 _rst:

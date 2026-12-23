@@ -107,17 +107,17 @@ uint32_t ldg_math_quaternion_conjugate(const double *quaternion, double *out)
 
 uint32_t ldg_math_quaternion_invert(const double *quaternion, double *out)
 {
-    double norm_sq = 0.0;
+    double norm_square = 0.0;
     double inv = 0.0;
 
     if (LDG_UNLIKELY(!quaternion)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    norm_sq = quaternion[0] * quaternion[0] + quaternion[1] * quaternion[1] + quaternion[2] * quaternion[2] + quaternion[3] * quaternion[3];
-    if (LDG_UNLIKELY(norm_sq <= LDG_MATH_QUATERNION_EPS)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    norm_square = quaternion[0] * quaternion[0] + quaternion[1] * quaternion[1] + quaternion[2] * quaternion[2] + quaternion[3] * quaternion[3];
+    if (LDG_UNLIKELY(norm_square <= LDG_MATH_QUATERNION_EPS)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    inv = 1.0 / norm_sq;
+    inv = 1.0 / norm_square;
     out[0] = -quaternion[0] * inv;
     out[1] = -quaternion[1] * inv;
     out[2] = -quaternion[2] * inv;
@@ -199,7 +199,7 @@ uint32_t ldg_math_quaternion_vec3_rot(const double *quaternion, const double *ve
 
 uint32_t ldg_math_quaternion_to_mat3_compute(const double *quaternion, double *out)
 {
-    double norm_sq = 0.0;
+    double norm_square = 0.0;
     double scale = 0.0;
     double xs = 0.0;
     double ys = 0.0;
@@ -218,8 +218,8 @@ uint32_t ldg_math_quaternion_to_mat3_compute(const double *quaternion, double *o
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    norm_sq = quaternion[0] * quaternion[0] + quaternion[1] * quaternion[1] + quaternion[2] * quaternion[2] + quaternion[3] * quaternion[3];
-    if (norm_sq > LDG_MATH_QUATERNION_EPS) { scale = 2.0 / norm_sq; }
+    norm_square = quaternion[0] * quaternion[0] + quaternion[1] * quaternion[1] + quaternion[2] * quaternion[2] + quaternion[3] * quaternion[3];
+    if (norm_square > LDG_MATH_QUATERNION_EPS) { scale = 2.0 / norm_square; }
 
     xs = quaternion[0] * scale;
     ys = quaternion[1] * scale;
@@ -404,8 +404,8 @@ uint32_t ldg_math_quaternion_nlerp_compute(const double *lhs, const double *rhs,
 
 uint32_t ldg_math_quaternion_integrate(double *quaternion, const double *omega, double dt)
 {
-    double increment[LDG_MATH_QUATERNION_DIM] = { 0 };
-    double rotvec[LDG_MATH_QUATERNION_VEC_DIM] = { 0 };
+    double inc[LDG_MATH_QUATERNION_DIM] = { 0 };
+    double rot_vec[LDG_MATH_QUATERNION_VEC_DIM] = { 0 };
     double tmp[LDG_MATH_QUATERNION_DIM] = { 0 };
     double phi_len = 0.0;
     double half = 0.0;
@@ -417,32 +417,32 @@ uint32_t ldg_math_quaternion_integrate(double *quaternion, const double *omega, 
 
     if (LDG_UNLIKELY(!omega)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    rotvec[0] = omega[0] * dt;
-    rotvec[1] = omega[1] * dt;
-    rotvec[2] = omega[2] * dt;
-    phi_len = ldg_math_sqrt_get(rotvec[0] * rotvec[0] + rotvec[1] * rotvec[1] + rotvec[2] * rotvec[2]);
+    rot_vec[0] = omega[0] * dt;
+    rot_vec[1] = omega[1] * dt;
+    rot_vec[2] = omega[2] * dt;
+    phi_len = ldg_math_sqrt_get(rot_vec[0] * rot_vec[0] + rot_vec[1] * rot_vec[1] + rot_vec[2] * rot_vec[2]);
 
     if (phi_len > LDG_MATH_QUATERNION_EPS)
     {
         half = phi_len * 0.5;
         scale = ldg_math_sin_get(half) / phi_len;
-        increment[0] = rotvec[0] * scale;
-        increment[1] = rotvec[1] * scale;
-        increment[2] = rotvec[2] * scale;
-        increment[3] = ldg_math_cos_get(half);
+        inc[0] = rot_vec[0] * scale;
+        inc[1] = rot_vec[1] * scale;
+        inc[2] = rot_vec[2] * scale;
+        inc[3] = ldg_math_cos_get(half);
     }
     else
     {
-        increment[0] = 0.0;
-        increment[1] = 0.0;
-        increment[2] = 0.0;
-        increment[3] = 1.0;
+        inc[0] = 0.0;
+        inc[1] = 0.0;
+        inc[2] = 0.0;
+        inc[3] = 1.0;
     }
 
-    tmp[3] = quaternion[3] * increment[3] - quaternion[0] * increment[0] - quaternion[1] * increment[1] - quaternion[2] * increment[2];
-    tmp[0] = quaternion[3] * increment[0] + quaternion[0] * increment[3] + quaternion[1] * increment[2] - quaternion[2] * increment[1];
-    tmp[1] = quaternion[3] * increment[1] - quaternion[0] * increment[2] + quaternion[1] * increment[3] + quaternion[2] * increment[0];
-    tmp[2] = quaternion[3] * increment[2] + quaternion[0] * increment[1] - quaternion[1] * increment[0] + quaternion[2] * increment[3];
+    tmp[3] = quaternion[3] * inc[3] - quaternion[0] * inc[0] - quaternion[1] * inc[1] - quaternion[2] * inc[2];
+    tmp[0] = quaternion[3] * inc[0] + quaternion[0] * inc[3] + quaternion[1] * inc[2] - quaternion[2] * inc[1];
+    tmp[1] = quaternion[3] * inc[1] - quaternion[0] * inc[2] + quaternion[1] * inc[3] + quaternion[2] * inc[0];
+    tmp[2] = quaternion[3] * inc[2] + quaternion[0] * inc[1] - quaternion[1] * inc[0] + quaternion[2] * inc[3];
 
     norm = ldg_math_sqrt_get(tmp[0] * tmp[0] + tmp[1] * tmp[1] + tmp[2] * tmp[2] + tmp[3] * tmp[3]);
     if (LDG_UNLIKELY(norm <= LDG_MATH_QUATERNION_EPS)) { return LDG_ERR_FUNC_ARG_INVALID; }
@@ -522,9 +522,9 @@ uint32_t ldg_math_quaternion_to_euler_compute(const double *quaternion, double *
 uint32_t ldg_math_quaternion_from_two_vec3_compute(const double *src, const double *dst, double *out)
 {
     double dot = 0.0;
-    double abs_x = 0.0;
-    double abs_y = 0.0;
-    double abs_z = 0.0;
+    double absolute_x = 0.0;
+    double absolute_y = 0.0;
+    double absolute_z = 0.0;
     double axis[LDG_MATH_QUATERNION_VEC_DIM] = { 0 };
     double axis_len = 0.0;
     double inv = 0.0;
@@ -549,17 +549,17 @@ uint32_t ldg_math_quaternion_from_two_vec3_compute(const double *src, const doub
 
     if ((dot + 1.0) < LDG_MATH_QUATERNION_EPS)
     {
-        abs_x = ldg_math_abs_get(src[0]);
-        abs_y = ldg_math_abs_get(src[1]);
-        abs_z = ldg_math_abs_get(src[2]);
+        absolute_x = ldg_math_absolute_get(src[0]);
+        absolute_y = ldg_math_absolute_get(src[1]);
+        absolute_z = ldg_math_absolute_get(src[2]);
 
-        if (abs_x <= abs_y && abs_x <= abs_z)
+        if (absolute_x <= absolute_y && absolute_x <= absolute_z)
         {
             axis[0] = 0.0;
             axis[1] = src[2];
             axis[2] = -src[1];
         }
-        else if (abs_y <= abs_z)
+        else if (absolute_y <= absolute_z)
         {
             axis[0] = -src[2];
             axis[1] = 0.0;

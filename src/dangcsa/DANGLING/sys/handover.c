@@ -5,6 +5,7 @@
 #include <dangling/core/macros.h>
 
 #define LDG_SYS_HANDOVER_MAGIC 0x474F5250
+#define LDG_SYS_HANDOVER_REV 2
 #define LDG_SYS_CTX_END_SYM "dangling_ctx_term"
 
 typedef uint32_t (*ldg_sys_sym_get_cb_t)(void *kernel, const char *name, uint64_t *out);
@@ -49,6 +50,8 @@ uint32_t ldg_sys_handover_set(const void *handover)
     given = (const ldg_sys_handover_t *)handover;
 
     if (LDG_UNLIKELY(given->magic != LDG_SYS_HANDOVER_MAGIC)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(given->rev != LDG_SYS_HANDOVER_REV)) { return LDG_ERR_UNSUPPORTED; }
 
     if (LDG_UNLIKELY(!given->sym_get || !given->kernel)) { return LDG_ERR_FUNC_ARG_INVALID; }
 

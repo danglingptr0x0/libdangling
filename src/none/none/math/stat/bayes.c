@@ -1,6 +1,7 @@
 
-#include <dangling/arch/fence.h>
+#include <dangling/arch/cpu.h>
 #include <dangling/arch/atomic.h>
+#include <dangling/math/math.h>
 #include <dangling/core/err.h>
 #include <dangling/mem/cpy.h>
 #include <dangling/core/macros.h>
@@ -19,9 +20,9 @@ static uint32_t ldg_math_stat_bayes_lock(ldg_math_stat_bayes_t *bayes)
     for (spin = 0; spin < LDG_MATH_STAT_BAYES_LOCK_SPIN_MAX; spin++)
     {
         expected = LDG_MATH_STAT_BAYES_LOCK_FREE;
-        if (LDG_CAS(&bayes->lock, &expected, LDG_MATH_STAT_BAYES_LOCK_HELD)) { return LDG_ERR_AOK; }
+        if (ldg_atomic_uint32_cas_is(&bayes->lock, &expected, LDG_MATH_STAT_BAYES_LOCK_HELD) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
-        LDG_PAUSE;
+        ldg_cpu_spin();
     }
 
     return LDG_ERR_BUSY;
@@ -37,7 +38,7 @@ static void ldg_math_stat_bayes_predictive(const ldg_math_stat_bayes_t *bayes, c
     double alpha_n = 0.0;
     double beta_n = 0.0;
     double dof = 0.0;
-    double scale_sq = 0.0;
+    double scale_square = 0.0;
     double var = 0.0;
     double diff = 0.0;
 
@@ -52,11 +53,11 @@ static void ldg_math_stat_bayes_predictive(const ldg_math_stat_bayes_t *bayes, c
     beta_n = bayes->prior_beta + 0.5 * ssd + (bayes->prior_kappa * obs * diff * diff) / (2.0 * kappa_n);
 
     dof = 2.0 * alpha_n;
-    scale_sq = beta_n * (kappa_n + 1.0) / (alpha_n * kappa_n);
+    scale_square = beta_n * (kappa_n + 1.0) / (alpha_n * kappa_n);
 
-    if (dof > 2.0) { var = scale_sq * dof / (dof - 2.0); }
+    if (dof > 2.0) { var = scale_square * dof / (dof - 2.0); }
 
-    else { var = scale_sq; }
+    else { var = scale_square; }
 
     if (var < 0.0) { var = 0.0; }
 
@@ -74,7 +75,7 @@ static uint32_t ldg_math_stat_bayes_moments(ldg_math_stat_bayes_t *bayes, uint16
 
     snap = bayes->kind[kind];
 
-    LDG_ST_RELEASE(bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
 
     ldg_math_stat_bayes_predictive(bayes, &snap, out_loc, out_var);
 
@@ -142,7 +143,7 @@ LDG_EXPORT uint32_t ldg_math_stat_bayes_observe(ldg_math_stat_bayes_t *bayes, ui
 
     bayes->total_obs++;
 
-    LDG_ST_RELEASE(bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -165,7 +166,7 @@ LDG_EXPORT uint32_t ldg_math_stat_bayes_proj_k(ldg_math_stat_bayes_t *bayes, uin
     ret = ldg_math_stat_bayes_moments(bayes, kind, &loc, &var);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    sigma = __builtin_sqrt(var);
+    sigma = ldg_math_sqrt_get(var);
 
     res = loc + risk_k * sigma;
     if (res < 0.0) { res = 0.0; }
@@ -245,7 +246,7 @@ LDG_EXPORT uint32_t ldg_math_stat_bayes_sigma_get(ldg_math_stat_bayes_t *bayes, 
     ret = ldg_math_stat_bayes_moments(bayes, kind, &loc, &var);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    *out = __builtin_sqrt(var);
+    *out = ldg_math_sqrt_get(var);
 
     return LDG_ERR_AOK;
 }
@@ -274,7 +275,7 @@ LDG_EXPORT uint64_t ldg_math_stat_bayes_obs_cunt_get(ldg_math_stat_bayes_t *baye
 
     res = bayes->kind[kind].obs_cunt;
 
-    LDG_ST_RELEASE(bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
 
     return res;
 }
@@ -291,7 +292,7 @@ LDG_EXPORT uint32_t ldg_math_stat_bayes_risk_k_set(ldg_math_stat_bayes_t *bayes,
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     bayes->risk_k = risk_k;
-    LDG_ST_RELEASE(bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -315,7 +316,7 @@ LDG_EXPORT uint32_t ldg_math_stat_bayes_kind_rst(ldg_math_stat_bayes_t *bayes, u
     kind_entry->mean = 0.0;
     kind_entry->m2 = 0.0;
     kind_entry->last = 0.0;
-    LDG_ST_RELEASE(bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }
@@ -340,7 +341,7 @@ LDG_EXPORT uint32_t ldg_math_stat_bayes_rst(ldg_math_stat_bayes_t *bayes)
         bayes->kind[idx].last = 0.0;
     }
     bayes->total_obs = 0;
-    LDG_ST_RELEASE(bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
+    ldg_atomic_uint32_st_set(&bayes->lock, LDG_MATH_STAT_BAYES_LOCK_FREE);
 
     return LDG_ERR_AOK;
 }

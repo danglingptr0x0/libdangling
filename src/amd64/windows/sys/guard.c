@@ -37,7 +37,7 @@ static uint8_t sys_guard_range_hit_is(const ldg_sys_guard_t *guard, uint64_t at,
     return LDG_TRUTH_FALSE;
 }
 
-static void sys_guard_land(void)
+__attribute__((noreturn)) static void sys_guard_land(void)
 {
     g_sys_guard.live->armed = LDG_TRUTH_FALSE;
 

@@ -28,67 +28,67 @@ static double ldg_math_phys_atmosphere_ozone_density_get(const ldg_math_phys_atm
 
     if (altitude < 0.0) { altitude = 0.0; }
 
-    offset = ldg_math_abs_get(altitude - hdr->ozone_center_altitude);
+    offset = ldg_math_absolute_get(altitude - hdr->ozone_center_altitude);
     if (offset >= hdr->ozone_half_width) { return 0.0; }
 
     return 1.0 - offset / hdr->ozone_half_width;
 }
 
-static double ldg_math_phys_atmosphere_ozone_wedge_depth_get(const ldg_math_phys_atmosphere_hdr_t *hdr, double altitude_lo, double altitude_hi)
+static double ldg_math_phys_atmosphere_ozone_wedge_depth_get(const ldg_math_phys_atmosphere_hdr_t *hdr, double altitude_low, double altitude_high)
 {
-    double lo = altitude_lo;
-    double hi = altitude_hi;
-    double base_lo = 0.0;
-    double base_hi = 0.0;
+    double low = altitude_low;
+    double high = altitude_high;
+    double base_low = 0.0;
+    double base_high = 0.0;
     double center = hdr->ozone_center_altitude;
     double depth = 0.0;
 
-    base_lo = center - hdr->ozone_half_width;
-    base_hi = center + hdr->ozone_half_width;
-    if (lo < base_lo) { lo = base_lo; }
+    base_low = center - hdr->ozone_half_width;
+    base_high = center + hdr->ozone_half_width;
+    if (low < base_low) { low = base_low; }
 
-    if (hi > base_hi) { hi = base_hi; }
+    if (high > base_high) { high = base_high; }
 
-    if (hi <= lo) { return 0.0; }
+    if (high <= low) { return 0.0; }
 
-    if (lo < center && hi > center)
+    if (low < center && high > center)
     {
-        depth = 0.5 * (ldg_math_phys_atmosphere_ozone_density_get(hdr, lo) + 1.0) * (center - lo);
-        return depth + 0.5 * (1.0 + ldg_math_phys_atmosphere_ozone_density_get(hdr, hi)) * (hi - center);
+        depth = 0.5 * (ldg_math_phys_atmosphere_ozone_density_get(hdr, low) + 1.0) * (center - low);
+        return depth + 0.5 * (1.0 + ldg_math_phys_atmosphere_ozone_density_get(hdr, high)) * (high - center);
     }
 
-    return 0.5 * (ldg_math_phys_atmosphere_ozone_density_get(hdr, lo) + ldg_math_phys_atmosphere_ozone_density_get(hdr, hi)) * (hi - lo);
+    return 0.5 * (ldg_math_phys_atmosphere_ozone_density_get(hdr, low) + ldg_math_phys_atmosphere_ozone_density_get(hdr, high)) * (high - low);
 }
 
-static double ldg_math_phys_atmosphere_ozone_segment_depth_get(const ldg_math_phys_atmosphere_hdr_t *hdr, double altitude_lo, double altitude_hi, double len)
+static double ldg_math_phys_atmosphere_ozone_segment_depth_get(const ldg_math_phys_atmosphere_hdr_t *hdr, double altitude_low, double altitude_high, double len)
 {
     double delta = 0.0;
-    double lo = altitude_lo;
-    double hi = altitude_hi;
+    double low = altitude_low;
+    double high = altitude_high;
     double swap = 0.0;
 
     if (hdr->ozone_half_width <= 0.0) { return 0.0; }
 
     if (len <= 0.0) { return 0.0; }
 
-    if (lo < 0.0) { lo = 0.0; }
+    if (low < 0.0) { low = 0.0; }
 
-    if (hi < 0.0) { hi = 0.0; }
+    if (high < 0.0) { high = 0.0; }
 
-    delta = hi - lo;
-    if (ldg_math_abs_get(delta) < 1.0e-9 * hdr->ozone_half_width) { return len * ldg_math_phys_atmosphere_ozone_density_get(hdr, 0.5 * (lo + hi)); }
+    delta = high - low;
+    if (ldg_math_absolute_get(delta) < 1.0e-9 * hdr->ozone_half_width) { return len * ldg_math_phys_atmosphere_ozone_density_get(hdr, 0.5 * (low + high)); }
 
-    if (lo > hi)
+    if (low > high)
     {
-        swap = lo;
-        lo = hi;
-        hi = swap;
+        swap = low;
+        low = high;
+        high = swap;
     }
 
-    return (len / (hi - lo)) * ldg_math_phys_atmosphere_ozone_wedge_depth_get(hdr, lo, hi);
+    return (len / (high - low)) * ldg_math_phys_atmosphere_ozone_wedge_depth_get(hdr, low, high);
 }
 
-static double ldg_math_phys_atmosphere_segment_depth_get(double scale_height, double altitude_lo, double altitude_hi, double len)
+static double ldg_math_phys_atmosphere_segment_depth_get(double scale_height, double altitude_low, double altitude_high, double len)
 {
     double delta = 0.0;
 
@@ -96,14 +96,14 @@ static double ldg_math_phys_atmosphere_segment_depth_get(double scale_height, do
 
     if (len <= 0.0) { return 0.0; }
 
-    if (altitude_lo < 0.0) { altitude_lo = 0.0; }
+    if (altitude_low < 0.0) { altitude_low = 0.0; }
 
-    if (altitude_hi < 0.0) { altitude_hi = 0.0; }
+    if (altitude_high < 0.0) { altitude_high = 0.0; }
 
-    delta = altitude_hi - altitude_lo;
-    if (ldg_math_abs_get(delta) < 1.0e-9 * scale_height) { return len * ldg_math_exp_get((0.0 - 0.5 * (altitude_lo + altitude_hi)) / scale_height); }
+    delta = altitude_high - altitude_low;
+    if (ldg_math_absolute_get(delta) < 1.0e-9 * scale_height) { return len * ldg_math_exp_get((0.0 - 0.5 * (altitude_low + altitude_high)) / scale_height); }
 
-    return len * (scale_height / delta) * (ldg_math_exp_get((0.0 - altitude_lo) / scale_height) - ldg_math_exp_get((0.0 - altitude_hi) / scale_height));
+    return len * (scale_height / delta) * (ldg_math_exp_get((0.0 - altitude_low) / scale_height) - ldg_math_exp_get((0.0 - altitude_high) / scale_height));
 }
 
 static double ldg_math_phys_atmosphere_fog_span_get(const ldg_math_phys_atmosphere_hdr_t *hdr, double radius, double mu, double ray_len, double *out_start)
@@ -111,8 +111,8 @@ static double ldg_math_phys_atmosphere_fog_span_get(const ldg_math_phys_atmosphe
     double limit_radius = 0.0;
     double disc = 0.0;
     double root = 0.0;
-    double span_lo = 0.0;
-    double span_hi = 0.0;
+    double span_low = 0.0;
+    double span_high = 0.0;
 
     *out_start = 0.0;
     if (hdr->fog_scale_height <= 0.0) { return 0.0; }
@@ -122,16 +122,16 @@ static double ldg_math_phys_atmosphere_fog_span_get(const ldg_math_phys_atmosphe
     if (disc <= 0.0) { return 0.0; }
 
     root = ldg_math_sqrt_get(disc);
-    span_lo = 0.0 - radius * mu - root;
-    span_hi = 0.0 - radius * mu + root;
-    if (span_lo < 0.0) { span_lo = 0.0; }
+    span_low = 0.0 - radius * mu - root;
+    span_high = 0.0 - radius * mu + root;
+    if (span_low < 0.0) { span_low = 0.0; }
 
-    if (span_hi > ray_len) { span_hi = ray_len; }
+    if (span_high > ray_len) { span_high = ray_len; }
 
-    if (span_hi <= span_lo) { return 0.0; }
+    if (span_high <= span_low) { return 0.0; }
 
-    *out_start = span_lo;
-    return span_hi - span_lo;
+    *out_start = span_low;
+    return span_high - span_low;
 }
 
 static double ldg_math_phys_atmosphere_rayleigh_phase_get(double nu)
@@ -142,11 +142,11 @@ static double ldg_math_phys_atmosphere_rayleigh_phase_get(double nu)
 static double ldg_math_phys_atmosphere_mie_phase_get(double anisotropy, double nu)
 {
     double square = anisotropy * anisotropy;
-    double denom = 1.0 + square - 2.0 * anisotropy * nu;
+    double denominator = 1.0 + square - 2.0 * anisotropy * nu;
 
-    if (denom < LDG_MATH_EPSILON) { denom = LDG_MATH_EPSILON; }
+    if (denominator < LDG_MATH_EPSILON) { denominator = LDG_MATH_EPSILON; }
 
-    return (3.0 / (8.0 * LDG_MATH_PI)) * ((1.0 - square) * (1.0 + nu * nu)) / ((2.0 + square) * denom * ldg_math_sqrt_get(denom));
+    return (3.0 / (8.0 * LDG_MATH_PI)) * ((1.0 - square) * (1.0 + nu * nu)) / ((2.0 + square) * denominator * ldg_math_sqrt_get(denominator));
 }
 
 static double ldg_math_phys_atmosphere_ray_len_get(const ldg_math_phys_atmosphere_hdr_t *hdr, double radius, double mu, uint8_t *ground_hit)
@@ -183,9 +183,9 @@ static double ldg_math_phys_atmosphere_horizon_get(const ldg_math_phys_atmospher
     return 0.0 - ldg_math_sqrt_get(horizon);
 }
 
-static void ldg_math_phys_atmosphere_axis_get(double val, double lo, double span, uint64_t cunt, uint64_t *idx, double *frac)
+static void ldg_math_phys_atmosphere_axis_get(double val, double low, double span, uint64_t cunt, uint64_t *idx, double *frac)
 {
-    double coord = (val - lo) / span * ((double)cunt - 1.0);
+    double coord = (val - low) / span * ((double)cunt - 1.0);
 
     if (coord < 0.0) { coord = 0.0; }
 
@@ -199,10 +199,10 @@ static void ldg_math_phys_atmosphere_axis_get(double val, double lo, double span
 
 static double ldg_math_phys_atmosphere_transmittance_corner_get(const ldg_math_phys_atmosphere_hdr_t *hdr, const double *transmittance, uint64_t idx_a, double frac_a, uint64_t idx_v, double frac_v, uint64_t bin)
 {
-    uint64_t row_lo = (idx_a * hdr->view_cunt + idx_v) * hdr->bin_cunt;
-    uint64_t row_hi = ((idx_a + 1) * hdr->view_cunt + idx_v) * hdr->bin_cunt;
+    uint64_t row_low = (idx_a * hdr->view_cunt + idx_v) * hdr->bin_cunt;
+    uint64_t row_high = ((idx_a + 1) * hdr->view_cunt + idx_v) * hdr->bin_cunt;
 
-    return (transmittance[row_lo + bin] * (1.0 - frac_v) + transmittance[row_lo + hdr->bin_cunt + bin] * frac_v) * (1.0 - frac_a) + (transmittance[row_hi + bin] * (1.0 - frac_v) + transmittance[row_hi + hdr->bin_cunt + bin] * frac_v) * frac_a;
+    return (transmittance[row_low + bin] * (1.0 - frac_v) + transmittance[row_low + hdr->bin_cunt + bin] * frac_v) * (1.0 - frac_a) + (transmittance[row_high + bin] * (1.0 - frac_v) + transmittance[row_high + hdr->bin_cunt + bin] * frac_v) * frac_a;
 }
 
 static double ldg_math_phys_atmosphere_transmittance_bin_get(const ldg_math_phys_atmosphere_hdr_t *hdr, const double *transmittance, double altitude, double mu, uint64_t bin)
@@ -408,10 +408,10 @@ uint32_t ldg_math_phys_atmosphere_single_fill(const ldg_math_phys_atmosphere_hdr
     double fog_start = 0.0;
     double fog_step = 0.0;
     double pre_step = 0.0;
-    double fog_seg_lo = 0.0;
-    double fog_seg_hi = 0.0;
-    double ozone_seg_lo = 0.0;
-    double ozone_seg_hi = 0.0;
+    double fog_seg_low = 0.0;
+    double fog_seg_high = 0.0;
+    double ozone_seg_low = 0.0;
+    double ozone_seg_high = 0.0;
     double mu_s_dist = 0.0;
     double horizon = 0.0;
     double frac_a = 0.0;
@@ -473,18 +473,18 @@ uint32_t ldg_math_phys_atmosphere_single_fill(const ldg_math_phys_atmosphere_hdr
                         altitude_next = radius_next - hdr->planet_radius;
                         density_rayleigh = ldg_math_phys_atmosphere_density_get(altitude_dist, hdr->rayleigh_scale_height);
                         density_mie = ldg_math_phys_atmosphere_density_get(altitude_dist, hdr->mie_scale_height);
-                        fog_seg_lo = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_prev, altitude_dist, step * 0.5);
-                        fog_seg_hi = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_dist, altitude_next, step * 0.5);
-                        ozone_seg_lo = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_prev, altitude_dist, step * 0.5);
-                        ozone_seg_hi = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_dist, altitude_next, step * 0.5);
+                        fog_seg_low = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_prev, altitude_dist, step * 0.5);
+                        fog_seg_high = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_dist, altitude_next, step * 0.5);
+                        ozone_seg_low = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_prev, altitude_dist, step * 0.5);
+                        ozone_seg_high = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_dist, altitude_next, step * 0.5);
                         depth_rayleigh_mid = depth_rayleigh + density_rayleigh * step * 0.5;
                         depth_mie_mid = depth_mie + density_mie * step * 0.5;
-                        depth_fog_mid = depth_fog + fog_seg_lo;
-                        depth_ozone_mid = depth_ozone + ozone_seg_lo;
+                        depth_fog_mid = depth_fog + fog_seg_low;
+                        depth_ozone_mid = depth_ozone + ozone_seg_low;
                         depth_rayleigh += density_rayleigh * step;
                         depth_mie += density_mie * step;
-                        depth_fog += fog_seg_lo + fog_seg_hi;
-                        depth_ozone += ozone_seg_lo + ozone_seg_hi;
+                        depth_fog += fog_seg_low + fog_seg_high;
+                        depth_ozone += ozone_seg_low + ozone_seg_high;
                         altitude_prev = altitude_next;
                         mu_s_dist = (radius * mu_s + dist * nu) / radius_dist;
                         if (mu_s_dist > 1.0) { mu_s_dist = 1.0; }
@@ -544,18 +544,18 @@ uint32_t ldg_math_phys_atmosphere_single_fill(const ldg_math_phys_atmosphere_hdr
                             altitude_next = radius_next - hdr->planet_radius;
                             density_rayleigh = ldg_math_phys_atmosphere_density_get(altitude_dist, hdr->rayleigh_scale_height);
                             density_mie = ldg_math_phys_atmosphere_density_get(altitude_dist, hdr->mie_scale_height);
-                            fog_seg_lo = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_prev, altitude_dist, fog_step * 0.5);
-                            fog_seg_hi = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_dist, altitude_next, fog_step * 0.5);
-                            ozone_seg_lo = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_prev, altitude_dist, fog_step * 0.5);
-                            ozone_seg_hi = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_dist, altitude_next, fog_step * 0.5);
+                            fog_seg_low = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_prev, altitude_dist, fog_step * 0.5);
+                            fog_seg_high = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_dist, altitude_next, fog_step * 0.5);
+                            ozone_seg_low = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_prev, altitude_dist, fog_step * 0.5);
+                            ozone_seg_high = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_dist, altitude_next, fog_step * 0.5);
                             depth_rayleigh_mid = depth_rayleigh + density_rayleigh * fog_step * 0.5;
                             depth_mie_mid = depth_mie + density_mie * fog_step * 0.5;
-                            depth_fog_mid = depth_fog + fog_seg_lo;
-                            depth_ozone_mid = depth_ozone + ozone_seg_lo;
+                            depth_fog_mid = depth_fog + fog_seg_low;
+                            depth_ozone_mid = depth_ozone + ozone_seg_low;
                             depth_rayleigh += density_rayleigh * fog_step;
                             depth_mie += density_mie * fog_step;
-                            depth_fog += fog_seg_lo + fog_seg_hi;
-                            depth_ozone += ozone_seg_lo + ozone_seg_hi;
+                            depth_fog += fog_seg_low + fog_seg_high;
+                            depth_ozone += ozone_seg_low + ozone_seg_high;
                             altitude_prev = altitude_next;
                             mu_s_dist = (radius * mu_s + dist * nu) / radius_dist;
                             if (mu_s_dist > 1.0) { mu_s_dist = 1.0; }
@@ -572,7 +572,7 @@ uint32_t ldg_math_phys_atmosphere_single_fill(const ldg_math_phys_atmosphere_hdr
                             {
                                 view_transmittance = ldg_math_exp_get(0.0 - (rayleigh[bin] * depth_rayleigh_mid + mie_extinction * depth_mie_mid + fog_extinction * depth_fog_mid + ozone[bin] * depth_ozone_mid));
                                 sun_transmittance = ldg_math_phys_atmosphere_transmittance_corner_get(hdr, transmittance, sun_idx_a, frac_a, sun_idx_v, frac_v, bin);
-                                delta_fog[base + bin] += view_transmittance * sun_transmittance * (fog_seg_lo + fog_seg_hi);
+                                delta_fog[base + bin] += view_transmittance * sun_transmittance * (fog_seg_low + fog_seg_high);
                             }
                         }
                     }
@@ -826,10 +826,10 @@ uint32_t ldg_math_phys_atmosphere_order_fill(const ldg_math_phys_atmosphere_hdr_
     double radius_next = 0.0;
     double altitude_next = 0.0;
     double altitude_prev = 0.0;
-    double fog_seg_lo = 0.0;
-    double fog_seg_hi = 0.0;
-    double ozone_seg_lo = 0.0;
-    double ozone_seg_hi = 0.0;
+    double fog_seg_low = 0.0;
+    double fog_seg_high = 0.0;
+    double ozone_seg_low = 0.0;
+    double ozone_seg_high = 0.0;
     double view_transmittance = 0.0;
     double mie_extinction = 0.0;
     double fog_extinction = 0.0;
@@ -878,18 +878,18 @@ uint32_t ldg_math_phys_atmosphere_order_fill(const ldg_math_phys_atmosphere_hdr_
                         altitude_next = radius_next - hdr->planet_radius;
                         density_rayleigh = ldg_math_phys_atmosphere_density_get(altitude_dist, hdr->rayleigh_scale_height);
                         density_mie = ldg_math_phys_atmosphere_density_get(altitude_dist, hdr->mie_scale_height);
-                        fog_seg_lo = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_prev, altitude_dist, step * 0.5);
-                        fog_seg_hi = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_dist, altitude_next, step * 0.5);
-                        ozone_seg_lo = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_prev, altitude_dist, step * 0.5);
-                        ozone_seg_hi = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_dist, altitude_next, step * 0.5);
+                        fog_seg_low = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_prev, altitude_dist, step * 0.5);
+                        fog_seg_high = ldg_math_phys_atmosphere_segment_depth_get(hdr->fog_scale_height, altitude_dist, altitude_next, step * 0.5);
+                        ozone_seg_low = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_prev, altitude_dist, step * 0.5);
+                        ozone_seg_high = ldg_math_phys_atmosphere_ozone_segment_depth_get(hdr, altitude_dist, altitude_next, step * 0.5);
                         depth_rayleigh_mid = depth_rayleigh + density_rayleigh * step * 0.5;
                         depth_mie_mid = depth_mie + density_mie * step * 0.5;
-                        depth_fog_mid = depth_fog + fog_seg_lo;
-                        depth_ozone_mid = depth_ozone + ozone_seg_lo;
+                        depth_fog_mid = depth_fog + fog_seg_low;
+                        depth_ozone_mid = depth_ozone + ozone_seg_low;
                         depth_rayleigh += density_rayleigh * step;
                         depth_mie += density_mie * step;
-                        depth_fog += fog_seg_lo + fog_seg_hi;
-                        depth_ozone += ozone_seg_lo + ozone_seg_hi;
+                        depth_fog += fog_seg_low + fog_seg_high;
+                        depth_ozone += ozone_seg_low + ozone_seg_high;
                         altitude_prev = altitude_next;
                         mu_dist = (radius * mu + dist) / radius_dist;
                         if (mu_dist > 1.0) { mu_dist = 1.0; }

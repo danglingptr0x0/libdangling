@@ -75,25 +75,25 @@ static uint32_t io_hid_wide_cpy(const char *src, WCHAR *out, uint32_t cap)
 
 static uint8_t io_hid_bus_get(const char *path)
 {
-    char folded[LDG_IO_HID_PATH_MAX] = LDG_ARR_ZERO_INIT;
+    char path_lower[LDG_IO_HID_PATH_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t idx = 0;
     uint64_t at = 0;
 
     while (idx + LDG_STR_TERM_SIZE < LDG_IO_HID_PATH_MAX && path[idx] != LDG_STR_TERM)
     {
-        folded[idx] = path[idx];
-        if (ldg_char_upper_is((uint8_t)path[idx]) == LDG_TRUTH_TRUE) { folded[idx] = (char)(path[idx] + LDG_IO_HID_CASE_GAP); }
+        path_lower[idx] = path[idx];
+        if (ldg_char_upper_is((uint8_t)path[idx]) == LDG_TRUTH_TRUE) { path_lower[idx] = (char)(path[idx] + LDG_IO_HID_CASE_GAP); }
 
         idx++;
     }
 
-    folded[idx] = LDG_STR_TERM;
+    path_lower[idx] = LDG_STR_TERM;
 
-    if (ldg_str_substring_find(folded, LDG_IO_HID_BT_CLASSIC_TAG, LDG_IO_HID_PATH_MAX, &at) == LDG_ERR_AOK) { return LDG_IO_HID_BUS_BT; }
+    if (ldg_str_substring_find(path_lower, LDG_IO_HID_BT_CLASSIC_TAG, LDG_IO_HID_PATH_MAX, &at) == LDG_ERR_AOK) { return LDG_IO_HID_BUS_BT; }
 
-    if (ldg_str_substring_find(folded, LDG_IO_HID_BT_LE_TAG, LDG_IO_HID_PATH_MAX, &at) == LDG_ERR_AOK) { return LDG_IO_HID_BUS_BT; }
+    if (ldg_str_substring_find(path_lower, LDG_IO_HID_BT_LE_TAG, LDG_IO_HID_PATH_MAX, &at) == LDG_ERR_AOK) { return LDG_IO_HID_BUS_BT; }
 
-    if (ldg_str_substring_find(folded, LDG_IO_HID_USB_TAG, LDG_IO_HID_PATH_MAX, &at) == LDG_ERR_AOK) { return LDG_IO_HID_BUS_USB; }
+    if (ldg_str_substring_find(path_lower, LDG_IO_HID_USB_TAG, LDG_IO_HID_PATH_MAX, &at) == LDG_ERR_AOK) { return LDG_IO_HID_BUS_USB; }
 
     return LDG_IO_HID_BUS_UNKNOWN;
 }
@@ -165,11 +165,13 @@ uint32_t ldg_io_hid_list(ldg_io_hid_info_t *out, uint32_t cap, uint32_t *out_cun
     uint32_t total = 0;
     uint32_t ret = LDG_ERR_AOK;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     HidD_GetHidGuid(&hid_class);
 
@@ -205,6 +207,12 @@ uint32_t ldg_io_hid_list(ldg_io_hid_info_t *out, uint32_t cap, uint32_t *out_cun
     if (LDG_UNLIKELY(!SetupDiDestroyDeviceInfoList(set))) { return LDG_ERR_IO_CLOSE; }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (!out)
+    {
+        *out_cunt = total;
+        return LDG_ERR_AOK;
+    }
 
     *out_cunt = (total > cap) ? cap : total;
 

@@ -60,7 +60,7 @@ static double ldg_math_phys_sweep_sphere_seg_gap(const ldg_math_phys_sweep_desc_
 
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        seg_a[axis] = sweep->origin[axis] + frac * sweep->disp[axis];
+        seg_a[axis] = sweep->orig[axis] + frac * sweep->disp[axis];
         seg_b[axis] = sweep->point_b[axis] + frac * sweep->disp[axis];
     }
     return ldg_math_phys_sweep_seg_point_dist(seg_a, seg_b, center, closest) - thr;
@@ -113,10 +113,10 @@ static uint32_t ldg_math_phys_sweep_plane_solve(const ldg_math_phys_sweep_desc_t
 
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { unit[axis] = tgt->normal[axis] / norm_len; }
 
-    for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { start[axis] = sweep->origin[axis]; }
+    for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { start[axis] = sweep->orig[axis]; }
     if (is_segment == LDG_TRUTH_TRUE)
     {
-        dot_start = ldg_math_phys_sweep_dot(sweep->origin, unit);
+        dot_start = ldg_math_phys_sweep_dot(sweep->orig, unit);
         dot_b = ldg_math_phys_sweep_dot(sweep->point_b, unit);
         if (dot_b < dot_start) { for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { start[axis] = sweep->point_b[axis]; } }
     }
@@ -160,7 +160,7 @@ static uint32_t ldg_math_phys_sweep_sphere_point_solve(const ldg_math_phys_sweep
     thr = tgt->radius + rm;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        rel[axis] = sweep->origin[axis] - tgt->center[axis];
+        rel[axis] = sweep->orig[axis] - tgt->center[axis];
         rel2 += rel[axis] * rel[axis];
     }
 
@@ -179,7 +179,7 @@ static uint32_t ldg_math_phys_sweep_sphere_point_solve(const ldg_math_phys_sweep
         if (toi < 0.0 || toi > 1.0) { *hit = LDG_TRUTH_FALSE; return LDG_ERR_AOK; }
     }
 
-    for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { contact[axis] = sweep->origin[axis] + toi * sweep->disp[axis]; }
+    for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { contact[axis] = sweep->orig[axis] + toi * sweep->disp[axis]; }
     ldg_math_phys_sweep_sphere_normal_set(contact, tgt->center, tgt->radius, out->normal, out->point);
     out->toi = toi;
     *hit = LDG_TRUTH_TRUE;
@@ -191,12 +191,12 @@ static uint32_t ldg_math_phys_sweep_sphere_seg_solve(const ldg_math_phys_sweep_d
     double closest[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double thr = 0.0;
     double gap0 = 0.0;
-    double lo = 0.0;
-    double hi = 0.0;
-    double probe_lo = 0.0;
-    double probe_hi = 0.0;
-    double gap_lo = 0.0;
-    double gap_hi = 0.0;
+    double low = 0.0;
+    double high = 0.0;
+    double probe_low = 0.0;
+    double probe_high = 0.0;
+    double gap_low = 0.0;
+    double gap_high = 0.0;
     double mid = 0.0;
     double gap_mid = 0.0;
     double toi = 0.0;
@@ -212,47 +212,47 @@ static uint32_t ldg_math_phys_sweep_sphere_seg_solve(const ldg_math_phys_sweep_d
         return LDG_ERR_AOK;
     }
 
-    lo = 0.0;
-    hi = 1.0;
-    probe_lo = hi - LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (hi - lo);
-    probe_hi = lo + LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (hi - lo);
-    gap_lo = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_lo, closest);
-    gap_hi = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_hi, closest);
+    low = 0.0;
+    high = 1.0;
+    probe_low = high - LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (high - low);
+    probe_high = low + LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (high - low);
+    gap_low = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_low, closest);
+    gap_high = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_high, closest);
     for (iter = 0; iter < LDG_MATH_PHYS_SWEEP_GOLDEN_ITER; iter++)
     {
-        if (gap_lo < gap_hi)
+        if (gap_low < gap_high)
         {
-            hi = probe_hi;
-            probe_hi = probe_lo;
-            gap_hi = gap_lo;
-            probe_lo = hi - LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (hi - lo);
-            gap_lo = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_lo, closest);
+            high = probe_high;
+            probe_high = probe_low;
+            gap_high = gap_low;
+            probe_low = high - LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (high - low);
+            gap_low = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_low, closest);
         }
         else
         {
-            lo = probe_lo;
-            probe_lo = probe_hi;
-            gap_lo = gap_hi;
-            probe_hi = lo + LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (hi - lo);
-            gap_hi = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_hi, closest);
+            low = probe_low;
+            probe_low = probe_high;
+            gap_low = gap_high;
+            probe_high = low + LDG_MATH_PHYS_SWEEP_GOLDEN_RATIO * (high - low);
+            gap_high = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, probe_high, closest);
         }
     }
 
-    mid = 0.5 * (lo + hi);
+    mid = 0.5 * (low + high);
     gap_mid = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, mid, closest);
     if (gap_mid > 0.0) { *hit = LDG_TRUTH_FALSE; return LDG_ERR_AOK; }
 
-    lo = 0.0;
-    hi = mid;
+    low = 0.0;
+    high = mid;
     for (iter = 0; iter < LDG_MATH_PHYS_SWEEP_BISECT_ITER; iter++)
     {
-        toi = 0.5 * (lo + hi);
+        toi = 0.5 * (low + high);
         gap_mid = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, toi, closest);
-        if (gap_mid > 0.0) { lo = toi; }
-        else { hi = toi; }
+        if (gap_mid > 0.0) { low = toi; }
+        else { high = toi; }
     }
 
-    toi = hi;
+    toi = high;
     gap_mid = ldg_math_phys_sweep_sphere_seg_gap(sweep, tgt->center, thr, toi, closest);
     if (LDG_UNLIKELY(gap_mid > 0.0)) { *hit = LDG_TRUTH_FALSE; return LDG_ERR_AOK; }
 
@@ -312,7 +312,7 @@ static uint32_t ldg_math_phys_sweep_desc_ck(const ldg_math_phys_sweep_desc_t *sw
 
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(sweep->origin[axis]) || !ldg_math_finite_is(sweep->disp[axis]))) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(sweep->orig[axis]) || !ldg_math_finite_is(sweep->disp[axis]))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
         if (LDG_UNLIKELY(sweep->shape == LDG_MATH_PHYS_SWEEP_CAPSULE && !ldg_math_finite_is(sweep->point_b[axis]))) { return LDG_ERR_FUNC_ARG_INVALID; }
     }

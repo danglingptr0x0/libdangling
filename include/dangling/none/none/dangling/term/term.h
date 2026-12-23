@@ -33,8 +33,7 @@
 #define LDG_TERM_MARK_OUTPUT 3
 
 #define LDG_TERM_CHARSET_ASCII 0
-#define LDG_TERM_CHARSET_GRAPHIC 1
-#define LDG_TERM_CHARSET_UK 2
+#define LDG_TERM_CHARSET_LN_DRAW 1
 
 #define LDG_TERM_LN_SINGLE 0
 #define LDG_TERM_LN_DOUBLE_TOP 1
@@ -73,6 +72,13 @@ typedef struct ldg_term_cell
     uint8_t fg[LDG_TERM_RGB_CUNT];
     uint8_t bg[LDG_TERM_RGB_CUNT];
 } ldg_term_cell_t;
+
+typedef struct ldg_term_ch_decoded
+{
+    uint8_t ascii;
+    uint8_t ln_draw;
+    uint8_t pudding[2];
+} ldg_term_ch_decoded_t;
 
 typedef struct ldg_term_conf
 {
@@ -121,7 +127,7 @@ typedef struct ldg_term
     ldg_term_cell_t *scrollback;
     ldg_term_img_t *img;
     ldg_term_placement_t *placement;
-    uint8_t *img_pixel;
+    uint8_t *img_pxl;
     uint8_t *tab_stop;
     uint8_t *ln_attr;
     uint8_t *buff;
@@ -186,6 +192,7 @@ LDG_EXPORT uint32_t ldg_term_destroy(ldg_term_t **term);
 LDG_EXPORT uint32_t ldg_term_rst(ldg_term_t *term);
 
 LDG_EXPORT uint32_t ldg_term_ch_put(ldg_term_t *term, uint8_t ch);
+LDG_EXPORT uint32_t ldg_term_ch_decode(uint8_t ch, ldg_term_ch_decoded_t *out);
 LDG_EXPORT uint32_t ldg_term_ln_feed(ldg_term_t *term);
 LDG_EXPORT uint32_t ldg_term_carriage_ret(ldg_term_t *term);
 LDG_EXPORT uint32_t ldg_term_backspace(ldg_term_t *term);
@@ -229,10 +236,10 @@ LDG_EXPORT uint32_t ldg_term_ln_attr_set(ldg_term_t *term, uint8_t attr);
 LDG_EXPORT uint32_t ldg_term_ln_attr_get(const ldg_term_t *term, uint32_t row, uint8_t *out);
 LDG_EXPORT uint32_t ldg_term_align_fill(ldg_term_t *term);
 LDG_EXPORT uint32_t ldg_term_soft_rst(ldg_term_t *term);
-LDG_EXPORT uint32_t ldg_term_img_st(ldg_term_t *term, uint32_t id, uint32_t width, uint32_t height, uint8_t fmt, const uint8_t *pixel, uint32_t size);
+LDG_EXPORT uint32_t ldg_term_img_st(ldg_term_t *term, uint32_t id, uint32_t width, uint32_t height, uint8_t fmt, const uint8_t *pxl, uint32_t size);
 LDG_EXPORT uint32_t ldg_term_img_drop(ldg_term_t *term, uint32_t id);
 LDG_EXPORT uint32_t ldg_term_img_get(const ldg_term_t *term, uint32_t id, ldg_term_img_t *out);
-LDG_EXPORT uint32_t ldg_term_img_pixel_get(const ldg_term_t *term, uint32_t id, const uint8_t **out, uint32_t *out_size);
+LDG_EXPORT uint32_t ldg_term_img_pxl_get(const ldg_term_t *term, uint32_t id, const uint8_t **out, uint32_t *out_size);
 LDG_EXPORT uint32_t ldg_term_placement_add(ldg_term_t *term, const ldg_term_placement_t *placement);
 LDG_EXPORT uint32_t ldg_term_placement_cunt_get(const ldg_term_t *term, uint32_t *out);
 LDG_EXPORT uint32_t ldg_term_placement_get(const ldg_term_t *term, uint32_t idx, ldg_term_placement_t *out);

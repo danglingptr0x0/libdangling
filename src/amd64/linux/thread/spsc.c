@@ -66,17 +66,17 @@ uint32_t ldg_spsc_push(ldg_spsc_queue_t *queue, const void *item)
 
     if (LDG_UNLIKELY(queue->cap == 0 || !queue->buff)) { return LDG_ERR_NOT_INIT; }
 
-    hd = LDG_LD_ACQUIRE(queue->hd);
+    hd = ldg_atomic_uint64_ld_get(&queue->hd);
     next_hd = (hd + 1) % queue->cap;
 
-    if (next_hd == LDG_LD_ACQUIRE(queue->tail)) { return LDG_ERR_FULL; }
+    if (next_hd == ldg_atomic_uint64_ld_get(&queue->tail)) { return LDG_ERR_FULL; }
 
     if (LDG_UNLIKELY(hd >= queue->cap || hd * queue->item_size + queue->item_size > queue->buff_size)) { return LDG_ERR_BOUNDS; }
 
     dst = queue->buff + (hd * queue->item_size);
     if (LDG_UNLIKELY(ldg_mem_secure_cpy(dst, item, queue->item_size) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-    LDG_ST_RELEASE(queue->hd, next_hd);
+    ldg_atomic_uint64_st_set(&queue->hd, next_hd);
 
     return LDG_ERR_AOK;
 }
@@ -90,16 +90,16 @@ uint32_t ldg_spsc_pop(ldg_spsc_queue_t *queue, void *item_out)
 
     if (LDG_UNLIKELY(queue->cap == 0 || !queue->buff)) { return LDG_ERR_NOT_INIT; }
 
-    tail = LDG_LD_ACQUIRE(queue->tail);
+    tail = ldg_atomic_uint64_ld_get(&queue->tail);
 
-    if (tail == LDG_LD_ACQUIRE(queue->hd)) { return LDG_ERR_EMPTY; }
+    if (tail == ldg_atomic_uint64_ld_get(&queue->hd)) { return LDG_ERR_EMPTY; }
 
     if (LDG_UNLIKELY(tail >= queue->cap || tail * queue->item_size + queue->item_size > queue->buff_size)) { return LDG_ERR_BOUNDS; }
 
     src = queue->buff + (tail * queue->item_size);
     if (LDG_UNLIKELY(ldg_mem_secure_cpy(item_out, src, queue->item_size) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
-    LDG_ST_RELEASE(queue->tail, (tail + 1) % queue->cap);
+    ldg_atomic_uint64_st_set(&queue->tail, (tail + 1) % queue->cap);
 
     return LDG_ERR_AOK;
 }
@@ -113,9 +113,9 @@ uint32_t ldg_spsc_peek(ldg_spsc_queue_t *queue, void *item_out)
 
     if (LDG_UNLIKELY(queue->cap == 0 || !queue->buff)) { return LDG_ERR_NOT_INIT; }
 
-    tail = LDG_LD_ACQUIRE(queue->tail);
+    tail = ldg_atomic_uint64_ld_get(&queue->tail);
 
-    if (tail == LDG_LD_ACQUIRE(queue->hd)) { return LDG_ERR_EMPTY; }
+    if (tail == ldg_atomic_uint64_ld_get(&queue->hd)) { return LDG_ERR_EMPTY; }
 
     if (LDG_UNLIKELY(tail >= queue->cap || tail * queue->item_size + queue->item_size > queue->buff_size)) { return LDG_ERR_BOUNDS; }
 
@@ -132,8 +132,8 @@ uint64_t ldg_spsc_cunt_get(const ldg_spsc_queue_t *queue)
 
     if (LDG_UNLIKELY(!queue)) { return UINT64_MAX; }
 
-    hd = LDG_LD_ACQUIRE(queue->hd);
-    tail = LDG_LD_ACQUIRE(queue->tail);
+    hd = ldg_atomic_uint64_ld_get(&queue->hd);
+    tail = ldg_atomic_uint64_ld_get(&queue->tail);
 
     if (hd >= tail) { return hd - tail; }
 
@@ -144,7 +144,7 @@ uint8_t ldg_spsc_empty_is(const ldg_spsc_queue_t *queue)
 {
     if (LDG_UNLIKELY(!queue)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_LD_ACQUIRE(queue->hd) == LDG_LD_ACQUIRE(queue->tail)) { return LDG_TRUTH_TRUE; }
+    if (ldg_atomic_uint64_ld_get(&queue->hd) == ldg_atomic_uint64_ld_get(&queue->tail)) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
@@ -157,9 +157,9 @@ uint8_t ldg_spsc_full_is(const ldg_spsc_queue_t *queue)
 
     if (LDG_UNLIKELY(queue->cap == 0)) { return LDG_ERR_NOT_INIT; }
 
-    next_hd = (LDG_LD_ACQUIRE(queue->hd) + 1) % queue->cap;
+    next_hd = (ldg_atomic_uint64_ld_get(&queue->hd) + 1) % queue->cap;
 
-    if (next_hd == LDG_LD_ACQUIRE(queue->tail)) { return LDG_TRUTH_TRUE; }
+    if (next_hd == ldg_atomic_uint64_ld_get(&queue->tail)) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }

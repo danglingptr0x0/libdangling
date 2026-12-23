@@ -17,17 +17,17 @@ static uint32_t cusum_init_ck(const ldg_math_stat_cusum_t *cusum)
     return LDG_ERR_AOK;
 }
 
-static void cusum_side_step(double *level, uint64_t *run, double gain)
+static void cusum_side_step(double *lvl, uint64_t *run, double gain)
 {
-    *level += gain;
+    *lvl += gain;
 
-    if (*level > CUSUM_NONE)
+    if (*lvl > CUSUM_NONE)
     {
         (*run)++;
         return;
     }
 
-    *level = CUSUM_NONE;
+    *lvl = CUSUM_NONE;
     *run = 0;
 }
 
@@ -79,7 +79,7 @@ uint32_t ldg_math_stat_cusum_observe(ldg_math_stat_cusum_t *cusum, double val, u
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_stat_cusum_level_get(const ldg_math_stat_cusum_t *cusum, uint32_t side, double *out)
+uint32_t ldg_math_stat_cusum_lvl_get(const ldg_math_stat_cusum_t *cusum, uint32_t side, double *out)
 {
     uint32_t ret = 0;
 

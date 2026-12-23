@@ -5,28 +5,17 @@
 #include <time.h>
 #include <windows.h>
 
-#define LDG_TIME_CYCLE_HI_SHIFT 32
 #define LDG_TIME_WAITABLE_HIGH_RES 0x00000002
 #define LDG_TIME_CEIL_BIAS 1
 #define LDG_TIME_NS_PER_FILETIME_TICK 100
 #define LDG_TIME_TIMER_PERIOD_ONCE 0
 
-uint64_t ldg_time_cycle_get(void)
-{
-    uint32_t lo = 0;
-    uint32_t hi = 0;
-
-    __asm__ __volatile__ ("rdtsc" : "=a" (lo), "=d" (hi));
-
-    return ((uint64_t)hi << LDG_TIME_CYCLE_HI_SHIFT) | (uint64_t)lo;
-}
-
 uint32_t ldg_time_ns_delay(uint64_t duration)
 {
     LARGE_INTEGER due = LDG_STRUCT_ZERO_INIT;
     HANDLE timer = 0x0;
-    uint64_t millis = 0;
-    uint64_t ticks = 0;
+    uint64_t ms = 0;
+    uint64_t tick_cunt = 0;
     DWORD waited = 0;
 
     if (duration == 0) { return LDG_ERR_AOK; }
@@ -35,20 +24,20 @@ uint32_t ldg_time_ns_delay(uint64_t duration)
 
     if (!timer)
     {
-        millis = (duration + LDG_NS_PER_MS - LDG_TIME_CEIL_BIAS) / LDG_NS_PER_MS;
+        ms = (duration + LDG_NS_PER_MS - LDG_TIME_CEIL_BIAS) / LDG_NS_PER_MS;
 
-        if (LDG_UNLIKELY(millis >= (uint64_t)INFINITE)) { millis = (uint64_t)INFINITE - LDG_TIME_CEIL_BIAS; }
+        if (LDG_UNLIKELY(ms >= (uint64_t)INFINITE)) { ms = (uint64_t)INFINITE - LDG_TIME_CEIL_BIAS; }
 
-        Sleep((DWORD)millis);
+        Sleep((DWORD)ms);
 
         return LDG_ERR_AOK;
     }
 
-    ticks = (duration + LDG_TIME_NS_PER_FILETIME_TICK - LDG_TIME_CEIL_BIAS) / LDG_TIME_NS_PER_FILETIME_TICK;
+    tick_cunt = (duration + LDG_TIME_NS_PER_FILETIME_TICK - LDG_TIME_CEIL_BIAS) / LDG_TIME_NS_PER_FILETIME_TICK;
 
-    if (LDG_UNLIKELY(ticks > (uint64_t)INT64_MAX)) { ticks = (uint64_t)INT64_MAX; }
+    if (LDG_UNLIKELY(tick_cunt > (uint64_t)INT64_MAX)) { tick_cunt = (uint64_t)INT64_MAX; }
 
-    due.QuadPart = -(int64_t)ticks;
+    due.QuadPart = -(int64_t)tick_cunt;
 
     if (LDG_UNLIKELY(!SetWaitableTimer(timer, &due, LDG_TIME_TIMER_PERIOD_ONCE, 0x0, 0x0, FALSE)))
     {

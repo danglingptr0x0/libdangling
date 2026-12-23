@@ -24,21 +24,21 @@ double fog_density(double altitude, double scale)
 
 const double LDG_ATMOSPHERE_FOG_LIMIT_SCALE = 20.0lf;
 
-double segment_depth(double altitude_lo, double altitude_hi, double len, double scale)
+double segment_depth(double altitude_low, double altitude_high, double len, double scale)
 {
-    double lo = altitude_lo;
-    double hi = altitude_hi;
+    double low = altitude_low;
+    double high = altitude_high;
     double delta = 0.0lf;
     if (scale <= 0.0lf || len <= 0.0lf) { return 0.0lf; }
 
-    if (lo < 0.0lf) { lo = 0.0lf; }
+    if (low < 0.0lf) { low = 0.0lf; }
 
-    if (hi < 0.0lf) { hi = 0.0lf; }
+    if (high < 0.0lf) { high = 0.0lf; }
 
-    delta = hi - lo;
-    if (abs(delta) < 1.0e-9lf * scale) { return len * ldg_exp((0.0lf - 0.5lf * (lo + hi)) / scale); }
+    delta = high - low;
+    if (abs(delta) < 1.0e-9lf * scale) { return len * ldg_exp((0.0lf - 0.5lf * (low + high)) / scale); }
 
-    return len * (scale / delta) * (ldg_exp((0.0lf - lo) / scale) - ldg_exp((0.0lf - hi) / scale));
+    return len * (scale / delta) * (ldg_exp((0.0lf - low) / scale) - ldg_exp((0.0lf - high) / scale));
 }
 
 double ozone_density(double altitude, double center, double half_width)
@@ -55,51 +55,51 @@ double ozone_density(double altitude, double center, double half_width)
     return 1.0lf - offset / half_width;
 }
 
-double ozone_wedge_depth(double altitude_lo, double altitude_hi, double center, double half_width)
+double ozone_wedge_depth(double altitude_low, double altitude_high, double center, double half_width)
 {
-    double lo = altitude_lo;
-    double hi = altitude_hi;
-    double base_lo = center - half_width;
-    double base_hi = center + half_width;
+    double low = altitude_low;
+    double high = altitude_high;
+    double base_low = center - half_width;
+    double base_high = center + half_width;
     double depth = 0.0lf;
-    if (lo < base_lo) { lo = base_lo; }
+    if (low < base_low) { low = base_low; }
 
-    if (hi > base_hi) { hi = base_hi; }
+    if (high > base_high) { high = base_high; }
 
-    if (hi <= lo) { return 0.0lf; }
+    if (high <= low) { return 0.0lf; }
 
-    if (lo < center && hi > center)
+    if (low < center && high > center)
     {
-        depth = 0.5lf * (ozone_density(lo, center, half_width) + 1.0lf) * (center - lo);
-        return depth + 0.5lf * (1.0lf + ozone_density(hi, center, half_width)) * (hi - center);
+        depth = 0.5lf * (ozone_density(low, center, half_width) + 1.0lf) * (center - low);
+        return depth + 0.5lf * (1.0lf + ozone_density(high, center, half_width)) * (high - center);
     }
 
-    return 0.5lf * (ozone_density(lo, center, half_width) + ozone_density(hi, center, half_width)) * (hi - lo);
+    return 0.5lf * (ozone_density(low, center, half_width) + ozone_density(high, center, half_width)) * (high - low);
 }
 
-double ozone_segment_depth(double altitude_lo, double altitude_hi, double len, double center, double half_width)
+double ozone_segment_depth(double altitude_low, double altitude_high, double len, double center, double half_width)
 {
-    double lo = altitude_lo;
-    double hi = altitude_hi;
+    double low = altitude_low;
+    double high = altitude_high;
     double swap = 0.0lf;
     double delta = 0.0lf;
     if (half_width <= 0.0lf || len <= 0.0lf) { return 0.0lf; }
 
-    if (lo < 0.0lf) { lo = 0.0lf; }
+    if (low < 0.0lf) { low = 0.0lf; }
 
-    if (hi < 0.0lf) { hi = 0.0lf; }
+    if (high < 0.0lf) { high = 0.0lf; }
 
-    delta = hi - lo;
-    if (abs(delta) < 1.0e-9lf * half_width) { return len * ozone_density(0.5lf * (lo + hi), center, half_width); }
+    delta = high - low;
+    if (abs(delta) < 1.0e-9lf * half_width) { return len * ozone_density(0.5lf * (low + high), center, half_width); }
 
-    if (lo > hi)
+    if (low > high)
     {
-        swap = lo;
-        lo = hi;
-        hi = swap;
+        swap = low;
+        low = high;
+        high = swap;
     }
 
-    return (len / (hi - lo)) * ozone_wedge_depth(lo, hi, center, half_width);
+    return (len / (high - low)) * ozone_wedge_depth(low, high, center, half_width);
 }
 
 double fog_span(double planet_radius, double fog_scale, double radius, double mu, double ray_len, out double start)
@@ -107,8 +107,8 @@ double fog_span(double planet_radius, double fog_scale, double radius, double mu
     double limit_radius = 0.0lf;
     double disc = 0.0lf;
     double root = 0.0lf;
-    double span_lo = 0.0lf;
-    double span_hi = 0.0lf;
+    double span_low = 0.0lf;
+    double span_high = 0.0lf;
     start = 0.0lf;
     if (fog_scale <= 0.0lf) { return 0.0lf; }
 
@@ -117,16 +117,16 @@ double fog_span(double planet_radius, double fog_scale, double radius, double mu
     if (disc <= 0.0lf) { return 0.0lf; }
 
     root = sqrt(disc);
-    span_lo = 0.0lf - radius * mu - root;
-    span_hi = 0.0lf - radius * mu + root;
-    if (span_lo < 0.0lf) { span_lo = 0.0lf; }
+    span_low = 0.0lf - radius * mu - root;
+    span_high = 0.0lf - radius * mu + root;
+    if (span_low < 0.0lf) { span_low = 0.0lf; }
 
-    if (span_hi > ray_len) { span_hi = ray_len; }
+    if (span_high > ray_len) { span_high = ray_len; }
 
-    if (span_hi <= span_lo) { return 0.0lf; }
+    if (span_high <= span_low) { return 0.0lf; }
 
-    start = span_lo;
-    return span_hi - span_lo;
+    start = span_low;
+    return span_high - span_low;
 }
 
 double atmosphere_ray_len(double planet_radius, double thickness, double radius, double mu, out uint ground_hit)
@@ -162,9 +162,9 @@ double atmosphere_horizon(double planet_radius, double altitude)
     return 0.0lf - sqrt(horizon);
 }
 
-void atmosphere_axis(double val, double lo, double span, uint cunt, out uint idx, out double frac)
+void atmosphere_axis(double val, double low, double span, uint cunt, out uint idx, out double frac)
 {
-    double coord = (val - lo) / span * (double(cunt) - 1.0lf);
+    double coord = (val - low) / span * (double(cunt) - 1.0lf);
     if (coord < 0.0lf) { coord = 0.0lf; }
 
     if (coord > double(cunt) - 1.0lf) { coord = double(cunt) - 1.0lf; }

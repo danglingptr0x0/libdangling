@@ -2,9 +2,9 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 
-uint32_t ldg_sys_clipboard_set(const ldg_byte_t *text, uint64_t len)
+uint32_t ldg_sys_clipboard_set(const ldg_byte_t *txt, uint64_t len)
 {
-    if (LDG_UNLIKELY(!text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(len == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 

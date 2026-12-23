@@ -186,11 +186,11 @@ uint32_t ldg_store_disk_dir_each(const char *dir, void *buff, uint32_t cap, uint
     return ret;
 }
 
-uint32_t ldg_store_disk_block_ck(const char *dir, uint32_t stride, char *scratch)
+uint32_t ldg_store_disk_blk_ck(const char *dir, uint32_t stride, char *buff)
 {
     struct statvfs info = LDG_STRUCT_ZERO_INIT;
 
-    if (LDG_UNLIKELY(!dir || !scratch)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!dir || !buff)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(statvfs(dir, &info) < 0)) { return disk_errno_get(LDG_ERR_IO_OPEN); }
 

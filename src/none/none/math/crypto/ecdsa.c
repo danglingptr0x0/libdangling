@@ -38,9 +38,9 @@ typedef enum ecdsa_reg
     ECDSA_REG_ACC_X,
     ECDSA_REG_ACC_Y,
     ECDSA_REG_ACC_Z,
-    ECDSA_REG_ARG_X,
-    ECDSA_REG_ARG_Y,
-    ECDSA_REG_ARG_Z,
+    ECDSA_REG_ARGUMENT_X,
+    ECDSA_REG_ARGUMENT_Y,
+    ECDSA_REG_ARGUMENT_Z,
     ECDSA_REG_OUT_X,
     ECDSA_REG_OUT_Y,
     ECDSA_REG_OUT_Z,
@@ -86,7 +86,7 @@ typedef struct ecdsa_step
     uint8_t rhs;
 } ecdsa_step_t;
 
-typedef struct ecdsa_curve_text
+typedef struct ecdsa_curve_txt
 {
     const char *prime;
     const char *coeff_a;
@@ -94,7 +94,7 @@ typedef struct ecdsa_curve_text
     const char *gen_x;
     const char *gen_y;
     const char *order;
-} ecdsa_curve_text_t;
+} ecdsa_curve_txt_t;
 
 typedef struct ecdsa_area
 {
@@ -106,7 +106,7 @@ typedef struct ecdsa_area
     uint32_t size;
 } ecdsa_area_t;
 
-static void ecdsa_p256_text_get(ecdsa_curve_text_t *out)
+static void ecdsa_p256_txt_get(ecdsa_curve_txt_t *out)
 {
     out->prime = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff";
     out->coeff_a = "ffffffff00000001000000000000000000000000fffffffffffffffffffffffc";
@@ -116,7 +116,7 @@ static void ecdsa_p256_text_get(ecdsa_curve_text_t *out)
     out->order = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551";
 }
 
-static void ecdsa_p384_text_get(ecdsa_curve_text_t *out)
+static void ecdsa_p384_txt_get(ecdsa_curve_txt_t *out)
 {
     out->prime = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff";
     out->coeff_a = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000fffffffc";
@@ -126,7 +126,7 @@ static void ecdsa_p384_text_get(ecdsa_curve_text_t *out)
     out->order = "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973";
 }
 
-static void ecdsa_secp256k1_text_get(ecdsa_curve_text_t *out)
+static void ecdsa_secp256k1_txt_get(ecdsa_curve_txt_t *out)
 {
     out->prime = "fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f";
     out->coeff_a = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -136,13 +136,13 @@ static void ecdsa_secp256k1_text_get(ecdsa_curve_text_t *out)
     out->order = "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141";
 }
 
-static void ecdsa_curve_text_get(ldg_math_crypto_ecdsa_curve_t curve, ecdsa_curve_text_t *out)
+static void ecdsa_curve_txt_get(ldg_math_crypto_ecdsa_curve_t curve, ecdsa_curve_txt_t *out)
 {
-    if (curve == LDG_MATH_CRYPTO_ECDSA_CURVE_P256) { ecdsa_p256_text_get(out); }
+    if (curve == LDG_MATH_CRYPTO_ECDSA_CURVE_P256) { ecdsa_p256_txt_get(out); }
 
-    if (curve == LDG_MATH_CRYPTO_ECDSA_CURVE_P384) { ecdsa_p384_text_get(out); }
+    if (curve == LDG_MATH_CRYPTO_ECDSA_CURVE_P384) { ecdsa_p384_txt_get(out); }
 
-    if (curve == LDG_MATH_CRYPTO_ECDSA_CURVE_SECP256K1) { ecdsa_secp256k1_text_get(out); }
+    if (curve == LDG_MATH_CRYPTO_ECDSA_CURVE_SECP256K1) { ecdsa_secp256k1_txt_get(out); }
 }
 
 static void ecdsa_reg_cpy(const ecdsa_area_t *area, uint32_t dst_slot, uint32_t src_slot, uint32_t reg_cunt)
@@ -284,16 +284,16 @@ static uint32_t ecdsa_point_double(const ecdsa_area_t *area)
     return LDG_ERR_AOK;
 }
 
-static uint32_t ecdsa_point_add_head_run(const ecdsa_area_t *area)
+static uint32_t ecdsa_point_add_hd_run(const ecdsa_area_t *area)
 {
     const ecdsa_step_t step[] = {
         { ECDSA_OP_MUL, ECDSA_REG_TMP_A, ECDSA_REG_ACC_Z, ECDSA_REG_ACC_Z },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_ARG_Z, ECDSA_REG_ARG_Z },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_ARGUMENT_Z, ECDSA_REG_ARGUMENT_Z },
         { ECDSA_OP_MUL, ECDSA_REG_TMP_C, ECDSA_REG_ACC_X, ECDSA_REG_TMP_B },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_D, ECDSA_REG_ARG_X, ECDSA_REG_TMP_A },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_E, ECDSA_REG_ACC_Y, ECDSA_REG_ARG_Z },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_D, ECDSA_REG_ARGUMENT_X, ECDSA_REG_TMP_A },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_E, ECDSA_REG_ACC_Y, ECDSA_REG_ARGUMENT_Z },
         { ECDSA_OP_MUL, ECDSA_REG_TMP_E, ECDSA_REG_TMP_E, ECDSA_REG_TMP_B },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_F, ECDSA_REG_ARG_Y, ECDSA_REG_ACC_Z },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_F, ECDSA_REG_ARGUMENT_Y, ECDSA_REG_ACC_Z },
         { ECDSA_OP_MUL, ECDSA_REG_TMP_F, ECDSA_REG_TMP_F, ECDSA_REG_TMP_A },
         { ECDSA_OP_SUB, ECDSA_REG_TMP_D, ECDSA_REG_TMP_D, ECDSA_REG_TMP_C },
         { ECDSA_OP_SUB, ECDSA_REG_TMP_F, ECDSA_REG_TMP_F, ECDSA_REG_TMP_E }
@@ -308,7 +308,7 @@ static uint32_t ecdsa_point_add_tail_run(const ecdsa_area_t *area)
         { ECDSA_OP_MUL, ECDSA_REG_TMP_A, ECDSA_REG_TMP_D, ECDSA_REG_TMP_D },
         { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_TMP_D, ECDSA_REG_TMP_A },
         { ECDSA_OP_MUL, ECDSA_REG_TMP_C, ECDSA_REG_TMP_C, ECDSA_REG_TMP_A },
-        { ECDSA_OP_MUL, ECDSA_REG_OUT_Z, ECDSA_REG_ACC_Z, ECDSA_REG_ARG_Z },
+        { ECDSA_OP_MUL, ECDSA_REG_OUT_Z, ECDSA_REG_ACC_Z, ECDSA_REG_ARGUMENT_Z },
         { ECDSA_OP_MUL, ECDSA_REG_OUT_Z, ECDSA_REG_OUT_Z, ECDSA_REG_TMP_D },
         { ECDSA_OP_MUL, ECDSA_REG_OUT_X, ECDSA_REG_TMP_F, ECDSA_REG_TMP_F },
         { ECDSA_OP_SUB, ECDSA_REG_OUT_X, ECDSA_REG_OUT_X, ECDSA_REG_TMP_B },
@@ -327,15 +327,15 @@ static uint32_t ecdsa_point_add(const ecdsa_area_t *area)
 {
     uint32_t ret = 0;
 
-    if (ldg_math_crypto_bignum_none_is(ECDSA_REG(area, ECDSA_REG_ARG_Z), area->limb_cunt) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    if (ldg_math_crypto_bignum_none_is(ECDSA_REG(area, ECDSA_REG_ARGUMENT_Z), area->limb_cunt) == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
     if (ldg_math_crypto_bignum_none_is(ECDSA_REG(area, ECDSA_REG_ACC_Z), area->limb_cunt) == LDG_TRUTH_TRUE)
     {
-        ecdsa_reg_cpy(area, ECDSA_REG_ACC_X, ECDSA_REG_ARG_X, ECDSA_POINT_REG_CUNT);
+        ecdsa_reg_cpy(area, ECDSA_REG_ACC_X, ECDSA_REG_ARGUMENT_X, ECDSA_POINT_REG_CUNT);
         return LDG_ERR_AOK;
     }
 
-    ret = ecdsa_point_add_head_run(area);
+    ret = ecdsa_point_add_hd_run(area);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (ldg_math_crypto_bignum_none_is(ECDSA_REG(area, ECDSA_REG_TMP_D), area->limb_cunt) == LDG_TRUTH_TRUE)
@@ -354,15 +354,15 @@ static uint32_t ecdsa_point_add(const ecdsa_area_t *area)
     return LDG_ERR_AOK;
 }
 
-static uint8_t ecdsa_arg_valid_is(const ecdsa_area_t *area)
+static uint8_t ecdsa_argument_valid_is(const ecdsa_area_t *area)
 {
     const ecdsa_step_t step[] = {
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_A, ECDSA_REG_ARG_X, ECDSA_REG_ARG_X },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_A, ECDSA_REG_TMP_A, ECDSA_REG_ARG_X },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_COEFF_A, ECDSA_REG_ARG_X },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_A, ECDSA_REG_ARGUMENT_X, ECDSA_REG_ARGUMENT_X },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_A, ECDSA_REG_TMP_A, ECDSA_REG_ARGUMENT_X },
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_COEFF_A, ECDSA_REG_ARGUMENT_X },
         { ECDSA_OP_ADD, ECDSA_REG_TMP_A, ECDSA_REG_TMP_A, ECDSA_REG_TMP_B },
         { ECDSA_OP_ADD, ECDSA_REG_TMP_A, ECDSA_REG_TMP_A, ECDSA_REG_COEFF_B },
-        { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_ARG_Y, ECDSA_REG_ARG_Y }
+        { ECDSA_OP_MUL, ECDSA_REG_TMP_B, ECDSA_REG_ARGUMENT_Y, ECDSA_REG_ARGUMENT_Y }
     };
     uint32_t ret = 0;
 
@@ -372,38 +372,38 @@ static uint8_t ecdsa_arg_valid_is(const ecdsa_area_t *area)
     return ecdsa_reg_eq_is(area, ECDSA_REG_TMP_A, ECDSA_REG_TMP_B);
 }
 
-static uint32_t ecdsa_text_ld(const ecdsa_area_t *area, uint32_t slot, const char *text)
+static uint32_t ecdsa_txt_ld(const ecdsa_area_t *area, uint32_t slot, const char *txt)
 {
     uint8_t raw[ECDSA_WIDE_SIZE] = LDG_ARR_ZERO_INIT;
     uint32_t ret = 0;
 
-    ret = ldg_hex_to_bytes(text, raw, area->size);
+    ret = ldg_hex_to_bytes(txt, raw, area->size);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_math_crypto_bignum_bytes_ld(ECDSA_REG(area, slot), area->limb_cunt, raw, area->size);
 }
 
-static uint32_t ecdsa_field_ld(const ecdsa_area_t *area, uint32_t slot, const char *text)
+static uint32_t ecdsa_field_ld(const ecdsa_area_t *area, uint32_t slot, const char *txt)
 {
     uint32_t ret = 0;
 
-    ret = ecdsa_text_ld(area, slot, text);
+    ret = ecdsa_txt_ld(area, slot, txt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_math_crypto_mont_mul(&area->field, ECDSA_REG(area, slot), ECDSA_REG(area, slot), ECDSA_REG(area, ECDSA_REG_SQUARE), area->work);
 }
 
-static uint32_t ecdsa_modulus_ld(ecdsa_area_t *area, const ecdsa_curve_text_t *text)
+static uint32_t ecdsa_modulus_ld(ecdsa_area_t *area, const ecdsa_curve_txt_t *txt)
 {
     uint32_t ret = 0;
 
-    ret = ecdsa_text_ld(area, ECDSA_REG_PRIME, text->prime);
+    ret = ecdsa_txt_ld(area, ECDSA_REG_PRIME, txt->prime);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_math_crypto_mont_init(&area->field, ECDSA_REG(area, ECDSA_REG_PRIME), ECDSA_REG(area, ECDSA_REG_SQUARE), area->limb_cunt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ecdsa_text_ld(area, ECDSA_REG_ORDER, text->order);
+    ret = ecdsa_txt_ld(area, ECDSA_REG_ORDER, txt->order);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_math_crypto_mont_init(&area->scalar, ECDSA_REG(area, ECDSA_REG_ORDER), ECDSA_REG(area, ECDSA_REG_ORDER_SQUARE), area->limb_cunt);
@@ -411,24 +411,24 @@ static uint32_t ecdsa_modulus_ld(ecdsa_area_t *area, const ecdsa_curve_text_t *t
 
 static uint32_t ecdsa_curve_ld(ecdsa_area_t *area, ldg_math_crypto_ecdsa_curve_t curve)
 {
-    ecdsa_curve_text_t text = LDG_STRUCT_ZERO_INIT;
+    ecdsa_curve_txt_t txt = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
 
-    ecdsa_curve_text_get(curve, &text);
+    ecdsa_curve_txt_get(curve, &txt);
 
-    ret = ecdsa_modulus_ld(area, &text);
+    ret = ecdsa_modulus_ld(area, &txt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ecdsa_field_ld(area, ECDSA_REG_COEFF_A, text.coeff_a);
+    ret = ecdsa_field_ld(area, ECDSA_REG_COEFF_A, txt.coeff_a);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ecdsa_field_ld(area, ECDSA_REG_COEFF_B, text.coeff_b);
+    ret = ecdsa_field_ld(area, ECDSA_REG_COEFF_B, txt.coeff_b);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ecdsa_field_ld(area, ECDSA_REG_GEN_X, text.gen_x);
+    ret = ecdsa_field_ld(area, ECDSA_REG_GEN_X, txt.gen_x);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ecdsa_field_ld(area, ECDSA_REG_GEN_Y, text.gen_y);
+    ret = ecdsa_field_ld(area, ECDSA_REG_GEN_Y, txt.gen_y);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ecdsa_reg_clear(area, ECDSA_REG_UNIT, ECDSA_SINGLE_REG_CUNT);
@@ -438,9 +438,9 @@ static uint32_t ecdsa_curve_ld(ecdsa_area_t *area, ldg_math_crypto_ecdsa_curve_t
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ecdsa_reg_cpy(area, ECDSA_REG_GEN_Z, ECDSA_REG_UNIT, ECDSA_SINGLE_REG_CUNT);
-    ecdsa_reg_cpy(area, ECDSA_REG_ARG_X, ECDSA_REG_GEN_X, ECDSA_POINT_REG_CUNT);
+    ecdsa_reg_cpy(area, ECDSA_REG_ARGUMENT_X, ECDSA_REG_GEN_X, ECDSA_POINT_REG_CUNT);
 
-    if (LDG_UNLIKELY(ecdsa_arg_valid_is(area) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(ecdsa_argument_valid_is(area) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; }
 
     return LDG_ERR_AOK;
 }
@@ -470,9 +470,9 @@ static uint32_t ecdsa_key_ld(const ecdsa_area_t *area, const uint8_t *key, uint3
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ecdsa_reg_cpy(area, ECDSA_REG_KEY_Z, ECDSA_REG_UNIT, ECDSA_SINGLE_REG_CUNT);
-    ecdsa_reg_cpy(area, ECDSA_REG_ARG_X, ECDSA_REG_KEY_X, ECDSA_POINT_REG_CUNT);
+    ecdsa_reg_cpy(area, ECDSA_REG_ARGUMENT_X, ECDSA_REG_KEY_X, ECDSA_POINT_REG_CUNT);
 
-    if (LDG_UNLIKELY(ecdsa_arg_valid_is(area) != LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(ecdsa_argument_valid_is(area) != LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ecdsa_reg_cpy(area, ECDSA_REG_ACC_X, ECDSA_REG_GEN_X, ECDSA_POINT_REG_CUNT);
 
@@ -585,7 +585,7 @@ static uint32_t ecdsa_combo_bit_apply(const ecdsa_area_t *area, uint32_t bit)
 
     if (sel == 0) { return LDG_ERR_AOK; }
 
-    ecdsa_reg_cpy(area, ECDSA_REG_ARG_X, ECDSA_REG_GEN_X + (ECDSA_POINT_REG_CUNT * (sel - ECDSA_ADJACENT_OFF)), ECDSA_POINT_REG_CUNT);
+    ecdsa_reg_cpy(area, ECDSA_REG_ARGUMENT_X, ECDSA_REG_GEN_X + (ECDSA_POINT_REG_CUNT * (sel - ECDSA_ADJACENT_OFF)), ECDSA_POINT_REG_CUNT);
 
     return ecdsa_point_add(area);
 }

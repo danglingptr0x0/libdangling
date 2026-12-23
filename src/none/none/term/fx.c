@@ -57,13 +57,13 @@
 #define LDG_TERM_FX_RIPPLE_SCALE 16384LL
 #define LDG_TERM_FX_RIPPLE_HW 104858LL
 #define LDG_TERM_FX_HSYNC_RATE 120
-#define LDG_TERM_FX_HSYNC_AMP 52LL
+#define LDG_TERM_FX_HSYNC_AMPLITUDE 52LL
 #define LDG_TERM_FX_HSYNC_HW 26LL
 #define LDG_TERM_FX_VWOB_RATE 7300LL
-#define LDG_TERM_FX_VWOB_AMP 20LL
+#define LDG_TERM_FX_VWOB_AMPLITUDE 20LL
 #define LDG_TERM_FX_VWOB_HW 13LL
 #define LDG_TERM_FX_LIFT_RATE 30
-#define LDG_TERM_FX_LIFT_AMP 1311LL
+#define LDG_TERM_FX_LIFT_AMPLITUDE 1311LL
 #define LDG_TERM_FX_LIFT_HW 1966LL
 #define LDG_TERM_FX_WARM_RATE 3129LL
 #define LDG_TERM_FX_NONE_FIXED 0LL
@@ -73,12 +73,12 @@
 #define LDG_TERM_FX_HUM_SLOPE 88474LL
 #define LDG_TERM_FX_HUM_RATE 354LL
 #define LDG_TERM_FX_GRILLE_BASE 55706LL
-#define LDG_TERM_FX_GRILLE_AMP 9830LL
+#define LDG_TERM_FX_GRILLE_AMPLITUDE 9830LL
 #define LDG_TERM_FX_THIRD 21845LL
 #define LDG_TERM_FX_SMOOTH_FAR 32768LL
 #define LDG_TERM_FX_SMOOTH_NEAR 7864LL
-#define LDG_TERM_FX_HOT_LO 19661LL
-#define LDG_TERM_FX_HOT_HI 72090LL
+#define LDG_TERM_FX_HOT_LOW 19661LL
+#define LDG_TERM_FX_HOT_HIGH 72090LL
 #define LDG_TERM_FX_BEAM_GLOW_SPAN 6
 #define LDG_TERM_FX_BEAM_DIM_AHEAD 2
 #define LDG_TERM_FX_BEAM_DIM_BEHIND 4
@@ -92,8 +92,8 @@
 #define LDG_TERM_FX_BLEED_DIV 4
 #define LDG_TERM_FX_DIAG_DIV 8
 #define LDG_TERM_FX_APERTURE_EDGE 10486LL
-#define LDG_TERM_FX_CELL_LIT_LO 131072LL
-#define LDG_TERM_FX_CELL_LIT_HI 393216LL
+#define LDG_TERM_FX_CELL_LIT_LOW 131072LL
+#define LDG_TERM_FX_CELL_LIT_HIGH 393216LL
 #define LDG_TERM_FX_BAND_ROWS 128
 #define LDG_TERM_FX_BAND_RAMP 42598LL
 #define LDG_TERM_FX_BAND_HASH 22938LL
@@ -114,7 +114,7 @@
 #define LDG_TERM_FX_HALO_CENTER 2
 #define LDG_TERM_FX_HALO_NORM ((int64_t)LDG_TERM_FX_COLOR_MAX * LDG_TERM_FX_HALO_FAR_DIV * LDG_TERM_FX_HALO_DIV)
 #define LDG_TERM_FX_VEIL_LAST (LDG_TERM_FX_VEIL_GRID - LDG_TERM_FX_STEP)
-#define LDG_TERM_FX_HOT_SPAN (LDG_TERM_FX_HOT_HI - LDG_TERM_FX_HOT_LO)
+#define LDG_TERM_FX_HOT_SPAN (LDG_TERM_FX_HOT_HIGH - LDG_TERM_FX_HOT_LOW)
 #define LDG_TERM_FX_WAVE_HUM LDG_TERM_FX_RGB_CUNT
 #define LDG_TERM_FX_WAVE_CUNT (LDG_TERM_FX_RGB_CUNT + 1)
 
@@ -124,7 +124,7 @@
 #define LDG_TERM_FX_CRT_HOT_RED 0x8CU
 #define LDG_TERM_FX_CRT_HOT_GREEN 0xFFU
 #define LDG_TERM_FX_CRT_HOT_BLUE 0xB9U
-#define LDG_TERM_FX_VGA_TINT_LEVEL 0xFFU
+#define LDG_TERM_FX_VGA_TINT_LVL 0xFFU
 #define LDG_TERM_FX_CGA_TINT_RED 0xFFU
 #define LDG_TERM_FX_CGA_TINT_GREEN 0x55U
 #define LDG_TERM_FX_CGA_TINT_BLUE 0x22U
@@ -269,8 +269,8 @@ typedef struct fx_frame
     int64_t tint[LDG_TERM_FX_RGB_CUNT];
     int64_t hot[LDG_TERM_FX_RGB_CUNT];
     uint64_t grain_seed;
-    uint32_t x_lo;
-    uint32_t y_lo;
+    uint32_t x_low;
+    uint32_t y_low;
     uint32_t width;
     uint32_t height;
     uint32_t stride;
@@ -291,11 +291,11 @@ static int64_t fx_div(int64_t lhs, int64_t rhs)
     return (lhs * LDG_TERM_FX_ONE) / rhs;
 }
 
-static int64_t fx_clamp(int64_t val, int64_t lo, int64_t hi)
+static int64_t fx_clamp(int64_t val, int64_t low, int64_t high)
 {
-    if (val < lo) { return lo; }
+    if (val < low) { return low; }
 
-    if (val > hi) { return hi; }
+    if (val > high) { return high; }
 
     return val;
 }
@@ -319,7 +319,7 @@ static int64_t fx_floor_get(int64_t val)
     return val - fx_frac_get(val);
 }
 
-static int64_t fx_abs_get(int64_t val)
+static int64_t fx_absolute_get(int64_t val)
 {
     return (val < 0) ? -val : val;
 }
@@ -329,11 +329,11 @@ static int64_t fx_mix(int64_t lhs, int64_t rhs, int64_t weight)
     return lhs + fx_mul(rhs - lhs, weight);
 }
 
-static int64_t fx_smoothstep(int64_t edge_lo, int64_t edge_hi, int64_t val)
+static int64_t fx_smoothstep(int64_t edge_low, int64_t edge_high, int64_t val)
 {
     int64_t ramp = 0;
 
-    ramp = fx_clamp(fx_div(val - edge_lo, edge_hi - edge_lo), LDG_TERM_FX_NONE_FIXED, LDG_TERM_FX_ONE);
+    ramp = fx_clamp(fx_div(val - edge_low, edge_high - edge_low), LDG_TERM_FX_NONE_FIXED, LDG_TERM_FX_ONE);
 
     return fx_mul(fx_mul(ramp, ramp), (LDG_TERM_FX_CUBIC_COEF * LDG_TERM_FX_ONE) - (LDG_TERM_FX_PAIR * ramp));
 }
@@ -366,11 +366,11 @@ static int64_t fx_vnoise_get(uint64_t key, int64_t pos)
 {
     int64_t cell = fx_floor_get(pos) / LDG_TERM_FX_ONE;
     int64_t frac = fx_frac_get(pos);
-    int64_t lo = fx_hash_unit_get(key ^ (uint64_t)cell);
-    int64_t hi = fx_hash_unit_get(key ^ (uint64_t)(cell + LDG_TERM_FX_STEP));
+    int64_t low = fx_hash_unit_get(key ^ (uint64_t)cell);
+    int64_t high = fx_hash_unit_get(key ^ (uint64_t)(cell + LDG_TERM_FX_STEP));
     int64_t ease = fx_mul(fx_mul(frac, frac), (LDG_TERM_FX_CUBIC_COEF * LDG_TERM_FX_ONE) - (LDG_TERM_FX_PAIR * frac));
 
-    return fx_mix(lo, hi, ease);
+    return fx_mix(low, high, ease);
 }
 
 static int64_t fx_log2_get(int64_t val)
@@ -429,13 +429,13 @@ static int64_t fx_exp2_get(int64_t val)
     return res;
 }
 
-static int64_t fx_pow_get(int64_t base, int64_t power)
+static int64_t fx_pow_get(int64_t base, int64_t pwr)
 {
     if (base <= 0) { return LDG_TERM_FX_NONE_FIXED; }
 
-    if (power == 0) { return LDG_TERM_FX_ONE; }
+    if (pwr == 0) { return LDG_TERM_FX_ONE; }
 
-    return fx_exp2_get(fx_mul(fx_log2_get(base), power));
+    return fx_exp2_get(fx_mul(fx_log2_get(base), pwr));
 }
 
 static void fx_color_set(ldg_term_render_color_t *out, uint8_t red, uint8_t green, uint8_t blue)
@@ -481,7 +481,7 @@ static void fx_style_crt_set(ldg_term_fx_style_t *out)
 
 static void fx_style_vga_set(ldg_term_fx_style_t *out)
 {
-    fx_color_set(&out->tint, LDG_TERM_FX_VGA_TINT_LEVEL, LDG_TERM_FX_VGA_TINT_LEVEL, LDG_TERM_FX_VGA_TINT_LEVEL);
+    fx_color_set(&out->tint, LDG_TERM_FX_VGA_TINT_LVL, LDG_TERM_FX_VGA_TINT_LVL, LDG_TERM_FX_VGA_TINT_LVL);
     out->hot = out->tint;
     out->beam_color = out->tint;
     out->curve = LDG_TERM_FX_VGA_CURVE;
@@ -838,7 +838,7 @@ static int64_t fx_fetch_luma_get(const uint8_t *src, const fx_frame_t *frame, in
 static void fx_edge_lut_build(ldg_term_fx_t *fx, uint32_t edge_fade)
 {
     int64_t base = 0;
-    int64_t power = fx_mille_get(edge_fade);
+    int64_t pwr = fx_mille_get(edge_fade);
     uint32_t idx = 0;
 
     if (fx->edge_lut_valid == LDG_TRUTH_TRUE && fx->edge_lut_fade == edge_fade) { return; }
@@ -846,7 +846,7 @@ static void fx_edge_lut_build(ldg_term_fx_t *fx, uint32_t edge_fade)
     for (idx = 0; idx < LDG_TERM_FX_EDGE_LUT_CUNT; idx++)
     {
         base = ((int64_t)idx * LDG_TERM_FX_ONE) / (LDG_TERM_FX_EDGE_LUT_CUNT - LDG_TERM_FX_STEP);
-        fx->edge_lut[idx] = (uint32_t)fx_clamp(fx_pow_get(base, power), LDG_TERM_FX_NONE_FIXED, LDG_TERM_FX_ONE);
+        fx->edge_lut[idx] = (uint32_t)fx_clamp(fx_pow_get(base, pwr), LDG_TERM_FX_NONE_FIXED, LDG_TERM_FX_ONE);
     }
 
     fx->edge_lut_fade = edge_fade;
@@ -857,9 +857,9 @@ static int64_t fx_edge_mask_get(const ldg_term_fx_t *fx, int64_t pos_u, int64_t 
 {
     int64_t span_u = fx_mul(LDG_TERM_FX_EDGE_SCALE * pos_u, LDG_TERM_FX_ONE - pos_u);
     int64_t span_v = fx_mul(LDG_TERM_FX_EDGE_SCALE * pos_v, LDG_TERM_FX_ONE - pos_v);
-    int64_t prod = fx_clamp(fx_mul(span_u, span_v), LDG_TERM_FX_NONE_FIXED, LDG_TERM_FX_ONE);
+    int64_t product = fx_clamp(fx_mul(span_u, span_v), LDG_TERM_FX_NONE_FIXED, LDG_TERM_FX_ONE);
 
-    return fx->edge_lut[(prod * (LDG_TERM_FX_EDGE_LUT_CUNT - LDG_TERM_FX_STEP)) / LDG_TERM_FX_ONE];
+    return fx->edge_lut[(product * (LDG_TERM_FX_EDGE_LUT_CUNT - LDG_TERM_FX_STEP)) / LDG_TERM_FX_ONE];
 }
 
 static void fx_veil_build(ldg_term_fx_t *fx, const uint8_t *src, const fx_frame_t *frame)
@@ -966,7 +966,7 @@ static void fx_tone_apply(const fx_frame_t *frame, int64_t drive, const int64_t 
     const ldg_term_fx_style_t *style = frame->style;
     int64_t tint[LDG_TERM_FX_RGB_CUNT] = LDG_ARR_ZERO_INIT;
     int64_t hot[LDG_TERM_FX_RGB_CUNT] = LDG_ARR_ZERO_INIT;
-    int64_t heat = fx_smoothstep(LDG_TERM_FX_HOT_LO, LDG_TERM_FX_HOT_HI, drive);
+    int64_t heat = fx_smoothstep(LDG_TERM_FX_HOT_LOW, LDG_TERM_FX_HOT_HIGH, drive);
     uint32_t channel = 0;
 
     fx_color_fixed_get(&style->tint, tint);
@@ -1050,7 +1050,7 @@ static void fx_plasma_sample(const ldg_term_fx_t *fx, const uint8_t *src, const 
 
     if (fx_mul((int64_t)frame->height * LDG_TERM_FX_ONE, span_v) < cell_px) { cell_px = fx_mul((int64_t)frame->height * LDG_TERM_FX_ONE, span_v); }
 
-    lit = fx_smoothstep(LDG_TERM_FX_CELL_LIT_LO, LDG_TERM_FX_CELL_LIT_HI, cell_px);
+    lit = fx_smoothstep(LDG_TERM_FX_CELL_LIT_LOW, LDG_TERM_FX_CELL_LIT_HIGH, cell_px);
     drive = fx_mul(drive, fx_mix(LDG_TERM_FX_ONE, fx_mix(LDG_TERM_FX_ONE - fx_mille_get(style->cell), LDG_TERM_FX_ONE, aperture), lit));
 
     row = fx_mul(pos_v, grid_v) / LDG_TERM_FX_BAND_ROWS;
@@ -1119,8 +1119,8 @@ static void fx_bloom_cut(ldg_term_fx_t *fx, const ldg_term_render_t *render, con
 
             for (sub_y = 0; sub_y < LDG_TERM_FX_BLOOM_DIV; sub_y++) { for (sub_x = 0; sub_x < LDG_TERM_FX_BLOOM_DIV; sub_x++)
                 {
-                    src_idx = ((((uint64_t)frame->y_lo + (cell_y * LDG_TERM_FX_BLOOM_DIV) + sub_y) * frame->stride) + frame->x_lo + (cell_x * LDG_TERM_FX_BLOOM_DIV) + sub_x) * LDG_TERM_FX_RGB_CUNT;
-                    for (channel = 0; channel < LDG_TERM_FX_RGB_CUNT; channel++) { col[channel] += fx->byte_fixed[render->sample_color[src_idx + channel]]; }
+                    src_idx = ((((uint64_t)frame->y_low + (cell_y * LDG_TERM_FX_BLOOM_DIV) + sub_y) * frame->stride) + frame->x_low + (cell_x * LDG_TERM_FX_BLOOM_DIV) + sub_x) * LDG_TERM_FX_RGB_CUNT;
+                    for (channel = 0; channel < LDG_TERM_FX_RGB_CUNT; channel++) { col[channel] += fx->byte_fixed[render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color[src_idx + channel]]; }
                 }
             }
 
@@ -1239,22 +1239,22 @@ static void fx_bloom_apply(ldg_term_fx_t *fx, ldg_term_render_t *render, const f
 
             if (cell_x >= bloom_w) { cell_x = bloom_w - LDG_TERM_FX_STEP; }
 
-            dst_idx = ((((uint64_t)frame->y_lo + sample_y) * frame->stride) + frame->x_lo + sample_x) * LDG_TERM_FX_RGB_CUNT;
+            dst_idx = ((((uint64_t)frame->y_low + sample_y) * frame->stride) + frame->x_low + sample_x) * LDG_TERM_FX_RGB_CUNT;
             src_idx = (((uint64_t)cell_y * bloom_w) + cell_x) * LDG_TERM_FX_RGB_CUNT;
 
             for (channel = 0; channel < LDG_TERM_FX_RGB_CUNT; channel++)
             {
-                val = (int64_t)render->sample_color[dst_idx + channel] + (int64_t)fx->bloom_a[src_idx + channel];
+                val = (int64_t)render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color[dst_idx + channel] + (int64_t)fx->bloom_a[src_idx + channel];
 
                 if (val > LDG_TERM_FX_COLOR_MAX) { val = LDG_TERM_FX_COLOR_MAX; }
 
-                render->sample_color[dst_idx + channel] = (uint8_t)val;
+                render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color[dst_idx + channel] = (uint8_t)val;
             }
         }
     }
 }
 
-static void fx_text_channel_apply(const fx_frame_t *frame, uint8_t *rgb, int64_t lift)
+static void fx_txt_channel_apply(const fx_frame_t *frame, uint8_t *rgb, int64_t lift)
 {
     const ldg_term_fx_style_t *style = frame->style;
     int64_t col[LDG_TERM_FX_RGB_CUNT] = LDG_ARR_ZERO_INIT;
@@ -1279,7 +1279,7 @@ static void fx_text_channel_apply(const fx_frame_t *frame, uint8_t *rgb, int64_t
     for (channel = 0; channel < LDG_TERM_FX_RGB_CUNT; channel++) { rgb[channel] = fx_channel_byte_get(col[channel]); }
 }
 
-static void fx_text_apply(ldg_term_render_t *render, const fx_frame_t *frame)
+static void fx_txt_apply(ldg_term_render_t *render, const fx_frame_t *frame)
 {
     ldg_term_cell_t *cell = 0x0;
     int64_t lift = fx_mul(fx_mille_get(frame->style->bright), LDG_TERM_FX_ONE + frame->ac) + frame->lift;
@@ -1293,11 +1293,11 @@ static void fx_text_apply(ldg_term_render_t *render, const fx_frame_t *frame)
         {
             idx = ((uint64_t)row * render->col_cunt) + col;
 
-            if (render->text_mask[idx] != LDG_TRUTH_TRUE) { continue; }
+            if (render->view[LDG_TERM_RENDER_VIEW_FIRST].txt_mask[idx] != LDG_TRUTH_TRUE) { continue; }
 
-            cell = &render->text_cell[idx];
-            fx_text_channel_apply(frame, cell->fg, lift);
-            fx_text_channel_apply(frame, cell->bg, lift);
+            cell = &render->view[LDG_TERM_RENDER_VIEW_FIRST].txt_cell[idx];
+            fx_txt_channel_apply(frame, cell->fg, lift);
+            fx_txt_channel_apply(frame, cell->bg, lift);
         }
     }
 }
@@ -1310,10 +1310,10 @@ static uint32_t fx_frame_build(ldg_term_fx_t *fx, const ldg_term_render_t *rende
     uint32_t ret = 0;
 
     out->style = style;
-    out->x_lo = render->clip_x_lo;
-    out->y_lo = render->clip_y_lo;
-    out->width = render->clip_x_hi - render->clip_x_lo;
-    out->height = render->clip_y_hi - render->clip_y_lo;
+    out->x_low = render->clip_x_low;
+    out->y_low = render->clip_y_low;
+    out->width = render->clip_x_high - render->clip_x_low;
+    out->height = render->clip_y_high - render->clip_y_low;
     out->stride = render->width;
 
     if (LDG_UNLIKELY((uint64_t)out->width > fx->col_cap || (uint64_t)out->height > fx->row_cap)) { return LDG_ERR_RANGE; }
@@ -1327,9 +1327,9 @@ static uint32_t fx_frame_build(ldg_term_fx_t *fx, const ldg_term_render_t *rende
 
     out->ac += fx_mul(fx_mul(out->hw, ripple), LDG_TERM_FX_RIPPLE_HW);
     out->sustain = fx_mul(fx_sin_cycles_get(cycles * LDG_TERM_FX_SUSTAIN_HARMONIC), fx_mille_get(style->sustain));
-    out->hsync = fx_mul(fx_vnoise_get(fx->key, out->time * LDG_TERM_FX_HSYNC_RATE) - LDG_TERM_FX_HALF, LDG_TERM_FX_HSYNC_AMP) + fx_mul(out->hw, LDG_TERM_FX_HSYNC_HW);
-    out->vwob = fx_mul(fx_sin_cycles_get(fx_mul(out->time, LDG_TERM_FX_VWOB_RATE)), LDG_TERM_FX_VWOB_AMP) + fx_mul(out->hw, LDG_TERM_FX_VWOB_HW);
-    out->lift = fx_mul(fx_vnoise_get(fx->key, out->time * LDG_TERM_FX_LIFT_RATE) - LDG_TERM_FX_HALF, LDG_TERM_FX_LIFT_AMP) + fx_mul(out->hw, LDG_TERM_FX_LIFT_HW);
+    out->hsync = fx_mul(fx_vnoise_get(fx->key, out->time * LDG_TERM_FX_HSYNC_RATE) - LDG_TERM_FX_HALF, LDG_TERM_FX_HSYNC_AMPLITUDE) + fx_mul(out->hw, LDG_TERM_FX_HSYNC_HW);
+    out->vwob = fx_mul(fx_sin_cycles_get(fx_mul(out->time, LDG_TERM_FX_VWOB_RATE)), LDG_TERM_FX_VWOB_AMPLITUDE) + fx_mul(out->hw, LDG_TERM_FX_VWOB_HW);
+    out->lift = fx_mul(fx_vnoise_get(fx->key, out->time * LDG_TERM_FX_LIFT_RATE) - LDG_TERM_FX_HALF, LDG_TERM_FX_LIFT_AMPLITUDE) + fx_mul(out->hw, LDG_TERM_FX_LIFT_HW);
     out->warm = fx_mul(fx_sin_cycles_get(fx_mul(out->time, LDG_TERM_FX_WARM_RATE)), fx_mille_get(style->warmth)) + fx_mul(fx_mul(out->hw, fx_mille_get(style->warmth)), LDG_TERM_FX_WARM_HW);
     out->beam_pos = fx_frac_get(fx_mul(out->time, fx_mille_get(style->beam_rate)));
     out->beam_span = (ln_cunt > 0) ? fx_div(fx_mille_get(style->beam_width), ln_cunt) : LDG_TERM_FX_NONE_FIXED;
@@ -1378,10 +1378,10 @@ static uint32_t fx_src_capture(ldg_term_fx_t *fx, const ldg_term_render_t *rende
 
     for (sample_y = 0; sample_y < frame->height; sample_y++)
     {
-        src_idx = ((((uint64_t)frame->y_lo + sample_y) * frame->stride) + frame->x_lo) * LDG_TERM_FX_RGB_CUNT;
+        src_idx = ((((uint64_t)frame->y_low + sample_y) * frame->stride) + frame->x_low) * LDG_TERM_FX_RGB_CUNT;
         dst_idx = (uint64_t)sample_y * row_size;
 
-        ret = ldg_mem_cpy(fx->src + dst_idx, render->sample_color + src_idx, row_size);
+        ret = ldg_mem_cpy(fx->src + dst_idx, render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color + src_idx, row_size);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -1423,7 +1423,7 @@ static void fx_tube_tables_build(ldg_term_fx_t *fx, const fx_frame_t *frame)
 
         if (style->beam_en != LDG_TRUTH_TRUE) { continue; }
 
-        glow = fx_mul(fx_smoothstep(frame->beam_span * LDG_TERM_FX_BEAM_GLOW_SPAN, LDG_TERM_FX_NONE_FIXED, fx_abs_get(pos - frame->beam_pos)), fx_mille_get(style->beam_intensity));
+        glow = fx_mul(fx_smoothstep(frame->beam_span * LDG_TERM_FX_BEAM_GLOW_SPAN, LDG_TERM_FX_NONE_FIXED, fx_absolute_get(pos - frame->beam_pos)), fx_mille_get(style->beam_intensity));
         dim = fx_smoothstep(frame->beam_pos + (frame->beam_span * LDG_TERM_FX_BEAM_DIM_AHEAD), frame->beam_pos - (frame->beam_span * LDG_TERM_FX_BEAM_DIM_BEHIND), pos);
         row->beam_mul = fx_mix(LDG_TERM_FX_ONE, LDG_TERM_FX_BEAM_DIM_FLOOR, dim);
 
@@ -1471,14 +1471,14 @@ static void fx_tube_shade(const ldg_term_fx_t *fx, const uint8_t *src, const fx_
     int64_t glow = 0;
     int64_t span_u = 0;
     int64_t span_v = 0;
-    int64_t prod = 0;
+    int64_t product = 0;
     int64_t edge = 0;
     int64_t drive = 0;
     int64_t ramp = 0;
     int64_t heat = 0;
     int64_t grain = 0;
-    int64_t lo = 0;
-    int64_t hi = 0;
+    int64_t low = 0;
+    int64_t high = 0;
     uint64_t near_idx = 0;
     uint64_t far_idx = 0;
     uint64_t hash = 0;
@@ -1582,14 +1582,14 @@ static void fx_tube_shade(const ldg_term_fx_t *fx, const uint8_t *src, const fx_
     {
         part = (uint64_t)phase[tap] & LDG_TERM_FX_FRAC_MASK;
         lut_idx = (uint32_t)(part >> LDG_TERM_FX_SIN_LUT_SHIFT);
-        lo = (int64_t)fx->sin_lut[lut_idx];
-        hi = (int64_t)fx->sin_lut[(lut_idx + LDG_TERM_FX_STEP) & LDG_TERM_FX_SIN_LUT_MASK];
-        wave[tap] = lo + (((hi - lo) * (int64_t)(part & LDG_TERM_FX_SIN_PART_MASK)) / LDG_TERM_FX_SIN_PART_ONE);
+        low = (int64_t)fx->sin_lut[lut_idx];
+        high = (int64_t)fx->sin_lut[(lut_idx + LDG_TERM_FX_STEP) & LDG_TERM_FX_SIN_LUT_MASK];
+        wave[tap] = low + (((high - low) * (int64_t)(part & LDG_TERM_FX_SIN_PART_MASK)) / LDG_TERM_FX_SIN_PART_ONE);
     }
 
     if (frame->mask_en == LDG_TRUTH_TRUE) { for (channel = 0; channel < LDG_TERM_FX_RGB_CUNT; channel++)
         {
-            grille = LDG_TERM_FX_GRILLE_BASE + ((LDG_TERM_FX_GRILLE_AMP * wave[channel]) / LDG_TERM_FX_ONE);
+            grille = LDG_TERM_FX_GRILLE_BASE + ((LDG_TERM_FX_GRILLE_AMPLITUDE * wave[channel]) / LDG_TERM_FX_ONE);
             col[channel] = (col[channel] * (LDG_TERM_FX_ONE + (((grille - LDG_TERM_FX_ONE) * frame->mask_w) / LDG_TERM_FX_ONE))) / LDG_TERM_FX_ONE;
         }
     }
@@ -1613,10 +1613,10 @@ static void fx_tube_shade(const ldg_term_fx_t *fx, const uint8_t *src, const fx_
     next_v = (cell_v < LDG_TERM_FX_VEIL_LAST) ? cell_v + LDG_TERM_FX_STEP : cell_v;
     frac_u = grid_u - (cell_u * LDG_TERM_FX_ONE);
     frac_v = grid_v - (cell_v * LDG_TERM_FX_ONE);
-    lo = (int64_t)fx->veil[(cell_v * LDG_TERM_FX_VEIL_GRID) + cell_u];
-    top = lo + ((((int64_t)fx->veil[(cell_v * LDG_TERM_FX_VEIL_GRID) + next_u] - lo) * frac_u) / LDG_TERM_FX_ONE);
-    lo = (int64_t)fx->veil[(next_v * LDG_TERM_FX_VEIL_GRID) + cell_u];
-    bottom = lo + ((((int64_t)fx->veil[(next_v * LDG_TERM_FX_VEIL_GRID) + next_u] - lo) * frac_u) / LDG_TERM_FX_ONE);
+    low = (int64_t)fx->veil[(cell_v * LDG_TERM_FX_VEIL_GRID) + cell_u];
+    top = low + ((((int64_t)fx->veil[(cell_v * LDG_TERM_FX_VEIL_GRID) + next_u] - low) * frac_u) / LDG_TERM_FX_ONE);
+    low = (int64_t)fx->veil[(next_v * LDG_TERM_FX_VEIL_GRID) + cell_u];
+    bottom = low + ((((int64_t)fx->veil[(next_v * LDG_TERM_FX_VEIL_GRID) + next_u] - low) * frac_u) / LDG_TERM_FX_ONE);
     glow = top + (((bottom - top) * frac_v) / LDG_TERM_FX_ONE) - LDG_TERM_FX_VEIL_FLOOR;
 
     if (glow < 0) { glow = LDG_TERM_FX_NONE_FIXED; }
@@ -1625,19 +1625,19 @@ static void fx_tube_shade(const ldg_term_fx_t *fx, const uint8_t *src, const fx_
 
     span_u = ((LDG_TERM_FX_EDGE_SCALE * warp_u) * (LDG_TERM_FX_ONE - warp_u)) / LDG_TERM_FX_ONE;
     span_v = ((LDG_TERM_FX_EDGE_SCALE * warp_v) * (LDG_TERM_FX_ONE - warp_v)) / LDG_TERM_FX_ONE;
-    prod = (span_u * span_v) / LDG_TERM_FX_ONE;
+    product = (span_u * span_v) / LDG_TERM_FX_ONE;
 
-    if (prod < 0) { prod = LDG_TERM_FX_NONE_FIXED; }
+    if (product < 0) { product = LDG_TERM_FX_NONE_FIXED; }
 
-    if (prod > LDG_TERM_FX_ONE) { prod = LDG_TERM_FX_ONE; }
+    if (product > LDG_TERM_FX_ONE) { product = LDG_TERM_FX_ONE; }
 
-    edge = (int64_t)fx->edge_lut[(prod * (LDG_TERM_FX_EDGE_LUT_CUNT - LDG_TERM_FX_STEP)) / LDG_TERM_FX_ONE];
+    edge = (int64_t)fx->edge_lut[(product * (LDG_TERM_FX_EDGE_LUT_CUNT - LDG_TERM_FX_STEP)) / LDG_TERM_FX_ONE];
 
     if (frame->mono == LDG_TRUTH_TRUE)
     {
         drive = ((col[LDG_TERM_FX_RED_IDX] * LDG_TERM_FX_LUMA_RED) + (col[LDG_TERM_FX_GREEN_IDX] * LDG_TERM_FX_LUMA_GREEN) + (col[LDG_TERM_FX_BLUE_IDX] * LDG_TERM_FX_LUMA_BLUE)) / LDG_TERM_FX_ONE;
         drive = ((((drive * lift) / LDG_TERM_FX_ONE) + glow) * edge) / LDG_TERM_FX_ONE;
-        ramp = ((drive - LDG_TERM_FX_HOT_LO) * LDG_TERM_FX_ONE) / LDG_TERM_FX_HOT_SPAN;
+        ramp = ((drive - LDG_TERM_FX_HOT_LOW) * LDG_TERM_FX_ONE) / LDG_TERM_FX_HOT_SPAN;
 
         if (ramp < 0) { ramp = LDG_TERM_FX_NONE_FIXED; }
 
@@ -1677,7 +1677,7 @@ static void fx_tube_render(ldg_term_fx_t *fx, ldg_term_render_t *render, const f
     for (sample_y = 0; sample_y < frame->height; sample_y++)
     {
         local_idx = (uint64_t)sample_y * frame->width * LDG_TERM_FX_RGB_CUNT;
-        dst_idx = ((((uint64_t)frame->y_lo + sample_y) * frame->stride) + frame->x_lo) * LDG_TERM_FX_RGB_CUNT;
+        dst_idx = ((((uint64_t)frame->y_low + sample_y) * frame->stride) + frame->x_low) * LDG_TERM_FX_RGB_CUNT;
 
         for (sample_x = 0; sample_x < frame->width; sample_x++)
         {
@@ -1698,7 +1698,7 @@ static void fx_tube_render(ldg_term_fx_t *fx, ldg_term_render_t *render, const f
 
                 if (val > LDG_TERM_FX_COLOR_MAX) { val = LDG_TERM_FX_COLOR_MAX; }
 
-                render->sample_color[dst_idx + channel] = (uint8_t)val;
+                render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color[dst_idx + channel] = (uint8_t)val;
 
                 if (fx->persist) { fx->persist[local_idx + channel] = (uint8_t)val; }
             }
@@ -1726,13 +1726,13 @@ static void fx_region_render(ldg_term_fx_t *fx, ldg_term_render_t *render, const
 
             local_idx = (((uint64_t)sample_y * frame->width) + sample_x) * LDG_TERM_FX_RGB_CUNT;
             fx_persist_apply(fx, frame, local_idx, col);
-            dst_idx = ((((uint64_t)frame->y_lo + sample_y) * frame->stride) + frame->x_lo + sample_x) * LDG_TERM_FX_RGB_CUNT;
+            dst_idx = ((((uint64_t)frame->y_low + sample_y) * frame->stride) + frame->x_low + sample_x) * LDG_TERM_FX_RGB_CUNT;
 
             for (channel = 0; channel < LDG_TERM_FX_RGB_CUNT; channel++)
             {
-                render->sample_color[dst_idx + channel] = fx_channel_byte_get(col[channel]);
+                render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color[dst_idx + channel] = fx_channel_byte_get(col[channel]);
 
-                if (fx->persist) { fx->persist[local_idx + channel] = render->sample_color[dst_idx + channel]; }
+                if (fx->persist) { fx->persist[local_idx + channel] = render->view[LDG_TERM_RENDER_VIEW_FIRST].sample_color[dst_idx + channel]; }
             }
         }
     }
@@ -1789,7 +1789,7 @@ uint32_t ldg_term_fx_apply(ldg_term_fx_t *fx, ldg_term_render_t *render, const l
     else { fx_tube_render(fx, render, &frame, src); }
 
     fx_bloom_apply(fx, render, &frame);
-    fx_text_apply(render, &frame);
+    fx_txt_apply(render, &frame);
 
     fx->time_prev = time;
     fx->time_valid = LDG_TRUTH_TRUE;

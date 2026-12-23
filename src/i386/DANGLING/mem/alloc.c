@@ -348,7 +348,7 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
 {
     ldg_mem_hdr_t *hdr = 0x0;
     void *new_ptr = 0x0;
-    uint64_t copy_size = 0;
+    uint64_t cpy_size = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -395,8 +395,8 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
         return ret;
     }
 
-    copy_size = (hdr->size < size) ? hdr->size : size;
-    if (LDG_UNLIKELY(ldg_mem_secure_cpy(new_ptr, ptr, copy_size) != LDG_ERR_AOK))
+    cpy_size = (hdr->size < size) ? hdr->size : size;
+    if (LDG_UNLIKELY(ldg_mem_secure_cpy(new_ptr, ptr, cpy_size) != LDG_ERR_AOK))
     {
         ldg_mem_unlocked_dealloc(new_ptr);
         ldg_mut_unlock(&g_mem_mut);

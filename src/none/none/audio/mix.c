@@ -106,11 +106,11 @@ struct ldg_audio_mix
     uint8_t pudding[2];
 };
 
-static int32_t mix_lerp_get(int16_t lo, int16_t hi, uint64_t phase)
+static int32_t mix_lerp_get(int16_t low, int16_t high, uint64_t phase)
 {
     int64_t frac = (int64_t)((phase & LDG_AUDIO_MIX_PHASE_MASK) >> LDG_AUDIO_MIX_FRAC_REDUCE);
 
-    return (int32_t)((int64_t)lo + ((((int64_t)hi - (int64_t)lo) * frac) / LDG_AUDIO_MIX_FRAC_ONE));
+    return (int32_t)((int64_t)low + ((((int64_t)high - (int64_t)low) * frac) / LDG_AUDIO_MIX_FRAC_ONE));
 }
 
 static int32_t mix_gain_apply(int32_t sample, uint32_t vol, uint32_t bus)
@@ -498,7 +498,7 @@ uint32_t ldg_audio_mix_attach(ldg_audio_mix_t *mix, ldg_audio_dev_t *dev)
     ret = ldg_audio_sink_pcm_src_set(dev, mix_pull_cb, mix);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close(dev) != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close(dev) != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAIL; }
 
         return ret;
     }

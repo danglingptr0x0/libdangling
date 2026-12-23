@@ -64,7 +64,7 @@ uint32_t ldg_mem_vmem_flush(const ldg_sys_proc_t *proc, uint64_t addr, uint64_t 
 {
     if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(len == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(len == 0 || addr + len < addr)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
 

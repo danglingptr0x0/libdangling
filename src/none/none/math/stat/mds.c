@@ -188,15 +188,15 @@ static double mds_axis_sign_get(const ldg_math_stat_mds_t *mds, uint32_t axis)
 {
     const ldg_math_complex_t *vec = mds->vec + mds->order[axis];
     double peak = MDS_NONE;
-    double peak_abs = MDS_NONE;
+    double peak_absolute = MDS_NONE;
     uint32_t row = 0;
 
     while (row < mds->conf.row_cunt)
     {
-        if (ldg_math_abs_get(vec->re) > peak_abs)
+        if (ldg_math_absolute_get(vec->re) > peak_absolute)
         {
             peak = vec->re;
-            peak_abs = ldg_math_abs_get(vec->re);
+            peak_absolute = ldg_math_absolute_get(vec->re);
         }
 
         vec += mds->conf.row_cunt;

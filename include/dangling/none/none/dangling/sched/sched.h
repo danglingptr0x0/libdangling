@@ -40,13 +40,13 @@ typedef enum ldg_sched_phase
     LDG_SCHED_PHASE_MAX
 } ldg_sched_phase_t;
 
-typedef enum ldg_sched_est_strat
+typedef enum ldg_sched_estimate_strat
 {
-    LDG_SCHED_EST_STRAT_MANUAL = 0,
-    LDG_SCHED_EST_STRAT_SVM,
-    LDG_SCHED_EST_STRAT_BAYES,
-    LDG_SCHED_EST_STRAT_MAX
-} ldg_sched_est_strat_t;
+    LDG_SCHED_ESTIMATE_STRAT_MANUAL = 0,
+    LDG_SCHED_ESTIMATE_STRAT_SVM,
+    LDG_SCHED_ESTIMATE_STRAT_BAYES,
+    LDG_SCHED_ESTIMATE_STRAT_MAX
+} ldg_sched_estimate_strat_t;
 
 #define LDG_SCHED_SVM_FEAT_CUNT 16
 
@@ -90,7 +90,7 @@ typedef struct ldg_sched_conf
     double bayes_risk_k;
     uint64_t timer_tick_ns;
     ldg_sched_prio_cb_t prio_cb;
-    uint32_t est_strat;
+    uint32_t estimate_strat;
     uint32_t worker_cunt;
     uint32_t fixed_rate;
     uint8_t tracing_en;
@@ -118,7 +118,7 @@ typedef struct ldg_sched_ctx
     ldg_thread_pool_t pool;
     ldg_time_ctx_t time_ctx;
     ldg_math_astar_ctx_t *astar;
-    uint64_t fixed_accumulator;
+    uint64_t fixed_cum;
     ldg_sched_event_desc_t phase_events[LDG_SCHED_PHASE_MAX];
     ldg_sched_job_id_t job_order[LDG_SCHED_JOB_MAX];
     ldg_sched_conf_t conf;
@@ -155,8 +155,8 @@ LDG_EXPORT uint32_t ldg_sched_ctx_job_create(ldg_sched_ctx_t *ctx, ldg_sched_job
 LDG_EXPORT uint32_t ldg_sched_ctx_job_submit(ldg_sched_ctx_t *ctx, ldg_sched_job_id_t id);
 LDG_EXPORT uint32_t ldg_sched_ctx_job_dep_add(ldg_sched_ctx_t *ctx, ldg_sched_job_id_t job, ldg_sched_job_id_t dep);
 LDG_EXPORT uint32_t ldg_sched_ctx_job_class_set(ldg_sched_ctx_t *ctx, ldg_sched_job_id_t id, uint16_t job_class);
-LDG_EXPORT uint32_t ldg_sched_ctx_est_strat_set(ldg_sched_ctx_t *ctx, uint32_t est_strat);
-LDG_EXPORT uint32_t ldg_sched_ctx_est_strat_get(ldg_sched_ctx_t *ctx, uint32_t *out);
+LDG_EXPORT uint32_t ldg_sched_ctx_estimate_strat_set(ldg_sched_ctx_t *ctx, uint32_t estimate_strat);
+LDG_EXPORT uint32_t ldg_sched_ctx_estimate_strat_get(ldg_sched_ctx_t *ctx, uint32_t *out);
 LDG_EXPORT uint32_t ldg_sched_ctx_job_deadline_set(ldg_sched_ctx_t *ctx, ldg_sched_job_id_t id, uint64_t deadline);
 LDG_EXPORT uint32_t ldg_sched_ctx_trace_push(ldg_sched_ctx_t *ctx, ldg_sched_trace_type_t type, uint32_t data0, uint64_t data1);
 LDG_EXPORT uint32_t ldg_sched_ctx_dt_get(ldg_sched_ctx_t *ctx, uint64_t *out);

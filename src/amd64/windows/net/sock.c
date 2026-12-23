@@ -19,7 +19,7 @@
 #define LDG_NET_SOCK_PORT_DIGIT_MAX 6
 #define LDG_NET_SOCK_WSA_MAJOR 2
 #define LDG_NET_SOCK_WSA_MINOR 2
-#define LDG_NET_SOCK_NONBLOCK_ON 1
+#define LDG_NET_SOCK_NON_BLOCKING_ON 1
 #define LDG_NET_SOCK_GROUP_NONE 0
 #define LDG_NET_SOCK_US_PER_MS 1000
 #define LDG_NET_SOCK_OPT_ON 1
@@ -28,6 +28,7 @@
 #define LDG_NET_SOCK_DATAGRAM_MAX 65507
 #define LDG_NET_SOCK_POLL_NONE 0
 #define LDG_NET_SOCK_IOCTL_OUT_CAP_NONE 0
+#define LDG_NET_SOCK_IOCTL_NON_BLOCKING ((int32_t)FIONBIO)
 
 static void sock_port_str_set(uint16_t port, char *out)
 {
@@ -104,8 +105,8 @@ static uint32_t sock_connect_wait(SOCKET fd, uint64_t timeout)
     struct timeval span = LDG_STRUCT_ZERO_INIT;
     fd_set writable = LDG_STRUCT_ZERO_INIT;
     fd_set faulted = LDG_STRUCT_ZERO_INIT;
-    int64_t whole = 0;
-    int64_t frac = 0;
+    int32_t whole = 0;
+    int32_t frac = 0;
     int32_t ready = 0;
     int32_t pending = 0;
     int32_t opt_len = 0;
@@ -115,8 +116,10 @@ static uint32_t sock_connect_wait(SOCKET fd, uint64_t timeout)
     FD_ZERO(&faulted);
     FD_SET(fd, &faulted);
 
-    whole = (int64_t)(timeout / LDG_MS_PER_SEC);
-    frac = (int64_t)((timeout % LDG_MS_PER_SEC) * LDG_NET_SOCK_US_PER_MS);
+    if (timeout / LDG_MS_PER_SEC > INT32_MAX) { timeout = (uint64_t)INT32_MAX * LDG_MS_PER_SEC; }
+
+    whole = (int32_t)(timeout / LDG_MS_PER_SEC);
+    frac = (int32_t)((timeout % LDG_MS_PER_SEC) * LDG_NET_SOCK_US_PER_MS);
     span.tv_sec = whole;
     span.tv_usec = frac;
 
@@ -138,8 +141,8 @@ static uint32_t sock_connect_wait(SOCKET fd, uint64_t timeout)
 static uint32_t sock_node_connect(const struct addrinfo *node, uint64_t timeout, uint64_t *out_handle)
 {
     SOCKET fd = INVALID_SOCKET;
-    u_long nonblock = LDG_NET_SOCK_NONBLOCK_ON;
-    int32_t nodelay = LDG_NET_SOCK_STEP;
+    u_long non_blocking = LDG_NET_SOCK_NON_BLOCKING_ON;
+    int32_t no_delay = LDG_NET_SOCK_STEP;
     int32_t addr_len = 0;
     uint32_t ret = 0;
 
@@ -147,13 +150,13 @@ static uint32_t sock_node_connect(const struct addrinfo *node, uint64_t timeout,
 
     if (fd == INVALID_SOCKET) { return LDG_ERR_NET_CONN; }
 
-    if (ioctlsocket(fd, FIONBIO, &nonblock) != 0)
+    if (ioctlsocket(fd, LDG_NET_SOCK_IOCTL_NON_BLOCKING, &non_blocking) != 0)
     {
         closesocket(fd);
         return LDG_ERR_NET_CONN;
     }
 
-    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, (int32_t)sizeof(nodelay)) != 0)
+    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, (int32_t)sizeof(no_delay)) != 0)
     {
         closesocket(fd);
         return LDG_ERR_NET_CONN;
@@ -216,8 +219,8 @@ static uint32_t sock_ready_wait(SOCKET fd, uint8_t wr_want, uint64_t start, uint
     struct timeval span = LDG_STRUCT_ZERO_INIT;
     fd_set want = LDG_STRUCT_ZERO_INIT;
     fd_set faulted = LDG_STRUCT_ZERO_INIT;
-    int64_t whole = 0;
-    int64_t frac = 0;
+    int32_t whole = 0;
+    int32_t frac = 0;
     int32_t rest = 0;
     int32_t ready = 0;
     uint32_t ret = 0;
@@ -232,8 +235,8 @@ static uint32_t sock_ready_wait(SOCKET fd, uint8_t wr_want, uint64_t start, uint
     FD_ZERO(&faulted);
     FD_SET(fd, &faulted);
 
-    whole = (int64_t)((uint64_t)rest / LDG_MS_PER_SEC);
-    frac = (int64_t)(((uint64_t)rest % LDG_MS_PER_SEC) * LDG_NET_SOCK_US_PER_MS);
+    whole = (int32_t)((uint64_t)rest / LDG_MS_PER_SEC);
+    frac = (int32_t)(((uint64_t)rest % LDG_MS_PER_SEC) * LDG_NET_SOCK_US_PER_MS);
     span.tv_sec = whole;
     span.tv_usec = frac;
 
@@ -289,7 +292,7 @@ uint32_t ldg_net_sock_shutdown(void)
 
 uint32_t ldg_net_sock_open(const char *host, uint16_t port, uint64_t timeout, ldg_net_sock_t *out)
 {
-    struct addrinfo hints = LDG_STRUCT_ZERO_INIT;
+    struct addrinfo hint = LDG_STRUCT_ZERO_INIT;
     struct addrinfo *list = 0x0;
     struct addrinfo *node = 0x0;
     char port_str[LDG_NET_SOCK_PORT_STR_CAP] = LDG_ARR_ZERO_INIT;
@@ -302,11 +305,11 @@ uint32_t ldg_net_sock_open(const char *host, uint16_t port, uint64_t timeout, ld
 
     sock_port_str_set(port, port_str);
 
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
+    hint.ai_family = AF_UNSPEC;
+    hint.ai_socktype = SOCK_STREAM;
+    hint.ai_protocol = IPPROTO_TCP;
 
-    if (getaddrinfo(host, port_str, &hints, &list) != 0) { return LDG_ERR_NET_DNS; }
+    if (getaddrinfo(host, port_str, &hint, &list) != 0) { return LDG_ERR_NET_DNS; }
 
     if (LDG_UNLIKELY(!list)) { return LDG_ERR_NET_DNS; }
 
@@ -513,7 +516,7 @@ uint8_t ldg_net_sock_live_is(const ldg_net_sock_t *sock)
 static uint32_t sock_node_listen(const struct addrinfo *node, uint64_t *out_handle)
 {
     SOCKET fd = INVALID_SOCKET;
-    u_long nonblock = LDG_NET_SOCK_NONBLOCK_ON;
+    u_long non_blocking = LDG_NET_SOCK_NON_BLOCKING_ON;
     int32_t opt_on = LDG_NET_SOCK_OPT_ON;
     int32_t code = 0;
 
@@ -521,7 +524,7 @@ static uint32_t sock_node_listen(const struct addrinfo *node, uint64_t *out_hand
 
     if (fd == INVALID_SOCKET) { return LDG_ERR_NET_CONN; }
 
-    if (ioctlsocket(fd, FIONBIO, &nonblock) != 0)
+    if (ioctlsocket(fd, LDG_NET_SOCK_IOCTL_NON_BLOCKING, &non_blocking) != 0)
     {
         closesocket(fd);
         return LDG_ERR_NET_CONN;
@@ -558,7 +561,7 @@ static uint32_t sock_node_listen(const struct addrinfo *node, uint64_t *out_hand
 
 uint32_t ldg_net_sock_listen(const char *addr, uint16_t port, ldg_net_sock_t *out)
 {
-    struct addrinfo hints = LDG_STRUCT_ZERO_INIT;
+    struct addrinfo hint = LDG_STRUCT_ZERO_INIT;
     struct addrinfo *list = 0x0;
     struct addrinfo *node = 0x0;
     char port_str[LDG_NET_SOCK_PORT_STR_CAP] = LDG_ARR_ZERO_INIT;
@@ -571,12 +574,12 @@ uint32_t ldg_net_sock_listen(const char *addr, uint16_t port, ldg_net_sock_t *ou
 
     sock_port_str_set(port, port_str);
 
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
-    hints.ai_flags = AI_PASSIVE;
+    hint.ai_family = AF_UNSPEC;
+    hint.ai_socktype = SOCK_STREAM;
+    hint.ai_protocol = IPPROTO_TCP;
+    hint.ai_flags = AI_PASSIVE;
 
-    if (getaddrinfo(addr, port_str, &hints, &list) != 0) { return LDG_ERR_NET_DNS; }
+    if (getaddrinfo(addr, port_str, &hint, &list) != 0) { return LDG_ERR_NET_DNS; }
 
     if (LDG_UNLIKELY(!list)) { return LDG_ERR_NET_DNS; }
 
@@ -601,9 +604,9 @@ uint32_t ldg_net_sock_listen(const char *addr, uint16_t port, ldg_net_sock_t *ou
 uint32_t ldg_net_sock_accept(ldg_net_sock_t *listener, uint64_t timeout, ldg_net_sock_t *out)
 {
     SOCKET fd = INVALID_SOCKET;
-    u_long nonblock = LDG_NET_SOCK_NONBLOCK_ON;
+    u_long non_blocking = LDG_NET_SOCK_NON_BLOCKING_ON;
     uint64_t start = 0;
-    int32_t nodelay = LDG_NET_SOCK_OPT_ON;
+    int32_t no_delay = LDG_NET_SOCK_OPT_ON;
     int32_t code = 0;
     uint32_t ret = 0;
 
@@ -624,7 +627,7 @@ uint32_t ldg_net_sock_accept(ldg_net_sock_t *listener, uint64_t timeout, ldg_net
 
         if (fd != INVALID_SOCKET)
         {
-            if (ioctlsocket(fd, FIONBIO, &nonblock) != 0 || setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, (int32_t)sizeof(nodelay)) != 0)
+            if (ioctlsocket(fd, LDG_NET_SOCK_IOCTL_NON_BLOCKING, &non_blocking) != 0 || setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, (int32_t)sizeof(no_delay)) != 0)
             {
                 closesocket(fd);
                 return LDG_ERR_NET_CONN;
@@ -689,8 +692,8 @@ uint32_t ldg_net_sock_conn_open(uint32_t addr, uint16_t port, ldg_net_sock_t *ou
 {
     struct sockaddr_in peer = LDG_STRUCT_ZERO_INIT;
     SOCKET fd = INVALID_SOCKET;
-    u_long nonblock = LDG_NET_SOCK_NONBLOCK_ON;
-    int32_t nodelay = LDG_NET_SOCK_OPT_ON;
+    u_long non_blocking = LDG_NET_SOCK_NON_BLOCKING_ON;
+    int32_t no_delay = LDG_NET_SOCK_OPT_ON;
     int32_t code = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -705,9 +708,9 @@ uint32_t ldg_net_sock_conn_open(uint32_t addr, uint16_t port, ldg_net_sock_t *ou
 
     if (fd == INVALID_SOCKET) { return LDG_ERR_NET_CONN; }
 
-    if (ioctlsocket(fd, FIONBIO, &nonblock) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
+    if (ioctlsocket(fd, LDG_NET_SOCK_IOCTL_NON_BLOCKING, &non_blocking) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
 
-    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, (int32_t)sizeof(nodelay)) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
+    if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char *)&no_delay, (int32_t)sizeof(no_delay)) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
 
     if (connect(fd, (const struct sockaddr *)(const void *)&peer, (int32_t)sizeof(peer)) == 0)
     {
@@ -808,7 +811,7 @@ uint32_t ldg_net_sock_udp_open(ldg_net_sock_t *out)
 {
     struct sockaddr_in local = LDG_STRUCT_ZERO_INIT;
     SOCKET fd = INVALID_SOCKET;
-    u_long nonblock = LDG_NET_SOCK_NONBLOCK_ON;
+    u_long non_blocking = LDG_NET_SOCK_NON_BLOCKING_ON;
     DWORD ioctl_len = 0;
     int32_t rst_report = LDG_TRUTH_FALSE;
     int32_t code = 0;
@@ -823,7 +826,7 @@ uint32_t ldg_net_sock_udp_open(ldg_net_sock_t *out)
 
     if (fd == INVALID_SOCKET) { return LDG_ERR_NET_CONN; }
 
-    if (ioctlsocket(fd, FIONBIO, &nonblock) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
+    if (ioctlsocket(fd, LDG_NET_SOCK_IOCTL_NON_BLOCKING, &non_blocking) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
 
     if (WSAIoctl(fd, SIO_UDP_CONNRESET, &rst_report, (DWORD)sizeof(rst_report), 0x0, LDG_NET_SOCK_IOCTL_OUT_CAP_NONE, &ioctl_len, 0x0, 0x0) != 0) { return sock_fd_drop(fd, LDG_ERR_NET_CONN); }
 

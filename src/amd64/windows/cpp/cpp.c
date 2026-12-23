@@ -6,7 +6,7 @@
 #include <dangling/core/macros.h>
 
 #define LDG_CPP_WIN_HIDDEN_CUNT 1
-#define LDG_CPP_WIN_POS_MAX (LDG_CPP_ARG_MAX + LDG_CPP_WIN_HIDDEN_CUNT)
+#define LDG_CPP_WIN_POS_MAX (LDG_CPP_ARGUMENT_MAX + LDG_CPP_WIN_HIDDEN_CUNT)
 #define LDG_CPP_WIN_REG_POS_CUNT 3
 #define LDG_CPP_WIN_FP_NONE 0x0
 #define LDG_CPP_WIN_FP_FIRST 0x1
@@ -44,7 +44,7 @@ typedef union cpp_bits
     float fp32;
 } cpp_bits_t;
 
-static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_t *out_fp)
+static uint32_t cpp_argument_bits_get(const ldg_cpp_argument_t *arg, uint64_t *out, uint8_t *out_fp)
 {
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     const uint8_t *src = 0x0;
@@ -53,19 +53,19 @@ static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_
     *out = 0;
     *out_fp = LDG_TRUTH_FALSE;
 
-    if (arg->kind == LDG_CPP_ARG_KIND_INT)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_INT)
     {
         *out = arg->val;
         return LDG_ERR_AOK;
     }
 
-    if (arg->kind == LDG_CPP_ARG_KIND_PTR)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_PTR)
     {
         *out = (uint64_t)(uintptr_t)arg->ptr;
         return LDG_ERR_AOK;
     }
 
-    if (arg->kind == LDG_CPP_ARG_KIND_FP32)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_FP32)
     {
         bits.fp32 = arg->fp32;
         *out = bits.val;
@@ -73,7 +73,7 @@ static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_
         return LDG_ERR_AOK;
     }
 
-    if (arg->kind == LDG_CPP_ARG_KIND_FP64)
+    if (arg->kind == LDG_CPP_ARGUMENT_KIND_FP64)
     {
         bits.fp64 = arg->fp64;
         *out = bits.val;
@@ -81,7 +81,7 @@ static uint32_t cpp_arg_bits_get(const ldg_cpp_arg_t *arg, uint64_t *out, uint8_
         return LDG_ERR_AOK;
     }
 
-    if (LDG_UNLIKELY(arg->kind != LDG_CPP_ARG_KIND_STRUCT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(arg->kind != LDG_CPP_ARGUMENT_KIND_STRUCT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(!arg->ptr)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -114,21 +114,21 @@ static uint64_t cpp_win_uint64_dispatch(cpp_func_t entry, void *obj, uint32_t ma
     switch (mask)
     {
         case LDG_CPP_WIN_FP_FIRST:
-            return ((cpp_win_uint64_fp_first_t)entry)(obj, fp64[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_first_t)(uintptr_t)entry)(obj, fp64[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_SECOND:
-            return ((cpp_win_uint64_fp_second_t)entry)(obj, val[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_second_t)(uintptr_t)entry)(obj, val[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_FIRST | LDG_CPP_WIN_FP_SECOND:
-            return ((cpp_win_uint64_fp_first_second_t)entry)(obj, fp64[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_first_second_t)(uintptr_t)entry)(obj, fp64[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_uint64_fp_third_t)entry)(obj, val[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_third_t)(uintptr_t)entry)(obj, val[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_FIRST | LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_uint64_fp_first_third_t)entry)(obj, fp64[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_first_third_t)(uintptr_t)entry)(obj, fp64[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_SECOND | LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_uint64_fp_second_third_t)entry)(obj, val[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_second_third_t)(uintptr_t)entry)(obj, val[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_FIRST | LDG_CPP_WIN_FP_SECOND | LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_uint64_fp_all_t)entry)(obj, fp64[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_all_t)(uintptr_t)entry)(obj, fp64[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         default:
-            return ((cpp_win_uint64_fp_none_t)entry)(obj, val[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_uint64_fp_none_t)(uintptr_t)entry)(obj, val[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
     }
 }
 
@@ -137,25 +137,25 @@ static double cpp_win_fp64_dispatch(cpp_func_t entry, void *obj, uint32_t mask, 
     switch (mask)
     {
         case LDG_CPP_WIN_FP_FIRST:
-            return ((cpp_win_fp64_fp_first_t)entry)(obj, fp64[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_first_t)(uintptr_t)entry)(obj, fp64[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_SECOND:
-            return ((cpp_win_fp64_fp_second_t)entry)(obj, val[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_second_t)(uintptr_t)entry)(obj, val[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_FIRST | LDG_CPP_WIN_FP_SECOND:
-            return ((cpp_win_fp64_fp_first_second_t)entry)(obj, fp64[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_first_second_t)(uintptr_t)entry)(obj, fp64[0], fp64[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_fp64_fp_third_t)entry)(obj, val[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_third_t)(uintptr_t)entry)(obj, val[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_FIRST | LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_fp64_fp_first_third_t)entry)(obj, fp64[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_first_third_t)(uintptr_t)entry)(obj, fp64[0], val[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_SECOND | LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_fp64_fp_second_third_t)entry)(obj, val[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_second_third_t)(uintptr_t)entry)(obj, val[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         case LDG_CPP_WIN_FP_FIRST | LDG_CPP_WIN_FP_SECOND | LDG_CPP_WIN_FP_THIRD:
-            return ((cpp_win_fp64_fp_all_t)entry)(obj, fp64[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_all_t)(uintptr_t)entry)(obj, fp64[0], fp64[1], fp64[2], LDG_CPP_WIN_STACK_LIST(val));
         default:
-            return ((cpp_win_fp64_fp_none_t)entry)(obj, val[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
+            return ((cpp_win_fp64_fp_none_t)(uintptr_t)entry)(obj, val[0], val[1], val[2], LDG_CPP_WIN_STACK_LIST(val));
     }
 }
 
-static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, void *hidden, uint8_t ret_fp, uint64_t *out)
+static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, void *hidden, uint8_t ret_fp, uint64_t *out)
 {
     uint64_t val[LDG_CPP_WIN_POS_MAX] = LDG_ARR_ZERO_INIT;
     double fp64[LDG_CPP_WIN_REG_POS_CUNT] = LDG_ARR_ZERO_INIT;
@@ -172,9 +172,9 @@ static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     if (LDG_UNLIKELY(!obj)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!arg && arg_cunt > 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!arg && argument_cunt > 0)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt > LDG_CPP_ARG_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt > LDG_CPP_ARGUMENT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (hidden)
     {
@@ -182,9 +182,9 @@ static uint32_t cpp_invoke(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
         pos++;
     }
 
-    for (idx = 0; idx < arg_cunt; idx++)
+    for (idx = 0; idx < argument_cunt; idx++)
     {
-        ret = cpp_arg_bits_get(&arg[idx], &word, &is_fp);
+        ret = cpp_argument_bits_get(&arg[idx], &word, &is_fp);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         val[pos] = word;
@@ -272,14 +272,14 @@ uint32_t ldg_cpp_slot_get(const ldg_cpp_class_desc_t *desc, uint32_t method_idx,
     return LDG_ERR_NOT_FOUND;
 }
 
-uint32_t ldg_cpp_void_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt)
+uint32_t ldg_cpp_void_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt)
 {
     uint64_t raw = 0;
 
-    return cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
+    return cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
 }
 
-uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint8_t *out)
+uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint8_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -288,7 +288,7 @@ uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, 
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = (uint8_t)raw;
@@ -296,7 +296,7 @@ uint32_t ldg_cpp_uint8_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint16_t *out)
+uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint16_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -305,7 +305,7 @@ uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = (uint16_t)raw;
@@ -313,7 +313,7 @@ uint32_t ldg_cpp_uint16_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint32_t *out)
+uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint32_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -322,7 +322,7 @@ uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = (uint32_t)raw;
@@ -330,7 +330,7 @@ uint32_t ldg_cpp_uint32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, uint64_t *out)
+uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, uint64_t *out)
 {
     uint64_t raw = 0;
     uint32_t ret = 0;
@@ -339,7 +339,7 @@ uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_FALSE, &raw);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = raw;
@@ -347,7 +347,7 @@ uint32_t ldg_cpp_uint64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, float *out)
+uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, float *out)
 {
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
@@ -356,7 +356,7 @@ uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_TRUE, &bits.val);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_TRUE, &bits.val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = bits.fp32;
@@ -364,7 +364,7 @@ uint32_t ldg_cpp_fp32_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, double *out)
+uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, double *out)
 {
     cpp_bits_t bits = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
@@ -373,7 +373,7 @@ uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
 
     *out = 0;
 
-    ret = cpp_invoke(obj, slot, arg, arg_cunt, 0x0, LDG_TRUTH_TRUE, &bits.val);
+    ret = cpp_invoke(obj, slot, arg, argument_cunt, 0x0, LDG_TRUTH_TRUE, &bits.val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out = bits.fp64;
@@ -381,7 +381,7 @@ uint32_t ldg_cpp_fp64_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, u
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_cpp_struct_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg, uint32_t arg_cunt, void *out, uint32_t out_size)
+uint32_t ldg_cpp_struct_call(void *obj, uint32_t slot, const ldg_cpp_argument_t *arg, uint32_t argument_cunt, void *out, uint32_t out_size)
 {
     uint8_t *dst = 0x0;
     uint64_t raw = 0;
@@ -395,5 +395,5 @@ uint32_t ldg_cpp_struct_call(void *obj, uint32_t slot, const ldg_cpp_arg_t *arg,
 
     for (idx = 0; idx < out_size; idx++) { dst[idx] = 0; }
 
-    return cpp_invoke(obj, slot, arg, arg_cunt, out, LDG_TRUTH_FALSE, &raw);
+    return cpp_invoke(obj, slot, arg, argument_cunt, out, LDG_TRUTH_FALSE, &raw);
 }

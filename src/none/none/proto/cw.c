@@ -94,21 +94,21 @@ static uint8_t cw_span_eq_is(const char *lhs, uint64_t len, const char *rhs)
     return LDG_TRUTH_TRUE;
 }
 
-static uint32_t cw_sym_by_text_get(const char *text, uint64_t len, uint32_t *out)
+static uint32_t cw_sym_by_txt_get(const char *txt, uint64_t len, uint32_t *out)
 {
     uint32_t idx = 0;
 
-    if (LDG_UNLIKELY(!text || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out = UINT32_MAX;
 
     if (LDG_UNLIKELY(len == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (len >= LDG_PROTO_CW_TEXT_MAX) { return LDG_ERR_NOT_FOUND; }
+    if (len >= LDG_PROTO_CW_TXT_MAX) { return LDG_ERR_NOT_FOUND; }
 
     while (idx < LDG_PROTO_CW_SYM_CUNT)
     {
-        if (cw_span_eq_is(text, len, LDG_PROTO_CW_TABLE[idx].text) == LDG_TRUTH_TRUE)
+        if (cw_span_eq_is(txt, len, LDG_PROTO_CW_TABLE[idx].txt) == LDG_TRUTH_TRUE)
         {
             *out = idx;
             return LDG_ERR_AOK;
@@ -204,9 +204,9 @@ uint64_t ldg_proto_cw_dit_get(uint32_t wpm)
     return ((uint64_t)LDG_SECS_PER_MIN * (uint64_t)LDG_NS_PER_SEC) / ((uint64_t)LDG_PROTO_CW_PARIS_WORD_DIT * (uint64_t)wpm);
 }
 
-uint32_t ldg_proto_cw_text_to_pattern_convert(const char *text, char *out, uint64_t out_size, uint64_t *out_len)
+uint32_t ldg_proto_cw_txt_to_pattern_convert(const char *txt, char *out, uint64_t out_size, uint64_t *out_len)
 {
-    char sym_text[LDG_PROTO_CW_TEXT_MAX] = LDG_ARR_ZERO_INIT;
+    char sym_txt[LDG_PROTO_CW_TXT_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t pos = 0;
     uint64_t idx = 0;
     uint64_t span = 0;
@@ -215,7 +215,7 @@ uint32_t ldg_proto_cw_text_to_pattern_convert(const char *text, char *out, uint6
     uint8_t wrote_is = LDG_TRUTH_FALSE;
     uint8_t word_break_is = LDG_TRUTH_FALSE;
 
-    if (LDG_UNLIKELY(!text || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_len = 0;
 
@@ -223,9 +223,9 @@ uint32_t ldg_proto_cw_text_to_pattern_convert(const char *text, char *out, uint6
 
     out[0] = LDG_STR_TERM;
 
-    while (text[idx] != LDG_STR_TERM)
+    while (txt[idx] != LDG_STR_TERM)
     {
-        if (text[idx] == LDG_PROTO_CW_CHAR_SEP)
+        if (txt[idx] == LDG_PROTO_CW_CHAR_SEP)
         {
             if (wrote_is == LDG_TRUTH_TRUE) { word_break_is = LDG_TRUTH_TRUE; }
 
@@ -235,31 +235,31 @@ uint32_t ldg_proto_cw_text_to_pattern_convert(const char *text, char *out, uint6
 
         span = 0;
 
-        if (text[idx] == LDG_PROTO_CW_PROSIGN_OPEN)
+        if (txt[idx] == LDG_PROTO_CW_PROSIGN_OPEN)
         {
-            sym_text[span] = LDG_PROTO_CW_PROSIGN_OPEN;
+            sym_txt[span] = LDG_PROTO_CW_PROSIGN_OPEN;
             span++;
             idx++;
 
-            while (span < LDG_PROTO_CW_TEXT_MAX)
+            while (span < LDG_PROTO_CW_TXT_MAX)
             {
-                if (LDG_UNLIKELY(text[idx] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
+                if (LDG_UNLIKELY(txt[idx] == LDG_STR_TERM)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-                sym_text[span] = cw_upper_get(text[idx]);
+                sym_txt[span] = cw_upper_get(txt[idx]);
                 span++;
                 idx++;
 
-                if (sym_text[span - LDG_STR_TERM_SIZE] == LDG_PROTO_CW_PROSIGN_CLOSE) { break; }
+                if (sym_txt[span - LDG_STR_TERM_SIZE] == LDG_PROTO_CW_PROSIGN_CLOSE) { break; }
             }
         }
         else
         {
-            sym_text[span] = cw_upper_get(text[idx]);
+            sym_txt[span] = cw_upper_get(txt[idx]);
             span++;
             idx++;
         }
 
-        ret = cw_sym_by_text_get(sym_text, span, &sym_idx);
+        ret = cw_sym_by_txt_get(sym_txt, span, &sym_idx);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         if (wrote_is == LDG_TRUTH_TRUE)
@@ -287,7 +287,7 @@ uint32_t ldg_proto_cw_text_to_pattern_convert(const char *text, char *out, uint6
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_proto_cw_pattern_to_text_convert(const char *pattern, char *out, uint64_t out_size, uint64_t *out_len)
+uint32_t ldg_proto_cw_pattern_to_txt_convert(const char *pattern, char *out, uint64_t out_size, uint64_t *out_len)
 {
     uint64_t pos = 0;
     uint64_t idx = 0;
@@ -338,7 +338,7 @@ uint32_t ldg_proto_cw_pattern_to_text_convert(const char *pattern, char *out, ui
 
         word_break_is = LDG_TRUTH_FALSE;
 
-        ret = cw_str_append(out, out_size, &pos, LDG_PROTO_CW_TABLE[sym_idx].text);
+        ret = cw_str_append(out, out_size, &pos, LDG_PROTO_CW_TABLE[sym_idx].txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         wrote_is = LDG_TRUTH_TRUE;

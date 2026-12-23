@@ -64,7 +64,7 @@ uint32_t ldg_math_phys_field_energy_get(const double *curr, const double *prev, 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double *magnetic, const double *drive, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_lo, uint64_t slab_hi)
+uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double *magnetic, const double *drive, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_low, uint64_t slab_high)
 {
     const double *row = 0x0;
     const double *magnetic_x = 0x0;
@@ -78,8 +78,8 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
     double *electric_z = 0x0;
     double *psi_a = 0x0;
     double *psi_b = 0x0;
-    double diff_a = 0.0;
-    double diff_b = 0.0;
+    double difference_a = 0.0;
+    double difference_b = 0.0;
     double term_a = 0.0;
     double term_b = 0.0;
     uint64_t cell_cunt = 0;
@@ -88,9 +88,9 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
-    uint64_t z_lo = 0;
-    uint64_t z_hi = 0;
-    if (LDG_UNLIKELY(slab_lo >= slab_hi || slab_hi > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    uint64_t z_low = 0;
+    uint64_t z_high = 0;
+    if (LDG_UNLIKELY(slab_low >= slab_high || slab_high > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(!electric)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -123,9 +123,9 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
     stretch_z = stretch + LDG_MATH_PHYS_EM_STRETCH_STRIDE * (nx + ny);
     psi_a = psi + LDG_MATH_PHYS_EM_PSI_EXY * cell_cunt;
     psi_b = psi + LDG_MATH_PHYS_EM_PSI_EXZ * cell_cunt;
-    z_lo = (slab_lo < 1) ? 1 : slab_lo;
-    z_hi = slab_hi;
-    for (idx_z = z_lo; idx_z < z_hi; idx_z++)
+    z_low = (slab_low < 1) ? 1 : slab_low;
+    z_high = slab_high;
+    for (idx_z = z_low; idx_z < z_high; idx_z++)
     {
         for (idx_y = 1; idx_y < ny; idx_y++)
         {
@@ -133,19 +133,19 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-                diff_a = (magnetic_z[center] - magnetic_z[center - nx]) / spacing;
-                psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * diff_a;
-                term_a = diff_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_a[center];
-                diff_b = (magnetic_y[center] - magnetic_y[center - plane]) / spacing;
-                psi_b[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_INT * nz + idx_z] * psi_b[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_INT * nz + idx_z] * diff_b;
-                term_b = diff_b / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nz + idx_z] + psi_b[center];
+                difference_a = (magnetic_z[center] - magnetic_z[center - nx]) / spacing;
+                psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * difference_a;
+                term_a = difference_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_a[center];
+                difference_b = (magnetic_y[center] - magnetic_y[center - plane]) / spacing;
+                psi_b[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_INT * nz + idx_z] * psi_b[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_INT * nz + idx_z] * difference_b;
+                term_b = difference_b / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nz + idx_z] + psi_b[center];
                 electric_x[center] = row[LDG_MATH_PHYS_EM_COEFF_CA] * electric_x[center] + row[LDG_MATH_PHYS_EM_COEFF_CB] * (term_a - term_b - drive[center]);
             }
         }
     }
     psi_a = psi + LDG_MATH_PHYS_EM_PSI_EYZ * cell_cunt;
     psi_b = psi + LDG_MATH_PHYS_EM_PSI_EYX * cell_cunt;
-    for (idx_z = z_lo; idx_z < z_hi; idx_z++)
+    for (idx_z = z_low; idx_z < z_high; idx_z++)
     {
         for (idx_y = 0; idx_y < ny; idx_y++)
         {
@@ -153,19 +153,19 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-                diff_a = (magnetic_x[center] - magnetic_x[center - plane]) / spacing;
-                psi_a[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_INT * nz + idx_z] * psi_a[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_INT * nz + idx_z] * diff_a;
-                term_a = diff_a / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nz + idx_z] + psi_a[center];
-                diff_b = (magnetic_z[center] - magnetic_z[center - 1]) / spacing;
-                psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * diff_b;
-                term_b = diff_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_b[center];
+                difference_a = (magnetic_x[center] - magnetic_x[center - plane]) / spacing;
+                psi_a[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_INT * nz + idx_z] * psi_a[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_INT * nz + idx_z] * difference_a;
+                term_a = difference_a / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nz + idx_z] + psi_a[center];
+                difference_b = (magnetic_z[center] - magnetic_z[center - 1]) / spacing;
+                psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * difference_b;
+                term_b = difference_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_b[center];
                 electric_y[center] = row[LDG_MATH_PHYS_EM_COEFF_CA] * electric_y[center] + row[LDG_MATH_PHYS_EM_COEFF_CB] * (term_a - term_b - drive[cell_cunt + center]);
             }
         }
     }
     psi_a = psi + LDG_MATH_PHYS_EM_PSI_EZX * cell_cunt;
     psi_b = psi + LDG_MATH_PHYS_EM_PSI_EZY * cell_cunt;
-    for (idx_z = slab_lo; idx_z < slab_hi; idx_z++)
+    for (idx_z = slab_low; idx_z < slab_high; idx_z++)
     {
         for (idx_y = 1; idx_y < ny; idx_y++)
         {
@@ -173,12 +173,12 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-                diff_a = (magnetic_y[center] - magnetic_y[center - 1]) / spacing;
-                psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * diff_a;
-                term_a = diff_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_a[center];
-                diff_b = (magnetic_x[center] - magnetic_x[center - nx]) / spacing;
-                psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * diff_b;
-                term_b = diff_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_b[center];
+                difference_a = (magnetic_y[center] - magnetic_y[center - 1]) / spacing;
+                psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * difference_a;
+                term_a = difference_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_a[center];
+                difference_b = (magnetic_x[center] - magnetic_x[center - nx]) / spacing;
+                psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * difference_b;
+                term_b = difference_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_b[center];
                 electric_z[center] = row[LDG_MATH_PHYS_EM_COEFF_CA] * electric_z[center] + row[LDG_MATH_PHYS_EM_COEFF_CB] * (term_a - term_b - drive[2 * cell_cunt + center]);
             }
         }
@@ -186,7 +186,7 @@ uint32_t ldg_math_phys_field_em_electric_advance(double *electric, const double 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double *electric, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_lo, uint64_t slab_hi)
+uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double *electric, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_low, uint64_t slab_high)
 {
     const double *row = 0x0;
     const double *electric_x = 0x0;
@@ -200,8 +200,8 @@ uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double 
     double *magnetic_z = 0x0;
     double *psi_a = 0x0;
     double *psi_b = 0x0;
-    double diff_a = 0.0;
-    double diff_b = 0.0;
+    double difference_a = 0.0;
+    double difference_b = 0.0;
     double term_a = 0.0;
     double term_b = 0.0;
     uint64_t cell_cunt = 0;
@@ -210,9 +210,9 @@ uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double 
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
-    uint64_t z_lo = 0;
-    uint64_t z_hi = 0;
-    if (LDG_UNLIKELY(slab_lo >= slab_hi || slab_hi > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    uint64_t z_low = 0;
+    uint64_t z_high = 0;
+    if (LDG_UNLIKELY(slab_low >= slab_high || slab_high > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(!magnetic)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -243,9 +243,9 @@ uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double 
     stretch_z = stretch + LDG_MATH_PHYS_EM_STRETCH_STRIDE * (nx + ny);
     psi_a = psi + LDG_MATH_PHYS_EM_PSI_HXY * cell_cunt;
     psi_b = psi + LDG_MATH_PHYS_EM_PSI_HXZ * cell_cunt;
-    z_lo = slab_lo;
-    z_hi = (slab_hi > nz - 1) ? nz - 1 : slab_hi;
-    for (idx_z = z_lo; idx_z < z_hi; idx_z++)
+    z_low = slab_low;
+    z_high = (slab_high > nz - 1) ? nz - 1 : slab_high;
+    for (idx_z = z_low; idx_z < z_high; idx_z++)
     {
         for (idx_y = 0; idx_y + 1 < ny; idx_y++)
         {
@@ -253,19 +253,19 @@ uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double 
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-                diff_a = (electric_z[center + nx] - electric_z[center]) / spacing;
-                psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * diff_a;
-                term_a = diff_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_a[center];
-                diff_b = (electric_y[center + plane] - electric_y[center]) / spacing;
-                psi_b[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nz + idx_z] * psi_b[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nz + idx_z] * diff_b;
-                term_b = diff_b / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nz + idx_z] + psi_b[center];
+                difference_a = (electric_z[center + nx] - electric_z[center]) / spacing;
+                psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * difference_a;
+                term_a = difference_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_a[center];
+                difference_b = (electric_y[center + plane] - electric_y[center]) / spacing;
+                psi_b[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nz + idx_z] * psi_b[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nz + idx_z] * difference_b;
+                term_b = difference_b / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nz + idx_z] + psi_b[center];
                 magnetic_x[center] -= row[LDG_MATH_PHYS_EM_COEFF_DB] * (term_a - term_b);
             }
         }
     }
     psi_a = psi + LDG_MATH_PHYS_EM_PSI_HYZ * cell_cunt;
     psi_b = psi + LDG_MATH_PHYS_EM_PSI_HYX * cell_cunt;
-    for (idx_z = z_lo; idx_z < z_hi; idx_z++)
+    for (idx_z = z_low; idx_z < z_high; idx_z++)
     {
         for (idx_y = 0; idx_y < ny; idx_y++)
         {
@@ -273,19 +273,19 @@ uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double 
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-                diff_a = (electric_x[center + plane] - electric_x[center]) / spacing;
-                psi_a[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nz + idx_z] * psi_a[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nz + idx_z] * diff_a;
-                term_a = diff_a / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nz + idx_z] + psi_a[center];
-                diff_b = (electric_z[center + 1] - electric_z[center]) / spacing;
-                psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * diff_b;
-                term_b = diff_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_b[center];
+                difference_a = (electric_x[center + plane] - electric_x[center]) / spacing;
+                psi_a[center] = stretch_z[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nz + idx_z] * psi_a[center] + stretch_z[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nz + idx_z] * difference_a;
+                term_a = difference_a / stretch_z[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nz + idx_z] + psi_a[center];
+                difference_b = (electric_z[center + 1] - electric_z[center]) / spacing;
+                psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * difference_b;
+                term_b = difference_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_b[center];
                 magnetic_y[center] -= row[LDG_MATH_PHYS_EM_COEFF_DB] * (term_a - term_b);
             }
         }
     }
     psi_a = psi + LDG_MATH_PHYS_EM_PSI_HZX * cell_cunt;
     psi_b = psi + LDG_MATH_PHYS_EM_PSI_HZY * cell_cunt;
-    for (idx_z = slab_lo; idx_z < slab_hi; idx_z++)
+    for (idx_z = slab_low; idx_z < slab_high; idx_z++)
     {
         for (idx_y = 0; idx_y + 1 < ny; idx_y++)
         {
@@ -293,12 +293,12 @@ uint32_t ldg_math_phys_field_em_magnetic_advance(double *magnetic, const double 
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-                diff_a = (electric_y[center + 1] - electric_y[center]) / spacing;
-                psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * diff_a;
-                term_a = diff_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_a[center];
-                diff_b = (electric_x[center + nx] - electric_x[center]) / spacing;
-                psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * diff_b;
-                term_b = diff_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_b[center];
+                difference_a = (electric_y[center + 1] - electric_y[center]) / spacing;
+                psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * difference_a;
+                term_a = difference_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_a[center];
+                difference_b = (electric_x[center + nx] - electric_x[center]) / spacing;
+                psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * difference_b;
+                term_b = difference_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_b[center];
                 magnetic_z[center] -= row[LDG_MATH_PHYS_EM_COEFF_DB] * (term_a - term_b);
             }
         }
@@ -319,8 +319,8 @@ uint32_t ldg_math_phys_field_em_electric_2d_advance(double *electric, const doub
     double *electric_z = 0x0;
     double *psi_a = 0x0;
     double *psi_b = 0x0;
-    double diff_a = 0.0;
-    double diff_b = 0.0;
+    double difference_a = 0.0;
+    double difference_b = 0.0;
     double term_a = 0.0;
     double term_b = 0.0;
     uint64_t cell_cunt = 0;
@@ -359,9 +359,9 @@ uint32_t ldg_math_phys_field_em_electric_2d_advance(double *electric, const doub
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-            diff_a = (magnetic_z[center] - magnetic_z[center - nx]) / spacing;
-            psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * diff_a;
-            term_a = diff_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_a[center];
+            difference_a = (magnetic_z[center] - magnetic_z[center - nx]) / spacing;
+            psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * difference_a;
+            term_a = difference_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_a[center];
             electric_x[center] = row[LDG_MATH_PHYS_EM_COEFF_CA] * electric_x[center] + row[LDG_MATH_PHYS_EM_COEFF_CB] * (term_a - drive[center]);
         }
     }
@@ -370,9 +370,9 @@ uint32_t ldg_math_phys_field_em_electric_2d_advance(double *electric, const doub
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-            diff_b = (magnetic_z[center] - magnetic_z[center - 1]) / spacing;
-            psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * diff_b;
-            term_b = diff_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_b[center];
+            difference_b = (magnetic_z[center] - magnetic_z[center - 1]) / spacing;
+            psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * difference_b;
+            term_b = difference_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_b[center];
             electric_y[center] = row[LDG_MATH_PHYS_EM_COEFF_CA] * electric_y[center] + row[LDG_MATH_PHYS_EM_COEFF_CB] * ((0.0 - term_b) - drive[cell_cunt + center]);
         }
     }
@@ -384,12 +384,12 @@ uint32_t ldg_math_phys_field_em_electric_2d_advance(double *electric, const doub
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-            diff_a = (magnetic_y[center] - magnetic_y[center - 1]) / spacing;
-            psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * diff_a;
-            term_a = diff_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_a[center];
-            diff_b = (magnetic_x[center] - magnetic_x[center - nx]) / spacing;
-            psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * diff_b;
-            term_b = diff_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_b[center];
+            difference_a = (magnetic_y[center] - magnetic_y[center - 1]) / spacing;
+            psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_INT * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_INT * nx + idx_x] * difference_a;
+            term_a = difference_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * nx + idx_x] + psi_a[center];
+            difference_b = (magnetic_x[center] - magnetic_x[center - nx]) / spacing;
+            psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_INT * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_INT * ny + idx_y] * difference_b;
+            term_b = difference_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_INT * ny + idx_y] + psi_b[center];
             electric_z[center] = row[LDG_MATH_PHYS_EM_COEFF_CA] * electric_z[center] + row[LDG_MATH_PHYS_EM_COEFF_CB] * (term_a - term_b - drive[2 * cell_cunt + center]);
         }
     }
@@ -409,8 +409,8 @@ uint32_t ldg_math_phys_field_em_magnetic_2d_advance(double *magnetic, const doub
     double *magnetic_z = 0x0;
     double *psi_a = 0x0;
     double *psi_b = 0x0;
-    double diff_a = 0.0;
-    double diff_b = 0.0;
+    double difference_a = 0.0;
+    double difference_b = 0.0;
     double term_a = 0.0;
     double term_b = 0.0;
     uint64_t cell_cunt = 0;
@@ -447,9 +447,9 @@ uint32_t ldg_math_phys_field_em_magnetic_2d_advance(double *magnetic, const doub
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-            diff_a = (electric_z[center + nx] - electric_z[center]) / spacing;
-            psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * diff_a;
-            term_a = diff_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_a[center];
+            difference_a = (electric_z[center + nx] - electric_z[center]) / spacing;
+            psi_a[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_a[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * difference_a;
+            term_a = difference_a / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_a[center];
             magnetic_x[center] -= row[LDG_MATH_PHYS_EM_COEFF_DB] * term_a;
         }
     }
@@ -458,9 +458,9 @@ uint32_t ldg_math_phys_field_em_magnetic_2d_advance(double *magnetic, const doub
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-            diff_b = (electric_z[center + 1] - electric_z[center]) / spacing;
-            psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * diff_b;
-            term_b = diff_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_b[center];
+            difference_b = (electric_z[center + 1] - electric_z[center]) / spacing;
+            psi_b[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_b[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * difference_b;
+            term_b = difference_b / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_b[center];
             magnetic_y[center] -= row[LDG_MATH_PHYS_EM_COEFF_DB] * (0.0 - term_b);
         }
     }
@@ -472,12 +472,12 @@ uint32_t ldg_math_phys_field_em_magnetic_2d_advance(double *magnetic, const doub
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-            diff_a = (electric_y[center + 1] - electric_y[center]) / spacing;
-            psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * diff_a;
-            term_a = diff_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_a[center];
-            diff_b = (electric_x[center + nx] - electric_x[center]) / spacing;
-            psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * diff_b;
-            term_b = diff_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_b[center];
+            difference_a = (electric_y[center + 1] - electric_y[center]) / spacing;
+            psi_a[center] = stretch_x[LDG_MATH_PHYS_EM_STRETCH_B_HALF * nx + idx_x] * psi_a[center] + stretch_x[LDG_MATH_PHYS_EM_STRETCH_C_HALF * nx + idx_x] * difference_a;
+            term_a = difference_a / stretch_x[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * nx + idx_x] + psi_a[center];
+            difference_b = (electric_x[center + nx] - electric_x[center]) / spacing;
+            psi_b[center] = stretch_y[LDG_MATH_PHYS_EM_STRETCH_B_HALF * ny + idx_y] * psi_b[center] + stretch_y[LDG_MATH_PHYS_EM_STRETCH_C_HALF * ny + idx_y] * difference_b;
+            term_b = difference_b / stretch_y[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * ny + idx_y] + psi_b[center];
             magnetic_z[center] -= row[LDG_MATH_PHYS_EM_COEFF_DB] * (term_a - term_b);
         }
     }
@@ -519,10 +519,10 @@ uint32_t ldg_math_phys_field_em_energy_get(const double *electric, const double 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_acoustic_velocity_advance(double *velocity, const double *pressure, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_lo, uint64_t slab_hi)
+uint32_t ldg_math_phys_field_acoustic_velocity_advance(double *velocity, const double *pressure, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_low, uint64_t slab_high)
 {
-    const double *row_lo = 0x0;
-    const double *row_hi = 0x0;
+    const double *row_low = 0x0;
+    const double *row_high = 0x0;
     const double *stretch_x = 0x0;
     const double *stretch_y = 0x0;
     const double *stretch_z = 0x0;
@@ -530,7 +530,7 @@ uint32_t ldg_math_phys_field_acoustic_velocity_advance(double *velocity, const d
     double *velocity_y = 0x0;
     double *velocity_z = 0x0;
     double *psi_plane = 0x0;
-    double diff_val = 0.0;
+    double difference_val = 0.0;
     double term_val = 0.0;
     double cv_face = 0.0;
     uint64_t cell_cunt = 0;
@@ -539,8 +539,8 @@ uint32_t ldg_math_phys_field_acoustic_velocity_advance(double *velocity, const d
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
-    uint64_t z_hi = 0;
-    if (LDG_UNLIKELY(slab_lo >= slab_hi || slab_hi > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    uint64_t z_high = 0;
+    if (LDG_UNLIKELY(slab_low >= slab_high || slab_high > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(!velocity)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -567,56 +567,56 @@ uint32_t ldg_math_phys_field_acoustic_velocity_advance(double *velocity, const d
     stretch_y = stretch + LDG_MATH_PHYS_ACOUSTIC_STRETCH_STRIDE * nx;
     stretch_z = stretch + LDG_MATH_PHYS_ACOUSTIC_STRETCH_STRIDE * (nx + ny);
     psi_plane = psi + LDG_MATH_PHYS_ACOUSTIC_PSI_VX * cell_cunt;
-    for (idx_z = slab_lo; idx_z < slab_hi; idx_z++)
+    for (idx_z = slab_low; idx_z < slab_high; idx_z++)
     {
         for (idx_y = 0; idx_y < ny; idx_y++)
         {
             for (idx_x = 0; idx_x + 1 < nx; idx_x++)
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
-                row_lo = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                row_hi = coeff + (uint64_t)mtl[center + 1] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                cv_face = 0.5 * (row_lo[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_hi[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
-                diff_val = (pressure[center + 1] - pressure[center]) / spacing;
-                psi_plane[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * nx + idx_x] * psi_plane[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * nx + idx_x] * diff_val;
-                term_val = diff_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * nx + idx_x] + psi_plane[center];
+                row_low = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+                row_high = coeff + (uint64_t)mtl[center + 1] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+                cv_face = 0.5 * (row_low[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_high[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
+                difference_val = (pressure[center + 1] - pressure[center]) / spacing;
+                psi_plane[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * nx + idx_x] * psi_plane[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * nx + idx_x] * difference_val;
+                term_val = difference_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * nx + idx_x] + psi_plane[center];
                 velocity_x[center] -= cv_face * term_val;
             }
         }
     }
     psi_plane = psi + LDG_MATH_PHYS_ACOUSTIC_PSI_VY * cell_cunt;
-    for (idx_z = slab_lo; idx_z < slab_hi; idx_z++)
+    for (idx_z = slab_low; idx_z < slab_high; idx_z++)
     {
         for (idx_y = 0; idx_y + 1 < ny; idx_y++)
         {
             for (idx_x = 0; idx_x < nx; idx_x++)
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
-                row_lo = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                row_hi = coeff + (uint64_t)mtl[center + nx] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                cv_face = 0.5 * (row_lo[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_hi[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
-                diff_val = (pressure[center + nx] - pressure[center]) / spacing;
-                psi_plane[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * ny + idx_y] * psi_plane[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * ny + idx_y] * diff_val;
-                term_val = diff_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * ny + idx_y] + psi_plane[center];
+                row_low = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+                row_high = coeff + (uint64_t)mtl[center + nx] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+                cv_face = 0.5 * (row_low[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_high[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
+                difference_val = (pressure[center + nx] - pressure[center]) / spacing;
+                psi_plane[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * ny + idx_y] * psi_plane[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * ny + idx_y] * difference_val;
+                term_val = difference_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * ny + idx_y] + psi_plane[center];
                 velocity_y[center] -= cv_face * term_val;
             }
         }
     }
     psi_plane = psi + LDG_MATH_PHYS_ACOUSTIC_PSI_VZ * cell_cunt;
-    z_hi = (slab_hi > nz - 1) ? nz - 1 : slab_hi;
-    for (idx_z = slab_lo; idx_z < z_hi; idx_z++)
+    z_high = (slab_high > nz - 1) ? nz - 1 : slab_high;
+    for (idx_z = slab_low; idx_z < z_high; idx_z++)
     {
         for (idx_y = 0; idx_y < ny; idx_y++)
         {
             for (idx_x = 0; idx_x < nx; idx_x++)
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
-                row_lo = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                row_hi = coeff + (uint64_t)mtl[center + plane] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                cv_face = 0.5 * (row_lo[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_hi[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
-                diff_val = (pressure[center + plane] - pressure[center]) / spacing;
-                psi_plane[center] = stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * nz + idx_z] * psi_plane[center] + stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * nz + idx_z] * diff_val;
-                term_val = diff_val / stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * nz + idx_z] + psi_plane[center];
+                row_low = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+                row_high = coeff + (uint64_t)mtl[center + plane] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+                cv_face = 0.5 * (row_low[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_high[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
+                difference_val = (pressure[center + plane] - pressure[center]) / spacing;
+                psi_plane[center] = stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * nz + idx_z] * psi_plane[center] + stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * nz + idx_z] * difference_val;
+                term_val = difference_val / stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * nz + idx_z] + psi_plane[center];
                 velocity_z[center] -= cv_face * term_val;
             }
         }
@@ -624,7 +624,7 @@ uint32_t ldg_math_phys_field_acoustic_velocity_advance(double *velocity, const d
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const double *velocity, const double *drive, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_lo, uint64_t slab_hi)
+uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const double *velocity, const double *drive, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, uint64_t slab_low, uint64_t slab_high)
 {
     const double *row = 0x0;
     const double *velocity_x = 0x0;
@@ -636,7 +636,7 @@ uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const d
     double *psi_x = 0x0;
     double *psi_y = 0x0;
     double *psi_z = 0x0;
-    double diff_val = 0.0;
+    double difference_val = 0.0;
     double div_sum = 0.0;
     uint64_t cell_cunt = 0;
     uint64_t plane = 0;
@@ -644,9 +644,9 @@ uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const d
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
-    uint64_t z_lo = 0;
-    uint64_t z_hi = 0;
-    if (LDG_UNLIKELY(slab_lo >= slab_hi || slab_hi > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    uint64_t z_low = 0;
+    uint64_t z_high = 0;
+    if (LDG_UNLIKELY(slab_low >= slab_high || slab_high > nz)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(!pressure)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -677,9 +677,9 @@ uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const d
     psi_x = psi + LDG_MATH_PHYS_ACOUSTIC_PSI_PX * cell_cunt;
     psi_y = psi + LDG_MATH_PHYS_ACOUSTIC_PSI_PY * cell_cunt;
     psi_z = psi + LDG_MATH_PHYS_ACOUSTIC_PSI_PZ * cell_cunt;
-    z_lo = (slab_lo < 1) ? 1 : slab_lo;
-    z_hi = (slab_hi > nz - 1) ? nz - 1 : slab_hi;
-    for (idx_z = z_lo; idx_z < z_hi; idx_z++)
+    z_low = (slab_low < 1) ? 1 : slab_low;
+    z_high = (slab_high > nz - 1) ? nz - 1 : slab_high;
+    for (idx_z = z_low; idx_z < z_high; idx_z++)
     {
         for (idx_y = 1; idx_y + 1 < ny; idx_y++)
         {
@@ -687,15 +687,15 @@ uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const d
             {
                 center = (idx_z * ny + idx_y) * nx + idx_x;
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-                diff_val = (velocity_x[center] - velocity_x[center - 1]) / spacing;
-                psi_x[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * nx + idx_x] * psi_x[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * nx + idx_x] * diff_val;
-                div_sum = diff_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * nx + idx_x] + psi_x[center];
-                diff_val = (velocity_y[center] - velocity_y[center - nx]) / spacing;
-                psi_y[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * ny + idx_y] * psi_y[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * ny + idx_y] * diff_val;
-                div_sum += diff_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * ny + idx_y] + psi_y[center];
-                diff_val = (velocity_z[center] - velocity_z[center - plane]) / spacing;
-                psi_z[center] = stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * nz + idx_z] * psi_z[center] + stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * nz + idx_z] * diff_val;
-                div_sum += diff_val / stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * nz + idx_z] + psi_z[center];
+                difference_val = (velocity_x[center] - velocity_x[center - 1]) / spacing;
+                psi_x[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * nx + idx_x] * psi_x[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * nx + idx_x] * difference_val;
+                div_sum = difference_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * nx + idx_x] + psi_x[center];
+                difference_val = (velocity_y[center] - velocity_y[center - nx]) / spacing;
+                psi_y[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * ny + idx_y] * psi_y[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * ny + idx_y] * difference_val;
+                div_sum += difference_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * ny + idx_y] + psi_y[center];
+                difference_val = (velocity_z[center] - velocity_z[center - plane]) / spacing;
+                psi_z[center] = stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * nz + idx_z] * psi_z[center] + stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * nz + idx_z] * difference_val;
+                div_sum += difference_val / stretch_z[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * nz + idx_z] + psi_z[center];
                 pressure[center] = row[LDG_MATH_PHYS_ACOUSTIC_COEFF_CA] * pressure[center] + row[LDG_MATH_PHYS_ACOUSTIC_COEFF_CB] * (drive[center] - div_sum);
             }
         }
@@ -705,14 +705,14 @@ uint32_t ldg_math_phys_field_acoustic_pressure_advance(double *pressure, const d
 
 uint32_t ldg_math_phys_field_acoustic_velocity_2d_advance(double *velocity, const double *pressure, double *psi, const uint16_t *mtl, const double *coeff, const double *stretch, uint64_t nx, uint64_t ny, double spacing)
 {
-    const double *row_lo = 0x0;
-    const double *row_hi = 0x0;
+    const double *row_low = 0x0;
+    const double *row_high = 0x0;
     const double *stretch_x = 0x0;
     const double *stretch_y = 0x0;
     double *velocity_x = 0x0;
     double *velocity_y = 0x0;
     double *psi_plane = 0x0;
-    double diff_val = 0.0;
+    double difference_val = 0.0;
     double term_val = 0.0;
     double cv_face = 0.0;
     uint64_t cell_cunt = 0;
@@ -746,12 +746,12 @@ uint32_t ldg_math_phys_field_acoustic_velocity_2d_advance(double *velocity, cons
         for (idx_x = 0; idx_x + 1 < nx; idx_x++)
         {
             center = idx_y * nx + idx_x;
-            row_lo = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-            row_hi = coeff + (uint64_t)mtl[center + 1] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-            cv_face = 0.5 * (row_lo[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_hi[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
-            diff_val = (pressure[center + 1] - pressure[center]) / spacing;
-            psi_plane[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * nx + idx_x] * psi_plane[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * nx + idx_x] * diff_val;
-            term_val = diff_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * nx + idx_x] + psi_plane[center];
+            row_low = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+            row_high = coeff + (uint64_t)mtl[center + 1] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+            cv_face = 0.5 * (row_low[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_high[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
+            difference_val = (pressure[center + 1] - pressure[center]) / spacing;
+            psi_plane[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * nx + idx_x] * psi_plane[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * nx + idx_x] * difference_val;
+            term_val = difference_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * nx + idx_x] + psi_plane[center];
             velocity_x[center] -= cv_face * term_val;
         }
     }
@@ -761,12 +761,12 @@ uint32_t ldg_math_phys_field_acoustic_velocity_2d_advance(double *velocity, cons
         for (idx_x = 0; idx_x < nx; idx_x++)
         {
             center = idx_y * nx + idx_x;
-            row_lo = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-            row_hi = coeff + (uint64_t)mtl[center + nx] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-            cv_face = 0.5 * (row_lo[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_hi[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
-            diff_val = (pressure[center + nx] - pressure[center]) / spacing;
-            psi_plane[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * ny + idx_y] * psi_plane[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * ny + idx_y] * diff_val;
-            term_val = diff_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * ny + idx_y] + psi_plane[center];
+            row_low = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+            row_high = coeff + (uint64_t)mtl[center + nx] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
+            cv_face = 0.5 * (row_low[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV] + row_high[LDG_MATH_PHYS_ACOUSTIC_COEFF_CV]);
+            difference_val = (pressure[center + nx] - pressure[center]) / spacing;
+            psi_plane[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_HALF * ny + idx_y] * psi_plane[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_HALF * ny + idx_y] * difference_val;
+            term_val = difference_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_HALF * ny + idx_y] + psi_plane[center];
             velocity_y[center] -= cv_face * term_val;
         }
     }
@@ -782,7 +782,7 @@ uint32_t ldg_math_phys_field_acoustic_pressure_2d_advance(double *pressure, cons
     const double *stretch_y = 0x0;
     double *psi_x = 0x0;
     double *psi_y = 0x0;
-    double diff_val = 0.0;
+    double difference_val = 0.0;
     double div_sum = 0.0;
     uint64_t cell_cunt = 0;
     uint64_t center = 0;
@@ -819,12 +819,12 @@ uint32_t ldg_math_phys_field_acoustic_pressure_2d_advance(double *pressure, cons
         {
             center = idx_y * nx + idx_x;
             row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
-            diff_val = (velocity_x[center] - velocity_x[center - 1]) / spacing;
-            psi_x[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * nx + idx_x] * psi_x[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * nx + idx_x] * diff_val;
-            div_sum = diff_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * nx + idx_x] + psi_x[center];
-            diff_val = (velocity_y[center] - velocity_y[center - nx]) / spacing;
-            psi_y[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * ny + idx_y] * psi_y[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * ny + idx_y] * diff_val;
-            div_sum += diff_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * ny + idx_y] + psi_y[center];
+            difference_val = (velocity_x[center] - velocity_x[center - 1]) / spacing;
+            psi_x[center] = stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * nx + idx_x] * psi_x[center] + stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * nx + idx_x] * difference_val;
+            div_sum = difference_val / stretch_x[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * nx + idx_x] + psi_x[center];
+            difference_val = (velocity_y[center] - velocity_y[center - nx]) / spacing;
+            psi_y[center] = stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_B_INT * ny + idx_y] * psi_y[center] + stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_C_INT * ny + idx_y] * difference_val;
+            div_sum += difference_val / stretch_y[LDG_MATH_PHYS_ACOUSTIC_STRETCH_KAPPA_INT * ny + idx_y] + psi_y[center];
             pressure[center] = row[LDG_MATH_PHYS_ACOUSTIC_COEFF_CA] * pressure[center] + row[LDG_MATH_PHYS_ACOUSTIC_COEFF_CB] * (drive[center] - div_sum);
         }
     }
@@ -944,7 +944,7 @@ static double ldg_math_phys_field_phase_candidate_get(const double *phase, const
     double weight = 0.0;
     double inv_sum = 0.0;
     double lin_sum = 0.0;
-    double sq_sum = 0.0;
+    double square_sum = 0.0;
     double disc = 0.0;
     double candidate = LDG_MATH_PHYS_EM_PHASE_FAR;
     uint64_t stride[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
@@ -1002,8 +1002,8 @@ static double ldg_math_phys_field_phase_candidate_get(const double *phase, const
         weight = 1.0 / (gap[rank] * gap[rank]);
         inv_sum += weight;
         lin_sum += weight * val[rank];
-        sq_sum += weight * val[rank] * val[rank];
-        disc = lin_sum * lin_sum - inv_sum * (sq_sum - refract * refract);
+        square_sum += weight * val[rank] * val[rank];
+        disc = lin_sum * lin_sum - inv_sum * (square_sum - refract * refract);
         if (!(disc >= 0.0)) { break; }
 
         candidate = (lin_sum + ldg_math_sqrt_get(disc)) / inv_sum;
@@ -1017,7 +1017,7 @@ static void ldg_math_phys_field_refract_get(const uint16_t *mtl, const double *c
     *out = ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_EPSILON] * row[LDG_MATH_PHYS_EM_COEFF_MU] / vacuum_norm);
 }
 
-static void ldg_math_phys_field_face_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, const ldg_math_phys_field_grid_t *grid, double refract_center, double refract_nb, double *influx, double *denom, uint8_t *has_upwind)
+static void ldg_math_phys_field_face_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, const ldg_math_phys_field_grid_t *grid, double refract_center, double refract_nb, double *influx, double *denominator, uint8_t *has_upwind)
 {
     double refract_face = 0.5 * (refract_center + refract_nb);
     double mismatch = (refract_nb - refract_center) / (refract_nb + refract_center);
@@ -1036,7 +1036,7 @@ static void ldg_math_phys_field_face_cum(const double *intensity, const double *
         *influx += (1.0 - mismatch * mismatch) * intensity[nb] * (0.0 - slope) * face;
         *has_upwind = LDG_TRUTH_TRUE;
     }
-    else { *denom += slope * face; }
+    else { *denominator += slope * face; }
 }
 
 static void ldg_math_phys_field_reflect_cum(const double *intensity, const double *phase, uint64_t center, uint64_t nb, const ldg_math_phys_field_grid_t *grid, double refract_center, double refract_nb, double face_area, double *reflect)
@@ -1054,14 +1054,14 @@ static void ldg_math_phys_field_reflect_cum(const double *intensity, const doubl
     reflect[nb] += mismatch * mismatch * intensity[nb] * slope * face_area* ldg_math_phys_field_grid_face_get(grid, center, nb);
 }
 
-static void ldg_math_phys_field_edge_cum(const double *phase, uint64_t center, uint64_t opp, const ldg_math_phys_field_grid_t *grid, double refract_center, double *denom)
+static void ldg_math_phys_field_edge_cum(const double *phase, uint64_t center, uint64_t opp, const ldg_math_phys_field_grid_t *grid, double refract_center, double *denominator)
 {
     double slope = (phase[center] - phase[opp]) / (ldg_math_phys_field_grid_dist_get(grid, center, opp) * refract_center);
     if (slope > 1.0) { slope = 1.0; }
 
     if (slope < 0.0) { slope = 0.0; }
 
-    *denom += slope * ldg_math_phys_field_grid_face_get(grid, center, opp);
+    *denominator += slope * ldg_math_phys_field_grid_face_get(grid, center, opp);
 }
 
 uint32_t ldg_math_phys_field_em_phase_solve(double *phase, const uint16_t *mtl, const double *coeff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, const double *metric, double tol, uint64_t pass_max, uint64_t *out)
@@ -1220,7 +1220,7 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
     double refract_nb = 0.0;
     double alpha = 0.0;
     double influx = 0.0;
-    double denom = 0.0;
+    double denominator = 0.0;
     double candidate = 0.0;
     double diff = 0.0;
     double delta_max = 0.0;
@@ -1294,60 +1294,60 @@ uint32_t ldg_math_phys_field_em_intensity_solve(double *intensity, double *refle
                         row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
                         alpha = row[LDG_MATH_PHYS_EM_COEFF_SIGMA] * ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_MU] / row[LDG_MATH_PHYS_EM_COEFF_EPSILON]);
                         influx = 0.0;
-                        denom = 0.0;
+                        denominator = 0.0;
                         has_upwind = LDG_TRUTH_FALSE;
                         if (pos_x > 0)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center - 1, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center - 1, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center - 1, &grid, refract_center, refract_nb, &influx, &denominator, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center + 1, &grid, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center + 1, &grid, refract_center, &denominator); }
 
                         if (pos_x + 1 < nx)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center + 1, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center + 1, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center + 1, &grid, refract_center, refract_nb, &influx, &denominator, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center - 1, &grid, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center - 1, &grid, refract_center, &denominator); }
 
                         if (pos_y > 0)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center - nx, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center - nx, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center - nx, &grid, refract_center, refract_nb, &influx, &denominator, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center + nx, &grid, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center + nx, &grid, refract_center, &denominator); }
 
                         if (pos_y + 1 < ny)
                         {
                             ldg_math_phys_field_refract_get(mtl, coeff, center + nx, vacuum_norm, &refract_nb);
-                            ldg_math_phys_field_face_cum(intensity, phase, center, center + nx, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                            ldg_math_phys_field_face_cum(intensity, phase, center, center + nx, &grid, refract_center, refract_nb, &influx, &denominator, &has_upwind);
                         }
-                        else { ldg_math_phys_field_edge_cum(phase, center, center - nx, &grid, refract_center, &denom); }
+                        else { ldg_math_phys_field_edge_cum(phase, center, center - nx, &grid, refract_center, &denominator); }
 
                         if (nz > 1)
                         {
                             if (pos_z > 0)
                             {
                                 ldg_math_phys_field_refract_get(mtl, coeff, center - plane, vacuum_norm, &refract_nb);
-                                ldg_math_phys_field_face_cum(intensity, phase, center, center - plane, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                                ldg_math_phys_field_face_cum(intensity, phase, center, center - plane, &grid, refract_center, refract_nb, &influx, &denominator, &has_upwind);
                             }
-                            else { ldg_math_phys_field_edge_cum(phase, center, center + plane, &grid, refract_center, &denom); }
+                            else { ldg_math_phys_field_edge_cum(phase, center, center + plane, &grid, refract_center, &denominator); }
 
                             if (pos_z + 1 < nz)
                             {
                                 ldg_math_phys_field_refract_get(mtl, coeff, center + plane, vacuum_norm, &refract_nb);
-                                ldg_math_phys_field_face_cum(intensity, phase, center, center + plane, &grid, refract_center, refract_nb, &influx, &denom, &has_upwind);
+                                ldg_math_phys_field_face_cum(intensity, phase, center, center + plane, &grid, refract_center, refract_nb, &influx, &denominator, &has_upwind);
                             }
-                            else { ldg_math_phys_field_edge_cum(phase, center, center - plane, &grid, refract_center, &denom); }
+                            else { ldg_math_phys_field_edge_cum(phase, center, center - plane, &grid, refract_center, &denominator); }
                         }
 
                         if (has_upwind != LDG_TRUTH_TRUE) { continue; }
 
-                        denom += alpha * spacing * ldg_math_phys_field_grid_vol_get(&grid, center);
-                        if (denom <= 0.0) { continue; }
+                        denominator += alpha * spacing * ldg_math_phys_field_grid_vol_get(&grid, center);
+                        if (denominator <= 0.0) { continue; }
 
-                        candidate = influx / denom;
-                        diff = ldg_math_abs_get(intensity[center] - candidate);
+                        candidate = influx / denominator;
+                        diff = ldg_math_absolute_get(intensity[center] - candidate);
                         delta_max = ldg_math_max_get(delta_max, diff);
                         intensity[center] = candidate;
                     }
@@ -1425,13 +1425,13 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
     double dir_x = 0.0;
     double dir_y = 0.0;
     double dir_z = 0.0;
-    double abs_x = 0.0;
-    double abs_y = 0.0;
-    double abs_z = 0.0;
+    double absolute_x = 0.0;
+    double absolute_y = 0.0;
+    double absolute_z = 0.0;
     double alpha = 0.0;
     double beta = 0.0;
     double numer = 0.0;
-    double denom = 0.0;
+    double denominator = 0.0;
     double flux_val = 0.0;
     double diff = 0.0;
     double delta_max = 0.0;
@@ -1498,38 +1498,38 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
                         row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
                         alpha = row[LDG_MATH_PHYS_EM_COEFF_SIGMA] * ldg_math_sqrt_get(row[LDG_MATH_PHYS_EM_COEFF_MU] / row[LDG_MATH_PHYS_EM_COEFF_EPSILON]);
                         beta = scatter[mtl[center]];
-                        abs_x = ldg_math_abs_get(dir_x) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_X, center));
-                        abs_y = ldg_math_abs_get(dir_y) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Y, center));
-                        abs_z = ldg_math_abs_get(dir_z) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Z, center));
+                        absolute_x = ldg_math_absolute_get(dir_x) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_X, center));
+                        absolute_y = ldg_math_absolute_get(dir_y) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Y, center));
+                        absolute_z = ldg_math_absolute_get(dir_z) / (spacing * ldg_math_phys_field_grid_width_get(&grid, LDG_MATH_PHYS_FIELD_AXIS_Z, center));
                         numer = emission[center] + beta * flux[center] / (4.0 * LDG_MATH_PI);
-                        denom = alpha + beta;
-                        if (abs_x > 0.0)
+                        denominator = alpha + beta;
+                        if (absolute_x > 0.0)
                         {
-                            denom += abs_x;
-                            if (dir_x > 0.0 && pos_x > 0) { numer += abs_x * slab[center - 1]; }
+                            denominator += absolute_x;
+                            if (dir_x > 0.0 && pos_x > 0) { numer += absolute_x * slab[center - 1]; }
 
-                            if (dir_x < 0.0 && pos_x + 1 < nx) { numer += abs_x * slab[center + 1]; }
+                            if (dir_x < 0.0 && pos_x + 1 < nx) { numer += absolute_x * slab[center + 1]; }
                         }
 
-                        if (abs_y > 0.0)
+                        if (absolute_y > 0.0)
                         {
-                            denom += abs_y;
-                            if (dir_y > 0.0 && pos_y > 0) { numer += abs_y * slab[center - nx]; }
+                            denominator += absolute_y;
+                            if (dir_y > 0.0 && pos_y > 0) { numer += absolute_y * slab[center - nx]; }
 
-                            if (dir_y < 0.0 && pos_y + 1 < ny) { numer += abs_y * slab[center + nx]; }
+                            if (dir_y < 0.0 && pos_y + 1 < ny) { numer += absolute_y * slab[center + nx]; }
                         }
 
-                        if (abs_z > 0.0)
+                        if (absolute_z > 0.0)
                         {
-                            denom += abs_z;
-                            if (dir_z > 0.0 && pos_z > 0) { numer += abs_z * slab[center - plane]; }
+                            denominator += absolute_z;
+                            if (dir_z > 0.0 && pos_z > 0) { numer += absolute_z * slab[center - plane]; }
 
-                            if (dir_z < 0.0 && pos_z + 1 < nz) { numer += abs_z * slab[center + plane]; }
+                            if (dir_z < 0.0 && pos_z + 1 < nz) { numer += absolute_z * slab[center + plane]; }
                         }
 
-                        if (denom <= 0.0) { continue; }
+                        if (denominator <= 0.0) { continue; }
 
-                        slab[center] = numer / denom;
+                        slab[center] = numer / denominator;
                     }
                 }
             }
@@ -1539,7 +1539,7 @@ uint32_t ldg_math_phys_field_em_radiance_solve(double *radiance, double *flux, c
         {
             flux_val = 0.0;
             for (ord_idx = 0; ord_idx < ordinate_cunt; ord_idx++) { flux_val += ordinate[ord_idx * 4 + 3] * radiance[ord_idx * cell_cunt + center]; }
-            diff = ldg_math_abs_get(flux_val - flux[center]);
+            diff = ldg_math_absolute_get(flux_val - flux[center]);
             delta_max = ldg_math_max_get(delta_max, diff);
             flux[center] = flux_val;
         }

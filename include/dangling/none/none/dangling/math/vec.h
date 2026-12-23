@@ -128,7 +128,7 @@ static inline uint32_t ldg_math_vec_norm1_get(const double *vec, uint64_t len, d
 
     if (LDG_UNLIKELY(len == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    for (idx = 0; idx < len; idx++) { acc += __builtin_fabs(vec[idx]); }
+    for (idx = 0; idx < len; idx++) { acc += ldg_math_absolute_get(vec[idx]); }
 
     *out = acc;
 
@@ -139,8 +139,8 @@ static inline uint32_t ldg_math_vec_norm2_get(const double *vec, uint64_t len, d
 {
     uint64_t idx = 0;
     double scale = 0.0;
-    double sum_sq = 0.0;
-    double abs_val = 0.0;
+    double sum_square = 0.0;
+    double absolute_val = 0.0;
     double ratio = 0.0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -150,28 +150,28 @@ static inline uint32_t ldg_math_vec_norm2_get(const double *vec, uint64_t len, d
 
     if (LDG_UNLIKELY(len == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    sum_sq = 1.0;
+    sum_square = 1.0;
 
     for (idx = 0; idx < len; idx++)
     {
-        abs_val = __builtin_fabs(vec[idx]);
-        if (abs_val > 0.0)
+        absolute_val = ldg_math_absolute_get(vec[idx]);
+        if (absolute_val > 0.0)
         {
-            if (scale < abs_val)
+            if (scale < absolute_val)
             {
-                ratio = scale / abs_val;
-                sum_sq = 1.0 + sum_sq * ratio * ratio;
-                scale = abs_val;
+                ratio = scale / absolute_val;
+                sum_square = 1.0 + sum_square * ratio * ratio;
+                scale = absolute_val;
             }
             else
             {
-                ratio = abs_val / scale;
-                sum_sq = sum_sq + ratio * ratio;
+                ratio = absolute_val / scale;
+                sum_square = sum_square + ratio * ratio;
             }
         }
     }
 
-    *out = scale * __builtin_sqrt(sum_sq);
+    *out = scale * ldg_math_sqrt_get(sum_square);
 
     return LDG_ERR_AOK;
 }
@@ -179,8 +179,8 @@ static inline uint32_t ldg_math_vec_norm2_get(const double *vec, uint64_t len, d
 static inline uint32_t ldg_math_vec_norm_inf_get(const double *vec, uint64_t len, double *out)
 {
     uint64_t idx = 0;
-    double max_abs = 0.0;
-    double abs_val = 0.0;
+    double max_absolute = 0.0;
+    double absolute_val = 0.0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -191,11 +191,11 @@ static inline uint32_t ldg_math_vec_norm_inf_get(const double *vec, uint64_t len
 
     for (idx = 0; idx < len; idx++)
     {
-        abs_val = __builtin_fabs(vec[idx]);
-        if (abs_val > max_abs) { max_abs = abs_val; }
+        absolute_val = ldg_math_absolute_get(vec[idx]);
+        if (absolute_val > max_absolute) { max_absolute = absolute_val; }
     }
 
-    *out = max_abs;
+    *out = max_absolute;
 
     return LDG_ERR_AOK;
 }

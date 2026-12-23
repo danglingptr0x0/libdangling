@@ -28,13 +28,13 @@ typedef struct ldg_mpmc_queue
     uint8_t pudding2[LDG_AMD64_CACHE_LN_WIDTH - ((sizeof(ldg_mut_t) + sizeof(ldg_cond_t)) % LDG_AMD64_CACHE_LN_WIDTH)];
 } LDG_ALIGNED ldg_mpmc_queue_t;
 
-LDG_EXPORT uint32_t ldg_mpmc_init(ldg_mpmc_queue_t *q, uint64_t item_size, uint64_t cap);
-LDG_EXPORT uint32_t ldg_mpmc_shutdown(ldg_mpmc_queue_t *q);
-LDG_EXPORT uint32_t ldg_mpmc_push(ldg_mpmc_queue_t *q, const void *item);
-LDG_EXPORT uint32_t ldg_mpmc_pop(ldg_mpmc_queue_t *q, void *item_out);
-LDG_EXPORT uint32_t ldg_mpmc_wait(ldg_mpmc_queue_t *q, void *item_out, uint64_t timeout_ms);
-LDG_EXPORT uint64_t ldg_mpmc_cunt_get(const ldg_mpmc_queue_t *q);
-LDG_EXPORT uint8_t ldg_mpmc_empty_is(const ldg_mpmc_queue_t *q);
-LDG_EXPORT uint8_t ldg_mpmc_full_is(const ldg_mpmc_queue_t *q);
+LDG_EXPORT uint32_t ldg_mpmc_init(ldg_mpmc_queue_t *queue, uint64_t item_size, uint64_t cap);
+LDG_EXPORT uint32_t ldg_mpmc_shutdown(ldg_mpmc_queue_t *queue);
+LDG_EXPORT uint32_t ldg_mpmc_push(ldg_mpmc_queue_t *queue, const void *item);
+LDG_EXPORT uint32_t ldg_mpmc_pop(ldg_mpmc_queue_t *queue, void *item_out);
+LDG_EXPORT uint32_t ldg_mpmc_wait(ldg_mpmc_queue_t *queue, void *item_out, uint64_t timeout_ms);
+LDG_EXPORT uint64_t ldg_mpmc_cunt_get(const ldg_mpmc_queue_t *queue);
+LDG_EXPORT uint8_t ldg_mpmc_empty_is(const ldg_mpmc_queue_t *queue);
+LDG_EXPORT uint8_t ldg_mpmc_full_is(const ldg_mpmc_queue_t *queue);
 
 #endif

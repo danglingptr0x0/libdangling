@@ -22,6 +22,6 @@ LDG_EXPORT uint32_t ldg_math_lu_ctx_destroy(ldg_math_lu_ctx_t **ctx);
 LDG_EXPORT uint32_t ldg_math_lu_factor_compute(ldg_math_lu_ctx_t *ctx, const ldg_math_complex_t *mat);
 LDG_EXPORT uint32_t ldg_math_lu_solve_compute(const ldg_math_lu_ctx_t *ctx, const ldg_math_complex_t *rhs, uint64_t rhs_cunt, ldg_math_complex_t *out);
 LDG_EXPORT uint32_t ldg_math_lu_invert_compute(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *out);
-LDG_EXPORT uint32_t ldg_math_lu_det_get(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *out);
+LDG_EXPORT uint32_t ldg_math_lu_determinant_get(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *out);
 
 #endif

@@ -1,5 +1,13 @@
 %include "dangling/core/err.inc"
 
+%define UNWIND_REV 1
+%define UNWIND_NO_FRAME_REG 0
+%define UNWIND_CODE_SIZE 2
+%define UNWIND_PUSH_RBX 0x30
+%define UNWIND_PUSH_R12 0xC0
+%define UNWIND_PUSH_R13 0xD0
+%define UNWIND_PUSH_R14 0xE0
+
 section .text
 
 global ldg_cpuid
@@ -7,6 +15,7 @@ ldg_cpuid:
     test r8, r8
     jz .cpuid_null_err
     push rbx
+..@ldg_cpuid_pushed_rbx:
     mov eax, ecx
     mov ecx, edx
     mov r9, r8
@@ -21,6 +30,7 @@ ldg_cpuid:
     xor eax, eax
     pop rbx
     ret
+..@ldg_cpuid_end:
 
 .cpuid_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
@@ -31,6 +41,7 @@ ldg_cpuid_vendor_get:
     test rcx, rcx
     jz .vendor_null_err
     push rbx
+..@ldg_cpuid_vendor_get_pushed_rbx:
     mov r8, rcx
 
     xor eax, eax
@@ -44,6 +55,7 @@ ldg_cpuid_vendor_get:
     xor eax, eax
     pop rbx
     ret
+..@ldg_cpuid_vendor_get_end:
 
 .vendor_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
@@ -54,7 +66,9 @@ ldg_cpuid_brand_get:
     test rcx, rcx
     jz .brand_null_err
     push rbx
+..@ldg_cpuid_brand_get_pushed_rbx:
     push r12
+..@ldg_cpuid_brand_get_pushed_r12:
     mov r12, rcx
 
     mov eax, 0x80000000
@@ -94,19 +108,28 @@ ldg_cpuid_brand_get:
     pop r12
     pop rbx
     ret
+..@ldg_cpuid_brand_get_end:
 
 .brand_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
 
 %define FEAT_PACK_SHIFT 10
+%define FEAT_OSXSAVE_BIT 27
+%define FEAT_XCR0_AVX_MASK 0x6
+%define FEAT_XCR0_AVX512_MASK 0xE6
+%define FEAT_LEAF1_AVX_BITS ((1 << 28) | (1 << 12) | (1 << 29))
+%define FEAT_LEAF7_AVX2_BIT (1 << 5)
+%define FEAT_LEAF7_AVX512F_BIT (1 << 16)
 
 global ldg_cpuid_feat_get
 ldg_cpuid_feat_get:
     test rcx, rcx
     jz .feat_null_err
     push rbx
+..@ldg_cpuid_feat_get_pushed_rbx:
     push r12
+..@ldg_cpuid_feat_get_pushed_r12:
     mov r12, rcx
 
     xor eax, eax
@@ -114,6 +137,24 @@ ldg_cpuid_feat_get:
 
     mov eax, 1
     cpuid
+
+    mov r9d, ecx
+    mov r10d, edx
+    xor r11d, r11d
+    bt r9d, FEAT_OSXSAVE_BIT
+    jnc .feat_xcr0_skip
+    xor ecx, ecx
+    xgetbv
+    mov r11d, eax
+.feat_xcr0_skip:
+    mov eax, r11d
+    and eax, FEAT_XCR0_AVX_MASK
+    cmp eax, FEAT_XCR0_AVX_MASK
+    je .feat_avx_os
+    and r9d, ~FEAT_LEAF1_AVX_BITS
+.feat_avx_os:
+    mov ecx, r9d
+    mov edx, r10d
 
     xor r8d, r8d
 
@@ -132,9 +173,6 @@ ldg_cpuid_feat_get:
     bt ecx, 28
     rcr r8d, 1
 
-    mov r9d, ecx
-    mov r10d, edx
-
     xor eax, eax
     cpuid
     xor ebx, ebx
@@ -144,6 +182,18 @@ ldg_cpuid_feat_get:
     xor ecx, ecx
     cpuid
 .feat_ext_skip:
+    mov eax, r11d
+    and eax, FEAT_XCR0_AVX_MASK
+    cmp eax, FEAT_XCR0_AVX_MASK
+    je .feat_avx2_os
+    and ebx, ~FEAT_LEAF7_AVX2_BIT
+.feat_avx2_os:
+    mov eax, r11d
+    and eax, FEAT_XCR0_AVX512_MASK
+    cmp eax, FEAT_XCR0_AVX512_MASK
+    je .feat_avx512_os
+    and ebx, ~FEAT_LEAF7_AVX512F_BIT
+.feat_avx512_os:
 
     bt ebx, 5
     rcr r8d, 1
@@ -193,6 +243,7 @@ ldg_cpuid_feat_get:
     pop r12
     pop rbx
     ret
+..@ldg_cpuid_feat_get_end:
 
 .feat_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
@@ -201,29 +252,48 @@ ldg_cpuid_feat_get:
 global ldg_cpuid_max_leaf_get
 ldg_cpuid_max_leaf_get:
     push rbx
+..@ldg_cpuid_max_leaf_get_pushed_rbx:
     xor eax, eax
     cpuid
     pop rbx
     ret
+..@ldg_cpuid_max_leaf_get_end:
 
 global ldg_cpuid_max_ext_leaf_get
 ldg_cpuid_max_ext_leaf_get:
     push rbx
+..@ldg_cpuid_max_ext_leaf_get_pushed_rbx:
     mov eax, 0x80000000
     cpuid
     pop rbx
     ret
+..@ldg_cpuid_max_ext_leaf_get_end:
+
+%define CPUID_LEAF_EXT_MAX 0x80000000
+%define CPUID_LEAF_EXT_FEAT 0x80000001
+%define CPUID_EXT_FEAT_RDTSCP_BIT 27
+%define CORE_ID_NONE 0xFFFFFFFF
 
 global ldg_cpu_core_id_get
 ldg_cpu_core_id_get:
+    push rbx
+..@ldg_cpu_core_id_get_pushed_rbx:
+    mov r8d, CORE_ID_NONE
+    mov eax, CPUID_LEAF_EXT_MAX
+    cpuid
+    cmp eax, CPUID_LEAF_EXT_FEAT
+    jb .core_id_exit
+    mov eax, CPUID_LEAF_EXT_FEAT
+    cpuid
+    bt edx, CPUID_EXT_FEAT_RDTSCP_BIT
+    jnc .core_id_exit
     rdtscp
-    mov eax, ecx
+    mov r8d, ecx
+.core_id_exit:
+    mov eax, r8d
+    pop rbx
     ret
-
-global ldg_cpu_relax
-ldg_cpu_relax:
-    pause
-    ret
+..@ldg_cpu_core_id_get_end:
 
 %define TOPOLOGY_LVL_MAX 8
 %define TOPOLOGY_QWORD_CUNT 19
@@ -255,9 +325,13 @@ ldg_cpuid_topology_get:
     test rcx, rcx
     jz .topology_null_err
     push rbx
+..@ldg_cpuid_topology_get_pushed_rbx:
     push r12
+..@ldg_cpuid_topology_get_pushed_r12:
     push r13
+..@ldg_cpuid_topology_get_pushed_r13:
     push r14
+..@ldg_cpuid_topology_get_pushed_r14:
     mov r12, rcx
     xor eax, eax
     mov ecx, TOPOLOGY_QWORD_CUNT
@@ -367,6 +441,7 @@ ldg_cpuid_topology_get:
 .topology_unsupported:
     mov eax, LDG_ERR_UNSUPPORTED
     jmp .topology_exit
+..@ldg_cpuid_topology_get_end:
 .topology_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
@@ -376,8 +451,11 @@ ldg_cpuid_freq_get:
     test rcx, rcx
     jz .freq_null_err
     push rbx
+..@ldg_cpuid_freq_get_pushed_rbx:
     push r12
+..@ldg_cpuid_freq_get_pushed_r12:
     push r13
+..@ldg_cpuid_freq_get_pushed_r13:
     mov r12, rcx
     xor eax, eax
     mov [r12], rax
@@ -386,7 +464,6 @@ ldg_cpuid_freq_get:
     mov [r12 + 24], rax
     cpuid
     mov r13d, eax
-    xor r8d, r8d
     cmp r13d, FREQ_LEAF_TSC
     jb .freq_done
     mov eax, FREQ_LEAF_TSC
@@ -399,7 +476,6 @@ ldg_cpuid_freq_get:
     jz .freq_base
     test ebx, ebx
     jz .freq_base
-    mov r8d, 1
     test ecx, ecx
     jz .freq_base
     mov r9d, eax
@@ -419,19 +495,160 @@ ldg_cpuid_freq_get:
     mov [r12 + FREQ_BASE_MHZ], eax
     mov [r12 + FREQ_MAX_MHZ], ebx
     mov [r12 + FREQ_BUS_MHZ], ecx
-    test eax, eax
-    jz .freq_done
-    mov r8d, 1
 .freq_done:
     xor eax, eax
-    test r8d, r8d
-    jnz .freq_exit
+    cmp qword [r12 + FREQ_TSC_HZ], 0
+    jne .freq_exit
     mov eax, LDG_ERR_UNSUPPORTED
 .freq_exit:
     pop r13
     pop r12
     pop rbx
     ret
+..@ldg_cpuid_freq_get_end:
 .freq_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+
+section .pdata rdata align=4
+    dd ldg_cpuid wrt ..imagebase
+    dd ..@ldg_cpuid_end wrt ..imagebase
+    dd ..@ldg_cpuid_unwind wrt ..imagebase
+    dd ldg_cpuid_vendor_get wrt ..imagebase
+    dd ..@ldg_cpuid_vendor_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_vendor_get_unwind wrt ..imagebase
+    dd ldg_cpuid_brand_get wrt ..imagebase
+    dd ..@ldg_cpuid_brand_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_brand_get_unwind wrt ..imagebase
+    dd ldg_cpuid_feat_get wrt ..imagebase
+    dd ..@ldg_cpuid_feat_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_feat_get_unwind wrt ..imagebase
+    dd ldg_cpuid_max_leaf_get wrt ..imagebase
+    dd ..@ldg_cpuid_max_leaf_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_max_leaf_get_unwind wrt ..imagebase
+    dd ldg_cpuid_max_ext_leaf_get wrt ..imagebase
+    dd ..@ldg_cpuid_max_ext_leaf_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_max_ext_leaf_get_unwind wrt ..imagebase
+    dd ldg_cpu_core_id_get wrt ..imagebase
+    dd ..@ldg_cpu_core_id_get_end wrt ..imagebase
+    dd ..@ldg_cpu_core_id_get_unwind wrt ..imagebase
+    dd ldg_cpuid_topology_get wrt ..imagebase
+    dd ..@ldg_cpuid_topology_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_topology_get_unwind wrt ..imagebase
+    dd ldg_cpuid_freq_get wrt ..imagebase
+    dd ..@ldg_cpuid_freq_get_end wrt ..imagebase
+    dd ..@ldg_cpuid_freq_get_unwind wrt ..imagebase
+
+section .xdata rdata align=8
+..@ldg_cpuid_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_pushed_rbx - ldg_cpuid
+    db (..@ldg_cpuid_codes_end - ..@ldg_cpuid_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_codes:
+    db ..@ldg_cpuid_pushed_rbx - ldg_cpuid
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_vendor_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_vendor_get_pushed_rbx - ldg_cpuid_vendor_get
+    db (..@ldg_cpuid_vendor_get_codes_end - ..@ldg_cpuid_vendor_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_vendor_get_codes:
+    db ..@ldg_cpuid_vendor_get_pushed_rbx - ldg_cpuid_vendor_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_vendor_get_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_brand_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_brand_get_pushed_r12 - ldg_cpuid_brand_get
+    db (..@ldg_cpuid_brand_get_codes_end - ..@ldg_cpuid_brand_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_brand_get_codes:
+    db ..@ldg_cpuid_brand_get_pushed_r12 - ldg_cpuid_brand_get
+    db UNWIND_PUSH_R12
+    db ..@ldg_cpuid_brand_get_pushed_rbx - ldg_cpuid_brand_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_brand_get_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_feat_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_feat_get_pushed_r12 - ldg_cpuid_feat_get
+    db (..@ldg_cpuid_feat_get_codes_end - ..@ldg_cpuid_feat_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_feat_get_codes:
+    db ..@ldg_cpuid_feat_get_pushed_r12 - ldg_cpuid_feat_get
+    db UNWIND_PUSH_R12
+    db ..@ldg_cpuid_feat_get_pushed_rbx - ldg_cpuid_feat_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_feat_get_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_max_leaf_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_max_leaf_get_pushed_rbx - ldg_cpuid_max_leaf_get
+    db (..@ldg_cpuid_max_leaf_get_codes_end - ..@ldg_cpuid_max_leaf_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_max_leaf_get_codes:
+    db ..@ldg_cpuid_max_leaf_get_pushed_rbx - ldg_cpuid_max_leaf_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_max_leaf_get_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_max_ext_leaf_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_max_ext_leaf_get_pushed_rbx - ldg_cpuid_max_ext_leaf_get
+    db (..@ldg_cpuid_max_ext_leaf_get_codes_end - ..@ldg_cpuid_max_ext_leaf_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_max_ext_leaf_get_codes:
+    db ..@ldg_cpuid_max_ext_leaf_get_pushed_rbx - ldg_cpuid_max_ext_leaf_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_max_ext_leaf_get_codes_end:
+
+align 4, db 0
+..@ldg_cpu_core_id_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpu_core_id_get_pushed_rbx - ldg_cpu_core_id_get
+    db (..@ldg_cpu_core_id_get_codes_end - ..@ldg_cpu_core_id_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpu_core_id_get_codes:
+    db ..@ldg_cpu_core_id_get_pushed_rbx - ldg_cpu_core_id_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpu_core_id_get_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_topology_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_topology_get_pushed_r14 - ldg_cpuid_topology_get
+    db (..@ldg_cpuid_topology_get_codes_end - ..@ldg_cpuid_topology_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_topology_get_codes:
+    db ..@ldg_cpuid_topology_get_pushed_r14 - ldg_cpuid_topology_get
+    db UNWIND_PUSH_R14
+    db ..@ldg_cpuid_topology_get_pushed_r13 - ldg_cpuid_topology_get
+    db UNWIND_PUSH_R13
+    db ..@ldg_cpuid_topology_get_pushed_r12 - ldg_cpuid_topology_get
+    db UNWIND_PUSH_R12
+    db ..@ldg_cpuid_topology_get_pushed_rbx - ldg_cpuid_topology_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_topology_get_codes_end:
+
+align 4, db 0
+..@ldg_cpuid_freq_get_unwind:
+    db UNWIND_REV
+    db ..@ldg_cpuid_freq_get_pushed_r13 - ldg_cpuid_freq_get
+    db (..@ldg_cpuid_freq_get_codes_end - ..@ldg_cpuid_freq_get_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_cpuid_freq_get_codes:
+    db ..@ldg_cpuid_freq_get_pushed_r13 - ldg_cpuid_freq_get
+    db UNWIND_PUSH_R13
+    db ..@ldg_cpuid_freq_get_pushed_r12 - ldg_cpuid_freq_get
+    db UNWIND_PUSH_R12
+    db ..@ldg_cpuid_freq_get_pushed_rbx - ldg_cpuid_freq_get
+    db UNWIND_PUSH_RBX
+..@ldg_cpuid_freq_get_codes_end:
+align 4, db 0

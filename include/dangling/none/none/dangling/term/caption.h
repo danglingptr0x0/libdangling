@@ -7,7 +7,7 @@
 #include <dangling/term/layout.h>
 
 #define LDG_TERM_CAPTION_CUE_MAX 512U
-#define LDG_TERM_CAPTION_TEXT_CAP 512U
+#define LDG_TERM_CAPTION_TXT_CAP 512U
 #define LDG_TERM_CAPTION_SPKR_CAP 32U
 #define LDG_TERM_CAPTION_ACTIVE_MAX 8U
 #define LDG_TERM_CAPTION_LN_CAP 16U
@@ -35,7 +35,7 @@ typedef enum ldg_term_caption_anchor
 
 typedef struct ldg_term_caption_style
 {
-    ldg_term_render_color_t text_color;
+    ldg_term_render_color_t txt_color;
     ldg_term_render_color_t spkr_color;
     ldg_term_render_color_t sound_color;
     ldg_term_render_color_t music_color;
@@ -51,9 +51,9 @@ typedef struct ldg_term_caption_style
 
 typedef struct ldg_term_caption_cue_desc
 {
-    const char *text;
+    const char *txt;
     const char *spkr;
-    uint64_t text_len;
+    uint64_t txt_len;
     uint64_t spkr_len;
     uint64_t start;
     uint64_t end;
@@ -73,7 +73,7 @@ LDG_EXPORT uint32_t ldg_term_caption_destroy(ldg_term_caption_t *caption);
 LDG_EXPORT uint32_t ldg_term_caption_style_set(ldg_term_caption_t *caption, const ldg_term_caption_style_t *style);
 LDG_EXPORT uint32_t ldg_term_caption_style_get(const ldg_term_caption_t *caption, ldg_term_caption_style_t *out);
 LDG_EXPORT uint32_t ldg_term_caption_mask_set(ldg_term_caption_t *caption, uint32_t mask);
-LDG_EXPORT uint32_t ldg_term_caption_clock_set(ldg_term_caption_t *caption, uint64_t time);
+LDG_EXPORT uint32_t ldg_term_caption_clk_set(ldg_term_caption_t *caption, uint64_t time);
 LDG_EXPORT uint32_t ldg_term_caption_listener_set(ldg_term_caption_t *caption, const ldg_term_render_fixed_t *pos, const ldg_term_render_fixed_t *fwd);
 LDG_EXPORT uint32_t ldg_term_caption_listener_clear(ldg_term_caption_t *caption);
 LDG_EXPORT uint32_t ldg_term_caption_cue_add(ldg_term_caption_t *caption, const ldg_term_caption_cue_desc_t *desc, uint64_t *out);

@@ -203,7 +203,7 @@ static void layer_svm_member_zero(ldg_math_stat_layer_t *layer, uint32_t member)
 static void layer_svm_row_update(ldg_math_stat_layer_t *layer, uint32_t member, const double *src, uint32_t label, double cost)
 {
     double *weight = 0x0;
-    double norm_sq = LAYER_SVM_CONST_LANE;
+    double norm_square = LAYER_SVM_CONST_LANE;
     double sign = 0.0;
     double loss = 0.0;
     double tau = 0.0;
@@ -212,7 +212,7 @@ static void layer_svm_row_update(ldg_math_stat_layer_t *layer, uint32_t member, 
 
     while (lane < layer->in_dim)
     {
-        norm_sq = norm_sq + (src[lane] * src[lane]);
+        norm_square = norm_square + (src[lane] * src[lane]);
         lane++;
     }
 
@@ -224,7 +224,7 @@ static void layer_svm_row_update(ldg_math_stat_layer_t *layer, uint32_t member, 
         loss = LAYER_SVM_MARGIN_TGT - (sign * layer_svm_margin_get(layer, member, class_idx, src));
         if (loss > LAYER_SVM_LOSS_NONE)
         {
-            tau = loss / norm_sq;
+            tau = loss / norm_square;
             if (tau > cost) { tau = cost; }
 
             weight = layer_svm_weight_get(layer, member, class_idx);

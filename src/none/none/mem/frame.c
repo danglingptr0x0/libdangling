@@ -68,7 +68,7 @@ static uint32_t frame_bit_clear(uintptr_t *bitmap, uint64_t idx)
     return LDG_ERR_AOK;
 }
 
-static uint32_t frame_popcount_get(uintptr_t word)
+static uint32_t frame_pop_cunt_get(uintptr_t word)
 {
     uint32_t cunt = 0;
 
@@ -110,7 +110,7 @@ static uint32_t frame_range_occupy(ldg_mem_frame_state_t *state, uint64_t first,
     {
         if (frame_word_spans_is(idx, last) == LDG_TRUTH_TRUE)
         {
-            taken = (uint32_t)LDG_MEM_FRAME_WORD_BITS - frame_popcount_get(state->occupancy[idx / LDG_MEM_FRAME_WORD_BITS]);
+            taken = (uint32_t)LDG_MEM_FRAME_WORD_BITS - frame_pop_cunt_get(state->occupancy[idx / LDG_MEM_FRAME_WORD_BITS]);
 
             if (LDG_UNLIKELY((uint64_t)taken > state->free_cunt)) { return LDG_ERR_MEM_CORRUPTION; }
 
@@ -155,7 +155,7 @@ static uint32_t frame_range_release(ldg_mem_frame_state_t *state, uint64_t first
     {
         if (frame_word_spans_is(idx, last) == LDG_TRUTH_TRUE)
         {
-            state->free_cunt += frame_popcount_get(state->occupancy[idx / LDG_MEM_FRAME_WORD_BITS]);
+            state->free_cunt += frame_pop_cunt_get(state->occupancy[idx / LDG_MEM_FRAME_WORD_BITS]);
             state->occupancy[idx / LDG_MEM_FRAME_WORD_BITS] = LDG_TRUTH_FALSE;
             idx += LDG_MEM_FRAME_WORD_BITS;
             continue;

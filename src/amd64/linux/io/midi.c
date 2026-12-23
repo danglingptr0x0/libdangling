@@ -40,32 +40,32 @@ static void midi_ring_push(ldg_io_midi_in_t *midi, const ldg_io_midi_msg_t *msg)
     uint64_t hd = 0;
     uint64_t next = 0;
 
-    hd = LDG_RD_ONCE(midi->hd);
+    hd = ldg_atomic_uint64_ld_get(&midi->hd);
     next = midi_ring_next_get(hd);
 
-    if (next == LDG_LD_ACQUIRE(midi->tail)) { return; }
+    if (next == ldg_atomic_uint64_ld_get(&midi->tail)) { return; }
 
     midi->msg[hd] = *msg;
 
-    LDG_ST_RELEASE(midi->hd, next);
+    ldg_atomic_uint64_st_set(&midi->hd, next);
 }
 
 static uint32_t midi_ring_pop(ldg_io_midi_in_t *midi, ldg_io_midi_msg_t *out)
 {
     uint64_t tail = 0;
 
-    tail = LDG_RD_ONCE(midi->tail);
+    tail = ldg_atomic_uint64_ld_get(&midi->tail);
 
-    if (tail == LDG_LD_ACQUIRE(midi->hd)) { return LDG_ERR_EMPTY; }
+    if (tail == ldg_atomic_uint64_ld_get(&midi->hd)) { return LDG_ERR_EMPTY; }
 
     *out = midi->msg[tail];
 
-    LDG_ST_RELEASE(midi->tail, midi_ring_next_get(tail));
+    ldg_atomic_uint64_st_set(&midi->tail, midi_ring_next_get(tail));
 
     return LDG_ERR_AOK;
 }
 
-static uint64_t midi_clock_get(void)
+static uint64_t midi_clk_get(void)
 {
     struct timespec ts = LDG_STRUCT_ZERO_INIT;
     uint64_t now = 0;
@@ -206,20 +206,24 @@ static uint32_t midi_node_at_get(uint64_t want, char *out, uint64_t cap, uint32_
 static uint32_t midi_port_list_build(ldg_io_midi_port_t *out, uint64_t cap, uint64_t *out_cunt)
 {
     char path[LDG_IO_MIDI_PATH_MAX] = LDG_ARR_ZERO_INIT;
+    char name[LDG_IO_MIDI_PORT_NAME_MAX] = LDG_ARR_ZERO_INIT;
+    char *dst = 0x0;
     uint64_t found = 0;
     uint32_t card = 0;
     uint32_t dev = 0;
     uint64_t len = 0;
 
-    for (card = 0; card < LDG_IO_MIDI_CARD_MAX && found < cap; card++)
+    for (card = 0; card < LDG_IO_MIDI_CARD_MAX && (!out || found < cap); card++)
     {
-        for (dev = 0; dev < LDG_IO_MIDI_DEV_MAX && found < cap; dev++)
+        for (dev = 0; dev < LDG_IO_MIDI_DEV_MAX && (!out || found < cap); dev++)
         {
             if (ldg_str_fmt(path, LDG_IO_MIDI_PATH_MAX, &len, LDG_IO_MIDI_NODE_FMT, card, dev) != LDG_ERR_AOK) { continue; }
 
             if (access(path, F_OK) == LDG_IO_MIDI_SYSCALL_FAIL) { continue; }
 
-            if (midi_name_rd(card, dev, path, out[found].name, LDG_IO_MIDI_PORT_NAME_MAX) != LDG_ERR_AOK) { continue; }
+            dst = out ? out[found].name : name;
+
+            if (midi_name_rd(card, dev, path, dst, LDG_IO_MIDI_PORT_NAME_MAX) != LDG_ERR_AOK) { continue; }
 
             found++;
         }
@@ -250,22 +254,26 @@ static uint32_t midi_stale_drain(int32_t fd)
 
 uint32_t ldg_io_midi_in_port_list(ldg_io_midi_port_t *out, uint64_t cap, uint64_t *out_cunt)
 {
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     return midi_port_list_build(out, cap, out_cunt);
 }
 
 uint32_t ldg_io_midi_out_port_list(ldg_io_midi_port_t *out, uint64_t cap, uint64_t *out_cunt)
 {
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     return midi_port_list_build(out, cap, out_cunt);
 }
@@ -305,7 +313,7 @@ uint32_t ldg_io_midi_in_open(uint64_t idx, ldg_io_midi_in_t *out)
     }
 
     out->handle = (uint64_t)fd;
-    out->base = midi_clock_get();
+    out->base = midi_clk_get();
     out->open = LDG_TRUTH_TRUE;
 
     return LDG_ERR_AOK;
@@ -327,7 +335,7 @@ uint32_t ldg_io_midi_in_poll(ldg_io_midi_in_t *midi, ldg_io_midi_msg_t *out, uin
 
     if (LDG_UNLIKELY(midi->open != LDG_TRUTH_TRUE)) { return LDG_ERR_CLOSED; }
 
-    stamp = (uint32_t)(midi_clock_get() - midi->base);
+    stamp = (uint32_t)(midi_clk_get() - midi->base);
 
     rd = (int64_t)read((int32_t)midi->handle, buff, (uint64_t)sizeof(buff));
     while (rd > 0)
@@ -359,7 +367,7 @@ uint32_t ldg_io_midi_in_close(ldg_io_midi_in_t *midi)
 
     midi->open = LDG_TRUTH_FALSE;
 
-    LDG_SMP_MB();
+    ldg_fence_full();
 
     if (close((int32_t)midi->handle) == LDG_IO_MIDI_SYSCALL_FAIL)
     {

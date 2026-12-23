@@ -52,7 +52,7 @@ after install, query the lib with `pkg-config --cflags --libs dangling`.
 
 ## API
 
-the API level is `DANGLING_11.0`. `libdangling.map` is the authoritative export list: ~1810 syms across thirteen version nodes, enforced at link time through `-fvisibility=hidden` and a GNU ld version script, so the `.so` exports only `LDG_EXPORT`-marked syms. on Windows, the build generates `libdangling.def` from the same map, so `libdangling.dll` (import lib `libdangling.dll.a`) exports exactly the mapped syms; the static `libdangling.a` is built alongside it.
+the API level is `DANGLING_12.0`. `libdangling.map` is the authoritative export list: ~1870 syms across fourteen version nodes, enforced at link time through `-fvisibility=hidden` and a GNU ld version script, so the `.so` exports only `LDG_EXPORT`-marked syms. on Windows, the build generates `libdangling.def` from the same map, so `libdangling.dll` (import lib `libdangling.dll.a`) exports exactly the mapped syms; the static `libdangling.a` is built alongside it.
 
 the ABI ck requires `abi-dumper` and `abi-compliance-checker`:
 
@@ -167,12 +167,12 @@ ldg_mpmc_shutdown(&queue);
 
 ### gpu
 
-`gpu/gpu.h` exposes Vulkan 1.2 compute and graphics through an opaque API; the public hdr does not include `vulkan.h`. the caller owns the ctx, which `ldg_gpu_init` allocates and `ldg_gpu_shutdown` frees, so the module has no globals. it selects a device automatically (a discrete GPU first, then an integrated one, unless an explicit idx is given). a slab-based GPU mem suballocator spills from VRAM to host memory when the caller sets `LDG_GPU_FLAG_SPILL_ENABLE`. staging transfers fill device-local buffs, and host-visible buffs map directly. `ldg_gpu_buff_fill` fills on the GPU side (it wraps `vkCmdFillBuffer` with no staging and no CPU upload). a generic 8-binding descriptor layout binds partially (Vk 1.2 core, `VK_SHADER_STAGE_ALL`). the dispatch path runs sync or async with a full fence lifecycle. debug builds enable the validation layers, and the loader reads SPIR-V from files or from embedded data.
+`gpu/gpu.h` exposes Vulkan 1.2 compute and graphics through an opaque API; the public hdr does not include `vulkan.h`. the caller owns the ctx, which `ldg_gpu_init` allocates and `ldg_gpu_shutdown` frees, so the module has no globals. it selects a device automatically (a discrete GPU first, then an integrated one, unless an explicit idx is given). a slab-based GPU mem suballocator spills from VRAM to host memory when the caller sets `LDG_GPU_FLAG_SPILL_EN`. staging transfers fill device-local buffs, and host-visible buffs map directly. `ldg_gpu_buff_fill` fills on the GPU side (it wraps `vkCmdFillBuffer` with no staging and no CPU upload). a generic 8-binding descriptor layout binds partially (Vk 1.2 core, `VK_SHADER_STAGE_ALL`). the dispatch path runs sync or async with a full fence lifecycle. debug builds enable the validation layers, and the loader reads SPIR-V from files or from embedded data.
 
 a compute dispatch runs a pipeline over a buffer:
 
 ```c
-ldg_gpu_init_desc_t init_desc = { .dev_idx = UINT32_MAX, .flags = LDG_GPU_FLAG_SPILL_ENABLE };
+ldg_gpu_init_desc_t init_desc = { .dev_idx = UINT32_MAX, .flags = LDG_GPU_FLAG_SPILL_EN };
 void *gpu = 0x0;
 ldg_gpu_init(&init_desc, &gpu);
 
@@ -183,7 +183,7 @@ ldg_gpu_buff_wr(gpu, buff.id, src_data, 4096, 0);
 
 uint32_t *spirv_code = 0x0;
 uint64_t spirv_size = 0;
-ldg_gpu_spirv_file_load("shader.spv", &spirv_code, &spirv_size);
+ldg_gpu_spirv_file_ld("shader.spv", &spirv_code, &spirv_size);
 ldg_gpu_spirv_desc_t spirv_desc = { .code = spirv_code, .code_size = spirv_size, .entry_name = "main" };
 uint32_t pipeline = 0;
 ldg_gpu_pipeline_create(gpu, &spirv_desc, &pipeline);
@@ -214,11 +214,11 @@ glfwCreateWindowSurface(instance, window, 0x0, &vk_surface);
 ldg_gpu_surface_t surface = { 0 };
 ldg_gpu_surface_create(gpu, (void *)vk_surface, &surface);
 
-ldg_gpu_swapchain_desc_t swapchain_desc = { .surface_id = surface.id, .w = 1280, .h = 720, .preferred_img_cunt = 3, .present_mode = LDG_GPU_PRESENT_MAILBOX };
+ldg_gpu_swapchain_desc_t swapchain_desc = { .surface_id = surface.id, .width = 1280, .height = 720, .preferred_img_cunt = 3, .present_mode = LDG_GPU_PRESENT_MAILBOX };
 ldg_gpu_swapchain_t swapchain = { 0 };
 ldg_gpu_swapchain_create(gpu, &swapchain_desc, &swapchain);
 
-ldg_gpu_renderpass_desc_t renderpass_desc = { .color_fmt = LDG_GPU_FMT_B8G8R8A8_SRGB, .load_clear = 1 };
+ldg_gpu_renderpass_desc_t renderpass_desc = { .color_fmt = LDG_GPU_FMT_B8G8R8A8_SRGB, .ld_clear = 1 };
 uint32_t renderpass = 0;
 ldg_gpu_renderpass_create(gpu, &renderpass_desc, &renderpass);
 
@@ -259,7 +259,7 @@ ldg_gpu_swapchain_present(gpu, swapchain.id, img_idx);
 
 ### sched
 
-`sched/sched.h` runs a frame-oriented job scheduler. a tick consists of phases (start, spin begin, fixed step, step, late step, spin end, stop). it runs jobs on a work-stealing thread pool, and orders them with an A*-based planner under a frame deadline. it estimates each job's duration with one of three strategies (manual, a linear SVM, or a Bayesian model, both from `math/stat.h`) and the caller selects one through `ldg_sched_ctx_est_strat_set`. `sched/event.h` provides a filtered pub-sub event pool, `sched/job.h` provides the job pool, dependency graph, and per-worker deques, and `sched/trace.h` records a TSC-stamped trace ring.
+`sched/sched.h` runs a frame-oriented job scheduler. a tick consists of phases (start, spin begin, fixed step, step, late step, spin end, stop). it runs jobs on a work-stealing thread pool, and orders them with an A*-based planner under a frame deadline. it estimates each job's duration with one of three strategies (manual, a linear SVM, or a Bayesian model, both from `math/stat.h`) and the caller selects one through `ldg_sched_ctx_estimate_strat_set`. `sched/event.h` provides a filtered pub-sub event pool, `sched/job.h` provides the job pool, dependency graph, and per-worker deques, and `sched/trace.h` records a TSC-stamped trace ring.
 
 ### ecs
 
@@ -283,11 +283,13 @@ ldg_gpu_swapchain_present(gpu, swapchain.id, img_idx);
 
 ### arch/amd64
 
-`atomic.h` provides `LDG_RD/WR_ONCE`, `LDG_LD_ACQUIRE/ST_RELEASE`, `LDG_CAS`, and `LDG_FETCH_ADD/SUB`.
+`atomic.h` provides the asm routines `ldg_atomic_<type>_ld_get/st_set/cas_is()` for `uint8`, `uint32`, `uint64` and `uintptr`, and `ldg_atomic_<type>_add_get()` (returns the value before the add) for `uint8`, `uint32` and `uint64`.
 
-`fence.h` provides `LDG_MFENCE/SFENCE/LFENCE` and `LDG_SMP_MB/WMB/RMB`.
+`fence.h` provides the asm routines `ldg_fence_ret/full/st/ld()`.
 
-`prefetch.h` provides `LDG_PREFETCH_R/W/NTA`.
+`cpu.h` provides the spin-wait hint `ldg_cpu_spin()`.
+
+`prefetch.h` provides the asm routines `ldg_prefetch_cache/stream()`.
 
 `tsc.h` samples the TSC, serializes reads, and calibrates.
 

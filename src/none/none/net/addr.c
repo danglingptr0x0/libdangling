@@ -11,7 +11,7 @@
 #define LDG_NET_SOCK_OCTET_DIGIT_MAX 3
 #define LDG_NET_SOCK_OCTET_SEP '.'
 
-uint32_t ldg_net_sock_addr_parse(const char *text, uint32_t *out)
+uint32_t ldg_net_sock_addr_parse(const char *txt, uint32_t *out)
 {
     uint64_t pos = 0;
     uint32_t octet = 0;
@@ -19,7 +19,7 @@ uint32_t ldg_net_sock_addr_parse(const char *text, uint32_t *out)
     uint32_t digit_cunt = 0;
     uint32_t addr = 0;
 
-    if (LDG_UNLIKELY(!text || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out = 0;
 
@@ -28,9 +28,9 @@ uint32_t ldg_net_sock_addr_parse(const char *text, uint32_t *out)
         octet = 0;
         digit_cunt = 0;
 
-        while (ldg_char_digit_is((uint8_t)text[pos]) == LDG_TRUTH_TRUE)
+        while (ldg_char_digit_is((uint8_t)txt[pos]) == LDG_TRUTH_TRUE)
         {
-            octet = (octet * LDG_BASE_DEC) + (uint32_t)(text[pos] - LDG_ASCII_DIGIT_ZERO);
+            octet = (octet * LDG_BASE_DEC) + (uint32_t)(txt[pos] - LDG_ASCII_DIGIT_ZERO);
             digit_cunt++;
             pos++;
 
@@ -44,12 +44,12 @@ uint32_t ldg_net_sock_addr_parse(const char *text, uint32_t *out)
 
         if (octet_idx == LDG_NET_SOCK_OCTET_CUNT) { break; }
 
-        if (text[pos] != LDG_NET_SOCK_OCTET_SEP) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (txt[pos] != LDG_NET_SOCK_OCTET_SEP) { return LDG_ERR_FUNC_ARG_INVALID; }
 
         pos++;
     }
 
-    if (text[pos] != LDG_STR_TERM) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (txt[pos] != LDG_STR_TERM) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     *out = addr;
 

@@ -9,7 +9,7 @@
 #include <dangling/time/time.h>
 #include <dangling/thread/pool.h>
 #include <dangling/arch/atomic.h>
-#include <dangling/arch/fence.h>
+#include <dangling/arch/cpu.h>
 #include "phys/kernel.h"
 #include "phys/conserved.h"
 #include "phys/particle.h"
@@ -256,16 +256,16 @@ uint32_t ldg_math_phys_box_collide(double *pos, double *prev, const double *inv_
         {
             local[axis] = 0.0;
             for (comp = 0; comp < LDG_MATH_PHYS_DIM; comp++) { local[axis] += axes[axis * LDG_MATH_PHYS_DIM + comp] * rel[comp]; }
-            if (ldg_math_abs_get(local[axis]) >= half[axis]) { inside = 0; }
+            if (ldg_math_absolute_get(local[axis]) >= half[axis]) { inside = 0; }
         }
 
         if (!inside) { continue; }
 
         min_axis = 0;
-        min_pen = half[0] - ldg_math_abs_get(local[0]);
+        min_pen = half[0] - ldg_math_absolute_get(local[0]);
         for (axis = 1; axis < LDG_MATH_PHYS_DIM; axis++)
         {
-            pen = half[axis] - ldg_math_abs_get(local[axis]);
+            pen = half[axis] - ldg_math_absolute_get(local[axis]);
             if (pen < min_pen)
             {
                 min_pen = pen;
@@ -416,7 +416,7 @@ uint32_t ldg_math_phys_xpbd_dist_solve(double *pos, const double *inv_mass, uint
     double inv_len = 0.0;
     double c_val = 0.0;
     double reg_compliance = 0.0;
-    double denom = 0.0;
+    double denominator = 0.0;
     double dlambda = 0.0;
     double corr = 0.0;
     double dt2 = 0.0;
@@ -463,10 +463,10 @@ uint32_t ldg_math_phys_xpbd_dist_solve(double *pos, const double *inv_mass, uint
             inv_len = 1.0 / len;
             c_val = len - constraint[idx].rest_len;
             reg_compliance = constraint[idx].compliance / dt2;
-            denom = w_sum + reg_compliance;
-            if (denom <= 0.0) { continue; }
+            denominator = w_sum + reg_compliance;
+            if (denominator <= 0.0) { continue; }
 
-            dlambda = (-c_val - reg_compliance * lambda[idx]) / denom;
+            dlambda = (-c_val - reg_compliance * lambda[idx]) / denominator;
             lambda[idx] += dlambda;
 
             for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
@@ -958,7 +958,7 @@ static void ldg_math_phys_mask_bit_set(uint64_t *mask, uint32_t comp_id)
     mask[comp_id >> 6] |= (UINT64_C(1) << (comp_id & 63));
 }
 
-static void ldg_math_phys_name_copy(char *dst, const char *src)
+static void ldg_math_phys_name_cpy(char *dst, const char *src)
 {
     uint32_t idx = 0;
     while (src[idx] != '\0' && idx < (LDG_MATH_PHYS_PARTICLE_NAME_MAX - 1))
@@ -1111,82 +1111,82 @@ static void ldg_math_phys_particle_seed_set(ldg_math_phys_particle_t *particle, 
     switch (idx)
     {
         case LDG_MATH_PHYS_PARTICLE_PHOTON:
-            ldg_math_phys_name_copy(particle->name, "photon");
+            ldg_math_phys_name_cpy(particle->name, "photon");
             particle->spin = 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_GLUON:
-            ldg_math_phys_name_copy(particle->name, "gluon");
+            ldg_math_phys_name_cpy(particle->name, "gluon");
             particle->spin = 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_W:
-            ldg_math_phys_name_copy(particle->name, "w");
+            ldg_math_phys_name_cpy(particle->name, "w");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_W;
             particle->charge = 1.0;
             particle->spin = 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_Z:
-            ldg_math_phys_name_copy(particle->name, "z");
+            ldg_math_phys_name_cpy(particle->name, "z");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_Z;
             particle->spin = 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_HIGGS:
-            ldg_math_phys_name_copy(particle->name, "higgs");
+            ldg_math_phys_name_cpy(particle->name, "higgs");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_HIGGS;
             particle->spin = 0.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_UP:
-            ldg_math_phys_name_copy(particle->name, "up");
+            ldg_math_phys_name_cpy(particle->name, "up");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_UP;
             particle->charge = 2.0 / 3.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_CHARM:
-            ldg_math_phys_name_copy(particle->name, "charm");
+            ldg_math_phys_name_cpy(particle->name, "charm");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_CHARM;
             particle->charge = 2.0 / 3.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_TOP:
-            ldg_math_phys_name_copy(particle->name, "top");
+            ldg_math_phys_name_cpy(particle->name, "top");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_TOP;
             particle->charge = 2.0 / 3.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_DOWN:
-            ldg_math_phys_name_copy(particle->name, "down");
+            ldg_math_phys_name_cpy(particle->name, "down");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_DOWN;
             particle->charge = 0.0 - (1.0 / 3.0);
             break;
         case LDG_MATH_PHYS_PARTICLE_STRANGE:
-            ldg_math_phys_name_copy(particle->name, "strange");
+            ldg_math_phys_name_cpy(particle->name, "strange");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_STRANGE;
             particle->charge = 0.0 - (1.0 / 3.0);
             break;
         case LDG_MATH_PHYS_PARTICLE_BOTTOM:
-            ldg_math_phys_name_copy(particle->name, "bottom");
+            ldg_math_phys_name_cpy(particle->name, "bottom");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_BOTTOM;
             particle->charge = 0.0 - (1.0 / 3.0);
             break;
         case LDG_MATH_PHYS_PARTICLE_ELECTRON:
-            ldg_math_phys_name_copy(particle->name, "electron");
+            ldg_math_phys_name_cpy(particle->name, "electron");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_ELECTRON;
             particle->charge = 0.0 - 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_MUON:
-            ldg_math_phys_name_copy(particle->name, "muon");
+            ldg_math_phys_name_cpy(particle->name, "muon");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_MUON;
             particle->charge = 0.0 - 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_TAU:
-            ldg_math_phys_name_copy(particle->name, "tau");
+            ldg_math_phys_name_cpy(particle->name, "tau");
             particle->mass = LDG_MATH_PHYS_PARTICLE_MASS_TAU;
             particle->charge = 0.0 - 1.0;
             break;
         case LDG_MATH_PHYS_PARTICLE_ELECTRON_NEUTRINO:
-            ldg_math_phys_name_copy(particle->name, "electron_neutrino");
+            ldg_math_phys_name_cpy(particle->name, "electron_neutrino");
             break;
         case LDG_MATH_PHYS_PARTICLE_MUON_NEUTRINO:
-            ldg_math_phys_name_copy(particle->name, "muon_neutrino");
+            ldg_math_phys_name_cpy(particle->name, "muon_neutrino");
             break;
         case LDG_MATH_PHYS_PARTICLE_TAU_NEUTRINO:
-            ldg_math_phys_name_copy(particle->name, "tau_neutrino");
+            ldg_math_phys_name_cpy(particle->name, "tau_neutrino");
             break;
         default:
             particle->name[0] = '\0';
@@ -1275,9 +1275,9 @@ static uint32_t ldg_math_phys_body_convert(const ldg_math_phys_region_t *region_
 
     if (LDG_UNLIKELY(desc->inertia > 0.0 && !(mass_val > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_abs_get(desc->spin[0]) + ldg_math_abs_get(desc->spin[1]) + ldg_math_abs_get(desc->spin[2]) > 0.0 && !(desc->inertia > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_absolute_get(desc->spin[0]) + ldg_math_absolute_get(desc->spin[1]) + ldg_math_absolute_get(desc->spin[2]) > 0.0 && !(desc->inertia > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (ldg_math_abs_get(desc->orientation[0]) + ldg_math_abs_get(desc->orientation[1]) + ldg_math_abs_get(desc->orientation[2]) + ldg_math_abs_get(desc->orientation[3]) > 0.0)
+    if (ldg_math_absolute_get(desc->orientation[0]) + ldg_math_absolute_get(desc->orientation[1]) + ldg_math_absolute_get(desc->orientation[2]) + ldg_math_absolute_get(desc->orientation[3]) > 0.0)
     {
         err = ldg_math_quaternion_normalize(desc->orientation, out->orientation);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return LDG_ERR_FUNC_ARG_INVALID; }
@@ -1361,7 +1361,7 @@ static uint32_t ldg_math_phys_region_total_add(ldg_math_phys_region_t *region_pt
 
 typedef struct ldg_math_phys_history_hdr
 {
-    ldg_uint128_t clock_anchor;
+    ldg_uint128_t clk_anchor;
     ldg_math_phys_body_desc_t fragment_desc[LDG_MATH_PHYS_FRAGMENT_MAX];
     uint64_t fragment_child[LDG_MATH_PHYS_FRAGMENT_MAX];
     uint32_t fragment_kind[LDG_MATH_PHYS_FRAGMENT_MAX];
@@ -1573,7 +1573,7 @@ static uint32_t ldg_math_phys_step_accel_apply(ldg_math_phys_ctx_t *ctx, double 
         region_ptr = &ctx->region[motion.region];
         if (region_ptr->desc.tier != LDG_MATH_PHYS_TIER_PARTICLE) { continue; }
 
-        if (!(ldg_math_abs_get(region_ptr->accel[0]) + ldg_math_abs_get(region_ptr->accel[1]) + ldg_math_abs_get(region_ptr->accel[2]) > 0.0)) { continue; }
+        if (!(ldg_math_absolute_get(region_ptr->accel[0]) + ldg_math_absolute_get(region_ptr->accel[1]) + ldg_math_absolute_get(region_ptr->accel[2]) > 0.0)) { continue; }
 
         for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { impulse[axis] = motion.mass * region_ptr->accel[axis] * dt; }
         err = ldg_math_phys_momentum_quantize(region_ptr, impulse, delta);
@@ -1691,7 +1691,7 @@ static uint32_t ldg_math_phys_step_body_advance(ldg_math_phys_ctx_t *ctx, double
 
                 if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-                if (ldg_math_abs_get(impulse[0]) + ldg_math_abs_get(impulse[1]) + ldg_math_abs_get(impulse[2]) > 0.0)
+                if (ldg_math_absolute_get(impulse[0]) + ldg_math_absolute_get(impulse[1]) + ldg_math_absolute_get(impulse[2]) > 0.0)
                 {
                     err = ldg_math_phys_momentum_quantize(region_ptr, impulse, delta);
                     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -1738,7 +1738,7 @@ static uint32_t ldg_math_phys_step_body_advance(ldg_math_phys_ctx_t *ctx, double
 
                 motion.velocity[axis] = motion.momentum[axis] / motion.mass;
             }
-            if (ldg_math_abs_get(spin_ptr[0]) + ldg_math_abs_get(spin_ptr[1]) + ldg_math_abs_get(spin_ptr[2]) > 0.0)
+            if (ldg_math_absolute_get(spin_ptr[0]) + ldg_math_absolute_get(spin_ptr[1]) + ldg_math_absolute_get(spin_ptr[2]) > 0.0)
             {
                 err = ldg_math_quaternion_integrate(orientation_ptr, spin_ptr, dt);
                 if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
@@ -1888,8 +1888,8 @@ typedef struct ldg_math_phys_slab_job
     uint64_t nx;
     uint64_t ny;
     uint64_t nz;
-    uint64_t slab_lo;
-    uint64_t slab_hi;
+    uint64_t slab_low;
+    uint64_t slab_high;
     uint32_t pass;
     uint32_t worker_id;
     uint32_t ret;
@@ -1926,8 +1926,8 @@ typedef struct ldg_math_phys_em_hdr
     uint64_t plane_axis;
     uint64_t plane_pol_axis;
     uint64_t plane_hpol_axis;
-    uint64_t tf_lo[LDG_MATH_PHYS_DIM];
-    uint64_t tf_hi[LDG_MATH_PHYS_DIM];
+    uint64_t tf_low[LDG_MATH_PHYS_DIM];
+    uint64_t tf_high[LDG_MATH_PHYS_DIM];
     uint64_t aux_cunt;
     uint64_t nx;
     uint64_t ny;
@@ -1974,7 +1974,7 @@ typedef struct ldg_math_phys_em_hdr
     uint8_t pudding[4];
 } ldg_math_phys_em_hdr_t;
 
-#define LDG_MATH_PHYS_LIMB_HI_IDX 1
+#define LDG_MATH_PHYS_LIMB_HIGH_IDX 1
 #define LDG_MATH_PHYS_OPTIC_SRC_CAP 32
 #define LDG_MATH_PHYS_OPTIC_BIN_MAX 64
 #define LDG_MATH_PHYS_OPTIC_LEDGER_STRIDE 4
@@ -2020,7 +2020,7 @@ static double* ldg_math_phys_water_particle_get(const ldg_math_phys_region_t *re
     return (double *)(void *)((uint8_t *)region_ptr->field + sizeof(ldg_math_phys_water_hdr_t));
 }
 
-static double* ldg_math_phys_water_vel_get(const ldg_math_phys_region_t *region_ptr, uint64_t slot)
+static double* ldg_math_phys_water_velocity_get(const ldg_math_phys_region_t *region_ptr, uint64_t slot)
 {
     ldg_math_phys_water_hdr_t *hdr = ldg_math_phys_water_hdr_get(region_ptr);
     return ldg_math_phys_water_particle_get(region_ptr) + hdr->particle_cap * LDG_MATH_PHYS_FLUID_PARTICLE_STRIDE + slot * hdr->face_max;
@@ -2044,7 +2044,7 @@ static uint16_t* ldg_math_phys_water_mask_get(const ldg_math_phys_region_t *regi
     return (uint16_t *)(ldg_math_phys_water_divergence_get(region_ptr) + hdr->cell_cunt);
 }
 
-static uint16_t* ldg_math_phys_water_scratch_get(const ldg_math_phys_region_t *region_ptr)
+static uint16_t* ldg_math_phys_water_buff_get(const ldg_math_phys_region_t *region_ptr)
 {
     ldg_math_phys_water_hdr_t *hdr = ldg_math_phys_water_hdr_get(region_ptr);
     return (uint16_t *)(void *)((uint8_t *)ldg_math_phys_water_mask_get(region_ptr) + LDG_ALIGNED_UP(hdr->cell_cunt * sizeof(uint16_t)));
@@ -2214,8 +2214,8 @@ typedef struct ldg_math_phys_em_face
     double ca_mod;
     double cb_mod;
     double inv_dual;
-    double inv_lo;
-    double inv_hi;
+    double inv_low;
+    double inv_high;
     uint64_t cell;
     uint32_t sheet;
     uint32_t normal_axis;
@@ -2288,8 +2288,8 @@ static void ldg_math_phys_em_stretch_set(double *stretch, uint64_t nx, uint64_t 
     double sigma_max = 0.0;
     double imp = 0.0;
     double pos = 0.0;
-    double lo_dist = 0.0;
-    double hi_dist = 0.0;
+    double low_dist = 0.0;
+    double high_dist = 0.0;
     double grade_frac = 0.0;
     double graded = 0.0;
     double sigma_val = 0.0;
@@ -2320,9 +2320,9 @@ static void ldg_math_phys_em_stretch_set(double *stretch, uint64_t nx, uint64_t 
                 c_val = 0.0;
                 if (pml_depth > 0)
                 {
-                    lo_dist = (double)pml_depth - pos;
-                    hi_dist = pos - ((double)dim[axis] - 1.0 - (double)pml_depth);
-                    grade_frac = (lo_dist > hi_dist) ? lo_dist : hi_dist;
+                    low_dist = (double)pml_depth - pos;
+                    high_dist = pos - ((double)dim[axis] - 1.0 - (double)pml_depth);
+                    grade_frac = (low_dist > high_dist) ? low_dist : high_dist;
                     grade_frac /= (double)pml_depth;
                     if (grade_frac > 1.0) { grade_frac = 1.0; }
 
@@ -2381,19 +2381,19 @@ static ldg_math_phys_slab_job_t* ldg_math_phys_em_job_get(const ldg_math_phys_re
 
 typedef struct ldg_math_phys_axis_plan
 {
-    double band_lo;
-    double band_hi;
+    double band_low;
+    double band_high;
     double band_cell;
     double growth;
-    double lo_scale;
-    double lo_uniform;
-    double hi_scale;
-    double hi_uniform;
+    double low_scale;
+    double low_uniform;
+    double high_scale;
+    double high_uniform;
     uint64_t band_cunt;
-    uint64_t lo_ramp_cunt;
-    uint64_t lo_uniform_cunt;
-    uint64_t hi_ramp_cunt;
-    uint64_t hi_uniform_cunt;
+    uint64_t low_ramp_cunt;
+    uint64_t low_uniform_cunt;
+    uint64_t high_ramp_cunt;
+    uint64_t high_uniform_cunt;
     uint64_t node_cunt;
 } ldg_math_phys_axis_plan_t;
 
@@ -2444,26 +2444,26 @@ static uint32_t ldg_math_phys_axis_plan_get(const ldg_math_phys_region_desc_t *d
     uint32_t ret = 0;
     if (LDG_UNLIKELY(!ldg_math_finite_is(fine) || fine <= 0.0 || fine >= desc->spacing)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-    if (LDG_UNLIKELY(!ldg_math_finite_is(desc->fine_lo[axis]) || !ldg_math_finite_is(desc->fine_hi[axis]))) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
+    if (LDG_UNLIKELY(!ldg_math_finite_is(desc->fine_low[axis]) || !ldg_math_finite_is(desc->fine_high[axis]))) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-    if (LDG_UNLIKELY(desc->fine_lo[axis] < 0.0 || desc->fine_hi[axis] <= desc->fine_lo[axis] || desc->fine_hi[axis] > desc->extent[axis])) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
+    if (LDG_UNLIKELY(desc->fine_low[axis] < 0.0 || desc->fine_high[axis] <= desc->fine_low[axis] || desc->fine_high[axis] > desc->extent[axis])) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-    out->growth = (ldg_math_abs_get(desc->fine_growth) > 0.0) ? desc->fine_growth : LDG_MATH_PHYS_GRID_GROWTH_DEFAULT;
+    out->growth = (ldg_math_absolute_get(desc->fine_growth) > 0.0) ? desc->fine_growth : LDG_MATH_PHYS_GRID_GROWTH_DEFAULT;
     if (LDG_UNLIKELY(!ldg_math_finite_is(out->growth) || out->growth <= 1.0 || out->growth > LDG_MATH_PHYS_GRID_GROWTH_MAX)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-    out->band_lo = desc->fine_lo[axis];
-    out->band_hi = desc->fine_hi[axis];
-    out->band_cunt = (uint64_t)ldg_math_ceil_get((out->band_hi - out->band_lo) / fine - LDG_MATH_PHYS_GRID_SNAP);
+    out->band_low = desc->fine_low[axis];
+    out->band_high = desc->fine_high[axis];
+    out->band_cunt = (uint64_t)ldg_math_ceil_get((out->band_high - out->band_low) / fine - LDG_MATH_PHYS_GRID_SNAP);
     if (LDG_UNLIKELY(out->band_cunt == 0)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-    out->band_cell = (out->band_hi - out->band_lo) / (double)out->band_cunt;
-    ret = ldg_math_phys_axis_side_plan(out->band_cell, desc->spacing, out->growth, out->band_lo, desc->pml_depth, &out->lo_scale, &out->lo_uniform, &out->lo_ramp_cunt, &out->lo_uniform_cunt);
+    out->band_cell = (out->band_high - out->band_low) / (double)out->band_cunt;
+    ret = ldg_math_phys_axis_side_plan(out->band_cell, desc->spacing, out->growth, out->band_low, desc->pml_depth, &out->low_scale, &out->low_uniform, &out->low_ramp_cunt, &out->low_uniform_cunt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_phys_axis_side_plan(out->band_cell, desc->spacing, out->growth, desc->extent[axis] - out->band_hi, desc->pml_depth, &out->hi_scale, &out->hi_uniform, &out->hi_ramp_cunt, &out->hi_uniform_cunt);
+    ret = ldg_math_phys_axis_side_plan(out->band_cell, desc->spacing, out->growth, desc->extent[axis] - out->band_high, desc->pml_depth, &out->high_scale, &out->high_uniform, &out->high_ramp_cunt, &out->high_uniform_cunt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    out->node_cunt = out->lo_uniform_cunt + out->lo_ramp_cunt + out->band_cunt + out->hi_ramp_cunt + out->hi_uniform_cunt + LDG_MATH_PHYS_GRID_FENCE;
+    out->node_cunt = out->low_uniform_cunt + out->low_ramp_cunt + out->band_cunt + out->high_ramp_cunt + out->high_uniform_cunt + LDG_MATH_PHYS_GRID_FENCE;
     return LDG_ERR_AOK;
 }
 
@@ -2473,35 +2473,35 @@ static void ldg_math_phys_axis_coord_fill(const ldg_math_phys_axis_plan_t *plan,
     uint64_t node = 0;
     uint64_t idx = 0;
     coord[0] = 0.0;
-    for (idx = 0; idx < plan->lo_uniform_cunt; idx++)
+    for (idx = 0; idx < plan->low_uniform_cunt; idx++)
     {
-        pos += plan->lo_uniform;
+        pos += plan->low_uniform;
         node++;
         coord[node] = pos;
     }
-    for (idx = 0; idx < plan->lo_ramp_cunt; idx++)
+    for (idx = 0; idx < plan->low_ramp_cunt; idx++)
     {
-        pos += plan->band_cell * ldg_math_pwr_get(plan->growth, (double)(plan->lo_ramp_cunt - idx)) * plan->lo_scale;
+        pos += plan->band_cell * ldg_math_pwr_get(plan->growth, (double)(plan->low_ramp_cunt - idx)) * plan->low_scale;
         node++;
         coord[node] = pos;
     }
-    coord[node] = plan->band_lo;
+    coord[node] = plan->band_low;
     for (idx = 0; idx < plan->band_cunt; idx++)
     {
         node++;
-        coord[node] = plan->band_lo + (double)(idx) * plan->band_cell + plan->band_cell;
+        coord[node] = plan->band_low + (double)(idx) * plan->band_cell + plan->band_cell;
     }
-    coord[node] = plan->band_hi;
-    pos = plan->band_hi;
-    for (idx = 0; idx < plan->hi_ramp_cunt; idx++)
+    coord[node] = plan->band_high;
+    pos = plan->band_high;
+    for (idx = 0; idx < plan->high_ramp_cunt; idx++)
     {
-        pos += plan->band_cell * ldg_math_pwr_get(plan->growth, (double)idx + 1.0) * plan->hi_scale;
+        pos += plan->band_cell * ldg_math_pwr_get(plan->growth, (double)idx + 1.0) * plan->high_scale;
         node++;
         coord[node] = pos;
     }
-    for (idx = 0; idx < plan->hi_uniform_cunt; idx++)
+    for (idx = 0; idx < plan->high_uniform_cunt; idx++)
     {
-        pos += plan->hi_uniform;
+        pos += plan->high_uniform;
         node++;
         coord[node] = pos;
     }
@@ -2514,7 +2514,7 @@ static uint32_t ldg_math_phys_grid_dim_get(const ldg_math_phys_region_desc_t *de
     uint32_t axis = 0;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (!(ldg_math_abs_get(desc->fine_spacing[axis]) > 0.0)) { continue; }
+        if (!(ldg_math_absolute_get(desc->fine_spacing[axis]) > 0.0)) { continue; }
 
         if (LDG_UNLIKELY(desc->field_kind != LDG_MATH_PHYS_FIELD_KIND_EM)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
@@ -2540,13 +2540,13 @@ static double ldg_math_phys_grid_inv_min_get(const ldg_math_phys_region_desc_t *
         if (dim[axis] <= LDG_MATH_PHYS_GRID_FENCE) { continue; }
 
         cell_min = desc->spacing;
-        if (ldg_math_abs_get(desc->fine_spacing[axis]) > 0.0 && ldg_math_phys_axis_plan_get(desc, axis, &plan) == LDG_ERR_AOK)
+        if (ldg_math_absolute_get(desc->fine_spacing[axis]) > 0.0 && ldg_math_phys_axis_plan_get(desc, axis, &plan) == LDG_ERR_AOK)
         {
             graded = LDG_TRUTH_TRUE;
             cell_min = plan.band_cell;
-            if (plan.lo_uniform_cunt > 0 && plan.lo_uniform < cell_min) { cell_min = plan.lo_uniform; }
+            if (plan.low_uniform_cunt > 0 && plan.low_uniform < cell_min) { cell_min = plan.low_uniform; }
 
-            if (plan.hi_uniform_cunt > 0 && plan.hi_uniform < cell_min) { cell_min = plan.hi_uniform; }
+            if (plan.high_uniform_cunt > 0 && plan.high_uniform < cell_min) { cell_min = plan.high_uniform; }
         }
 
         sum += 1.0 / (cell_min * cell_min);
@@ -2588,24 +2588,24 @@ static double ldg_math_phys_em_pos_map(const ldg_math_phys_region_t *region_ptr,
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
     const double *coord = 0x0;
-    uint64_t node_lo = 0;
-    uint64_t node_hi = 0;
+    uint64_t node_low = 0;
+    uint64_t node_high = 0;
     uint64_t node_mid = 0;
     if (!hdr->graded[axis]) { return pos; }
 
     if (!(pos >= 0.0)) { return pos; }
 
     coord = ldg_math_phys_em_axis_coord_get(region_ptr, axis);
-    node_hi = ldg_math_phys_em_axis_dim_get(hdr, axis) - LDG_MATH_PHYS_GRID_FENCE;
-    if (pos >= coord[node_hi]) { return (double)node_hi * region_ptr->desc.spacing + (pos - coord[node_hi]); }
+    node_high = ldg_math_phys_em_axis_dim_get(hdr, axis) - LDG_MATH_PHYS_GRID_FENCE;
+    if (pos >= coord[node_high]) { return (double)node_high * region_ptr->desc.spacing + (pos - coord[node_high]); }
 
-    while (node_hi - node_lo > LDG_MATH_PHYS_GRID_NODE_STEP)
+    while (node_high - node_low > LDG_MATH_PHYS_GRID_NODE_STEP)
     {
-        node_mid = node_lo + (node_hi - node_lo) / 2;
-        if (coord[node_mid] <= pos) { node_lo = node_mid; }
-        else { node_hi = node_mid; }
+        node_mid = node_low + (node_high - node_low) / 2;
+        if (coord[node_mid] <= pos) { node_low = node_mid; }
+        else { node_high = node_mid; }
     }
-    return ((double)node_lo + (pos - coord[node_lo]) / (coord[node_hi] - coord[node_lo])) * region_ptr->desc.spacing;
+    return ((double)node_low + (pos - coord[node_low]) / (coord[node_high] - coord[node_low])) * region_ptr->desc.spacing;
 }
 
 static double ldg_math_phys_em_cell_size_get(const ldg_math_phys_region_t *region_ptr, uint32_t axis, uint64_t node)
@@ -2757,7 +2757,7 @@ static void ldg_math_phys_grid_commit(ldg_math_phys_region_t *region_ptr)
         axis_offset += node_cunt;
         hdr->extent_phys[axis] = region_ptr->desc.extent[axis];
         hdr->graded[axis] = LDG_TRUTH_FALSE;
-        if (!(ldg_math_abs_get(region_ptr->desc.fine_spacing[axis]) > 0.0) || ldg_math_phys_axis_plan_get(&region_ptr->desc, axis, &plan) != LDG_ERR_AOK)
+        if (!(ldg_math_absolute_get(region_ptr->desc.fine_spacing[axis]) > 0.0) || ldg_math_phys_axis_plan_get(&region_ptr->desc, axis, &plan) != LDG_ERR_AOK)
         {
             for (idx = 0; idx < node_cunt; idx++) { coord[idx] = (double)idx * spacing; }
             continue;
@@ -2805,22 +2805,22 @@ static double* ldg_math_phys_em_optic_mtl_get(const ldg_math_phys_region_t *regi
     return ldg_math_phys_em_optic_lambda_get(region_ptr) + hdr->optic_bin_cunt;
 }
 
-static double* ldg_math_phys_em_optic_scratch_coeff_get(const ldg_math_phys_region_t *region_ptr)
+static double* ldg_math_phys_em_optic_buff_coeff_get(const ldg_math_phys_region_t *region_ptr)
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
     return ldg_math_phys_em_optic_mtl_get(region_ptr) + hdr->optic_bin_cunt * hdr->mtl_cap * LDG_MATH_PHYS_OPTIC_MTL_STRIDE;
 }
 
-static double* ldg_math_phys_em_optic_scratch_scatter_get(const ldg_math_phys_region_t *region_ptr)
+static double* ldg_math_phys_em_optic_buff_scatter_get(const ldg_math_phys_region_t *region_ptr)
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
-    return ldg_math_phys_em_optic_scratch_coeff_get(region_ptr) + hdr->mtl_cap * LDG_MATH_PHYS_EM_COEFF_STRIDE;
+    return ldg_math_phys_em_optic_buff_coeff_get(region_ptr) + hdr->mtl_cap * LDG_MATH_PHYS_EM_COEFF_STRIDE;
 }
 
 static double* ldg_math_phys_em_optic_ordinate_get(const ldg_math_phys_region_t *region_ptr)
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
-    return ldg_math_phys_em_optic_scratch_scatter_get(region_ptr) + hdr->mtl_cap;
+    return ldg_math_phys_em_optic_buff_scatter_get(region_ptr) + hdr->mtl_cap;
 }
 
 static double* ldg_math_phys_em_optic_src_get(const ldg_math_phys_region_t *region_ptr)
@@ -3055,8 +3055,8 @@ typedef struct ldg_math_phys_acoustic_hdr
     double drive_prev;
     double plane_sign;
     uint64_t plane_axis;
-    uint64_t tf_lo[LDG_MATH_PHYS_DIM];
-    uint64_t tf_hi[LDG_MATH_PHYS_DIM];
+    uint64_t tf_low[LDG_MATH_PHYS_DIM];
+    uint64_t tf_high[LDG_MATH_PHYS_DIM];
     uint64_t aux_cunt;
     uint64_t monopole_cunt;
     uint64_t nx;
@@ -3099,7 +3099,7 @@ typedef struct ldg_math_phys_acoustic_wall
     double pole[LDG_MATH_PHYS_WALL_POLE_MAX];
     double decay[LDG_MATH_PHYS_WALL_POLE_MAX];
     double gain[LDG_MATH_PHYS_WALL_POLE_MAX];
-    double denom;
+    double denominator;
     uint64_t pole_cunt;
     uint8_t used;
     uint8_t pudding[7];
@@ -3113,7 +3113,7 @@ typedef struct ldg_math_phys_acoustic_face
     uint32_t normal_axis;
 } ldg_math_phys_acoustic_face_t;
 
-static void ldg_math_phys_buff_copy(double *dst, const double *src, uint64_t cunt)
+static void ldg_math_phys_buff_cpy(double *dst, const double *src, uint64_t cunt)
 {
     uint64_t idx = 0;
     for (idx = 0; idx < cunt; idx++) { dst[idx] = src[idx]; }
@@ -3126,20 +3126,23 @@ static void ldg_math_phys_buff_zero(double *buff, uint64_t cunt)
 }
 
 #define LDG_MATH_PHYS_SLAB_CALLER_WORKER 0
+#define LDG_MATH_PHYS_SLAB_DONE_STEP 1
 
 static uint32_t ldg_math_phys_slab_run(uint32_t worker_id, void *arg)
 {
     ldg_math_phys_slab_job_t *job = (ldg_math_phys_slab_job_t *)arg;
+    uint32_t ret = 0;
     if (LDG_UNLIKELY(!job)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     job->worker_id = worker_id;
-    if (job->pass == LDG_MATH_PHYS_PASS_ACOUSTIC_VELOCITY) { job->ret = ldg_math_phys_field_acoustic_velocity_advance(job->field_a, job->field_b, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_lo, job->slab_hi); }
-    else if (job->pass == LDG_MATH_PHYS_PASS_ACOUSTIC_PRESSURE) { job->ret = ldg_math_phys_field_acoustic_pressure_advance(job->field_a, job->field_b, job->drive, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_lo, job->slab_hi); }
-    else if (job->pass == LDG_MATH_PHYS_PASS_EM_ELECTRIC) { job->ret = ldg_math_phys_field_em_electric_advance(job->field_a, job->field_b, job->drive, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_lo, job->slab_hi); }
-    else { job->ret = ldg_math_phys_field_em_magnetic_advance(job->field_a, job->field_b, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_lo, job->slab_hi); }
+    if (job->pass == LDG_MATH_PHYS_PASS_ACOUSTIC_VELOCITY) { job->ret = ldg_math_phys_field_acoustic_velocity_advance(job->field_a, job->field_b, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_low, job->slab_high); }
+    else if (job->pass == LDG_MATH_PHYS_PASS_ACOUSTIC_PRESSURE) { job->ret = ldg_math_phys_field_acoustic_pressure_advance(job->field_a, job->field_b, job->drive, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_low, job->slab_high); }
+    else if (job->pass == LDG_MATH_PHYS_PASS_EM_ELECTRIC) { job->ret = ldg_math_phys_field_em_electric_advance(job->field_a, job->field_b, job->drive, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_low, job->slab_high); }
+    else { job->ret = ldg_math_phys_field_em_magnetic_advance(job->field_a, job->field_b, job->psi, job->mtl, job->coeff, job->stretch, job->nx, job->ny, job->nz, job->spacing, job->slab_low, job->slab_high); }
 
-    LDG_FETCH_ADD(*job->done_cuntr, 1);
-    return job->ret;
+    ret = job->ret;
+    ldg_atomic_uint32_add_get(job->done_cuntr, LDG_MATH_PHYS_SLAB_DONE_STEP);
+    return ret;
 }
 
 static uint32_t ldg_math_phys_pass_dispatch(const ldg_math_phys_ctx_t *ctx, ldg_math_phys_slab_job_t *job)
@@ -3151,8 +3154,8 @@ static uint32_t ldg_math_phys_pass_dispatch(const ldg_math_phys_ctx_t *ctx, ldg_
     uint64_t nz = job[0].nz;
     uint64_t idx = 0;
     uint32_t err = 0;
-    job[0].slab_lo = 0;
-    job[0].slab_hi = nz;
+    job[0].slab_low = 0;
+    job[0].slab_high = nz;
     job[0].done_cuntr = &done_cuntr;
     if (pool) { job_cunt = ldg_thread_pool_worker_cunt_get(pool); }
 
@@ -3176,8 +3179,8 @@ static uint32_t ldg_math_phys_pass_dispatch(const ldg_math_phys_ctx_t *ctx, ldg_
         }
 
         job[idx] = job[0];
-        job[idx].slab_lo = idx * chunk;
-        job[idx].slab_hi = ((idx + 1) * chunk > nz) ? nz : (idx + 1) * chunk;
+        job[idx].slab_low = idx * chunk;
+        job[idx].slab_high = ((idx + 1) * chunk > nz) ? nz : (idx + 1) * chunk;
     }
     for (idx = 1; idx < job_cunt; idx++)
     {
@@ -3185,7 +3188,7 @@ static uint32_t ldg_math_phys_pass_dispatch(const ldg_math_phys_ctx_t *ctx, ldg_
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { job[idx].ret = ldg_math_phys_slab_run(LDG_MATH_PHYS_SLAB_CALLER_WORKER, &job[idx]); }
     }
     job[0].ret = ldg_math_phys_slab_run(LDG_MATH_PHYS_SLAB_CALLER_WORKER, &job[0]);
-    while (LDG_LD_ACQUIRE(done_cuntr) < job_cunt) { LDG_PAUSE; }
+    while (ldg_atomic_uint32_ld_get(&done_cuntr) < job_cunt) { if (ldg_thread_pool_task_run(pool, LDG_MATH_PHYS_SLAB_CALLER_WORKER) == LDG_ERR_EMPTY) { ldg_cpu_spin(); } }
     for (idx = 0; idx < job_cunt; idx++) { if (LDG_UNLIKELY(job[idx].ret != LDG_ERR_AOK)) { return job[idx].ret; } }
     return LDG_ERR_AOK;
 }
@@ -3282,7 +3285,7 @@ static void ldg_math_phys_acoustic_velocity_hold(const ldg_math_phys_region_t *r
     ldg_math_phys_acoustic_hdr_t *hdr = ldg_math_phys_acoustic_hdr_get(region_ptr);
     if (sub_idx + LDG_MATH_PHYS_GRID_NODE_STEP != hdr->subcycle_cunt) { return; }
 
-    ldg_math_phys_buff_copy(ldg_math_phys_acoustic_hold_get(region_ptr), ldg_math_phys_acoustic_velocity_get(region_ptr), LDG_MATH_PHYS_DIM * hdr->cell_cunt);
+    ldg_math_phys_buff_cpy(ldg_math_phys_acoustic_hold_get(region_ptr), ldg_math_phys_acoustic_velocity_get(region_ptr), LDG_MATH_PHYS_DIM * hdr->cell_cunt);
     hdr->hold_tick = hdr->tick_cuntr + LDG_MATH_PHYS_GRID_NODE_STEP;
 }
 
@@ -3346,8 +3349,8 @@ static void ldg_math_phys_acoustic_stretch_set(double *stretch, uint64_t nx, uin
     double damp_max = 0.0;
     double alpha_max = 0.0;
     double pos = 0.0;
-    double lo_dist = 0.0;
-    double hi_dist = 0.0;
+    double low_dist = 0.0;
+    double high_dist = 0.0;
     double grade_frac = 0.0;
     double graded = 0.0;
     double damp_val = 0.0;
@@ -3382,9 +3385,9 @@ static void ldg_math_phys_acoustic_stretch_set(double *stretch, uint64_t nx, uin
                 c_val = 0.0;
                 if (pml_depth > 0)
                 {
-                    lo_dist = (double)pml_depth - pos;
-                    hi_dist = pos - ((double)dim[axis] - 1.0 - (double)pml_depth);
-                    grade_frac = (lo_dist > hi_dist) ? lo_dist : hi_dist;
+                    low_dist = (double)pml_depth - pos;
+                    high_dist = pos - ((double)dim[axis] - 1.0 - (double)pml_depth);
+                    grade_frac = (low_dist > high_dist) ? low_dist : high_dist;
                     grade_frac /= (double)pml_depth;
                     if (grade_frac > 1.0) { grade_frac = 1.0; }
 
@@ -3427,16 +3430,16 @@ static double ldg_math_phys_em_cycle_sign_get(uint64_t lhs, uint64_t rhs)
 
 static uint64_t ldg_math_phys_em_plane_e_idx_get(const ldg_math_phys_em_hdr_t *hdr, uint64_t pos)
 {
-    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_lo[hdr->plane_axis]; }
+    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_low[hdr->plane_axis]; }
 
-    return 2 + hdr->tf_hi[hdr->plane_axis] - pos;
+    return 2 + hdr->tf_high[hdr->plane_axis] - pos;
 }
 
 static uint64_t ldg_math_phys_em_plane_h_idx_get(const ldg_math_phys_em_hdr_t *hdr, uint64_t pos)
 {
-    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_lo[hdr->plane_axis]; }
+    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_low[hdr->plane_axis]; }
 
-    return 1 + hdr->tf_hi[hdr->plane_axis] - pos;
+    return 1 + hdr->tf_high[hdr->plane_axis] - pos;
 }
 
 #define LDG_MATH_PHYS_EM_PLANE_AUX_LEAD 2
@@ -3449,7 +3452,7 @@ static void ldg_math_phys_em_snapshot_magnetic_hold(const ldg_math_phys_region_t
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
     if (sub_idx + LDG_MATH_PHYS_GRID_NODE_STEP != hdr->subcycle_cunt) { return; }
 
-    ldg_math_phys_buff_copy(ldg_math_phys_em_hold_get(region_ptr), ldg_math_phys_em_magnetic_get(region_ptr), LDG_MATH_PHYS_DIM * hdr->cell_cunt);
+    ldg_math_phys_buff_cpy(ldg_math_phys_em_hold_get(region_ptr), ldg_math_phys_em_magnetic_get(region_ptr), LDG_MATH_PHYS_DIM * hdr->cell_cunt);
     hdr->hold_tick = hdr->tick_cuntr + LDG_MATH_PHYS_GRID_NODE_STEP;
 }
 
@@ -3469,14 +3472,14 @@ static double ldg_math_phys_em_plane_size_get(const ldg_math_phys_region_t *regi
 
     if (hdr->plane_sign > 0.0)
     {
-        shifted = aux_idx + hdr->tf_lo[axis];
+        shifted = aux_idx + hdr->tf_low[axis];
         if (shifted < LDG_MATH_PHYS_EM_PLANE_AUX_LEAD) { return region_ptr->desc.spacing; }
 
         node = shifted - LDG_MATH_PHYS_EM_PLANE_AUX_LEAD;
     }
     else
     {
-        shifted = hdr->tf_hi[axis] + LDG_MATH_PHYS_EM_PLANE_AUX_LEAD;
+        shifted = hdr->tf_high[axis] + LDG_MATH_PHYS_EM_PLANE_AUX_LEAD;
         if (!dual) { shifted -= LDG_MATH_PHYS_GRID_NODE_STEP; }
 
         if (aux_idx > shifted) { return region_ptr->desc.spacing; }
@@ -3496,7 +3499,7 @@ static double ldg_math_phys_em_plane_size_get(const ldg_math_phys_region_t *regi
 static double ldg_math_phys_em_plane_loss_get(const ldg_math_phys_region_t *region_ptr, double aux_pos)
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
-    double start = (double)(hdr->tf_hi[hdr->plane_axis] - hdr->tf_lo[hdr->plane_axis] + LDG_MATH_PHYS_EM_PLANE_TAIL_GAP);
+    double start = (double)(hdr->tf_high[hdr->plane_axis] - hdr->tf_low[hdr->plane_axis] + LDG_MATH_PHYS_EM_PLANE_TAIL_GAP);
     double depth_cunt = (double)(hdr->aux_cunt - LDG_MATH_PHYS_GRID_NODE_STEP) - start;
     double depth = 0.0;
     double sigma_max = 0.0;
@@ -3596,10 +3599,10 @@ static void ldg_math_phys_em_plane_electric_fix(const ldg_math_phys_region_t *re
     stride[2] = hdr->nx * hdr->ny;
     for (face = 0; face < 2; face++)
     {
-        idx_u = (face == 1) ? hdr->tf_hi[axis_u] : hdr->tf_lo[axis_u];
+        idx_u = (face == 1) ? hdr->tf_high[axis_u] : hdr->tf_low[axis_u];
         face_sign = (face == 1) ? 1.0 : (0.0 - 1.0);
         hinc = hdr->plane_hpol_sign * h_aux[ldg_math_phys_em_plane_h_idx_get(hdr, (face == 1) ? idx_u : idx_u - 1)];
-        for (idx_a = hdr->tf_lo[axis_p]; idx_a < hdr->tf_hi[axis_p]; idx_a++) { for (idx_b = hdr->tf_lo[axis_q]; idx_b <= hdr->tf_hi[axis_q]; idx_b++)
+        for (idx_a = hdr->tf_low[axis_p]; idx_a < hdr->tf_high[axis_p]; idx_a++) { for (idx_b = hdr->tf_low[axis_q]; idx_b <= hdr->tf_high[axis_q]; idx_b++)
             {
                 center = idx_u * stride[axis_u] + idx_a * stride[axis_p] + idx_b * stride[axis_q];
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
@@ -3609,12 +3612,12 @@ static void ldg_math_phys_em_plane_electric_fix(const ldg_math_phys_region_t *re
     }
     for (face = 0; face < 2; face++)
     {
-        idx_a = (face == 1) ? hdr->tf_hi[axis_p] : hdr->tf_lo[axis_p];
+        idx_a = (face == 1) ? hdr->tf_high[axis_p] : hdr->tf_low[axis_p];
         face_sign = (face == 1) ? 1.0 : (0.0 - 1.0);
-        for (idx_u = hdr->tf_lo[axis_u]; idx_u < hdr->tf_hi[axis_u]; idx_u++)
+        for (idx_u = hdr->tf_low[axis_u]; idx_u < hdr->tf_high[axis_u]; idx_u++)
         {
             hinc = hdr->plane_hpol_sign * h_aux[ldg_math_phys_em_plane_h_idx_get(hdr, idx_u)];
-            for (idx_b = hdr->tf_lo[axis_q]; idx_b <= hdr->tf_hi[axis_q]; idx_b++)
+            for (idx_b = hdr->tf_low[axis_q]; idx_b <= hdr->tf_high[axis_q]; idx_b++)
             {
                 center = idx_u * stride[axis_u] + idx_a * stride[axis_p] + idx_b * stride[axis_q];
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
@@ -3656,10 +3659,10 @@ static void ldg_math_phys_em_plane_magnetic_fix(const ldg_math_phys_region_t *re
     stride[2] = hdr->nx * hdr->ny;
     for (face = 0; face < 2; face++)
     {
-        idx_u = (face == 1) ? hdr->tf_hi[axis_u] : hdr->tf_lo[axis_u] - 1;
+        idx_u = (face == 1) ? hdr->tf_high[axis_u] : hdr->tf_low[axis_u] - 1;
         face_sign = (face == 1) ? (0.0 - 1.0) : 1.0;
         einc = hdr->plane_pol_sign * e_aux[ldg_math_phys_em_plane_e_idx_get(hdr, (face == 1) ? idx_u : idx_u + 1)];
-        for (idx_a = hdr->tf_lo[axis_p]; idx_a < hdr->tf_hi[axis_p]; idx_a++) { for (idx_b = hdr->tf_lo[axis_q]; idx_b <= hdr->tf_hi[axis_q]; idx_b++)
+        for (idx_a = hdr->tf_low[axis_p]; idx_a < hdr->tf_high[axis_p]; idx_a++) { for (idx_b = hdr->tf_low[axis_q]; idx_b <= hdr->tf_high[axis_q]; idx_b++)
             {
                 center = idx_u * stride[axis_u] + idx_a * stride[axis_p] + idx_b * stride[axis_q];
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
@@ -3669,12 +3672,12 @@ static void ldg_math_phys_em_plane_magnetic_fix(const ldg_math_phys_region_t *re
     }
     for (face = 0; face < 2; face++)
     {
-        idx_b = (face == 1) ? hdr->tf_hi[axis_q] : hdr->tf_lo[axis_q] - 1;
+        idx_b = (face == 1) ? hdr->tf_high[axis_q] : hdr->tf_low[axis_q] - 1;
         face_sign = (face == 1) ? (0.0 - 1.0) : 1.0;
-        for (idx_u = hdr->tf_lo[axis_u]; idx_u <= hdr->tf_hi[axis_u]; idx_u++)
+        for (idx_u = hdr->tf_low[axis_u]; idx_u <= hdr->tf_high[axis_u]; idx_u++)
         {
             einc = hdr->plane_pol_sign * e_aux[ldg_math_phys_em_plane_e_idx_get(hdr, idx_u)];
-            for (idx_a = hdr->tf_lo[axis_p]; idx_a < hdr->tf_hi[axis_p]; idx_a++)
+            for (idx_a = hdr->tf_low[axis_p]; idx_a < hdr->tf_high[axis_p]; idx_a++)
             {
                 center = idx_u * stride[axis_u] + idx_a * stride[axis_p] + idx_b * stride[axis_q];
                 row = coeff + (uint64_t)mtl[center] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
@@ -3747,8 +3750,8 @@ static void ldg_math_phys_em_sheet_flux_fix(const ldg_math_phys_region_t *region
     uint64_t stride[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t face_idx = 0;
     uint64_t pole_idx = 0;
-    uint64_t node_lo = 0;
-    uint64_t node_hi = 0;
+    uint64_t node_low = 0;
+    uint64_t node_high = 0;
     uint32_t tan_idx = 0;
     uint32_t axis_n = 0;
     uint32_t axis_t = 0;
@@ -3782,8 +3785,8 @@ static void ldg_math_phys_em_sheet_flux_fix(const ldg_math_phys_region_t *region
     for (face_idx = 0; face_idx < hdr->face_cunt; face_idx++)
     {
         axis_n = face[face_idx].normal_axis;
-        node_hi = face[face_idx].cell;
-        node_lo = node_hi - stride[axis_n];
+        node_high = face[face_idx].cell;
+        node_low = node_high - stride[axis_n];
         for (tan_idx = 0; tan_idx < LDG_MATH_PHYS_COMPUTE_SHEET_TAN_CUNT; tan_idx++)
         {
             axis_t = (axis_n + LDG_MATH_PHYS_SHEET_AXIS_STEP + tan_idx) % LDG_MATH_PHYS_DIM;
@@ -3791,8 +3794,8 @@ static void ldg_math_phys_em_sheet_flux_fix(const ldg_math_phys_region_t *region
             dyn = face[face_idx].state + tan_idx * LDG_MATH_PHYS_COMPUTE_SHEET_TAN_STRIDE;
             sign_val = ldg_math_phys_em_cycle_sign_get(axis_t, axis_o);
             mean = sign_val * dyn[LDG_MATH_PHYS_COMPUTE_SHEET_STATE_VOLT_MEAN];
-            magnetic[axis_o * hdr->cell_cunt + node_lo] -= coeff[(uint64_t)mtl[node_lo] * LDG_MATH_PHYS_EM_COEFF_STRIDE + LDG_MATH_PHYS_EM_COEFF_DB] * mean * face[face_idx].inv_lo;
-            magnetic[axis_o * hdr->cell_cunt + node_hi] -= coeff[(uint64_t)mtl[node_hi] * LDG_MATH_PHYS_EM_COEFF_STRIDE + LDG_MATH_PHYS_EM_COEFF_DB] * mean * face[face_idx].inv_hi;
+            magnetic[axis_o * hdr->cell_cunt + node_low] -= coeff[(uint64_t)mtl[node_low] * LDG_MATH_PHYS_EM_COEFF_STRIDE + LDG_MATH_PHYS_EM_COEFF_DB] * mean * face[face_idx].inv_low;
+            magnetic[axis_o * hdr->cell_cunt + node_high] -= coeff[(uint64_t)mtl[node_high] * LDG_MATH_PHYS_EM_COEFF_STRIDE + LDG_MATH_PHYS_EM_COEFF_DB] * mean * face[face_idx].inv_high;
         }
     }
 }
@@ -3870,7 +3873,7 @@ static void ldg_math_phys_acoustic_wall_pressure_fix(const ldg_math_phys_region_
             row = coeff + (uint64_t)mtl[cell_side] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE;
             hist_sum = 0.0;
             for (pole_idx = 0; pole_idx < wall_ptr->pole_cunt; pole_idx++) { hist_sum += wall_ptr->residue[pole_idx] * wall_ptr->decay[pole_idx] * face[face_idx].psi[side][pole_idx]; }
-            flow_val = (pressure[cell_side] - hist_sum) / wall_ptr->denom;
+            flow_val = (pressure[cell_side] - hist_sum) / wall_ptr->denominator;
             pressure[cell_side] -= row[LDG_MATH_PHYS_ACOUSTIC_COEFF_CB] * flow_val / region_ptr->desc.spacing;
             for (pole_idx = 0; pole_idx < wall_ptr->pole_cunt; pole_idx++) { face[face_idx].psi[side][pole_idx] = wall_ptr->decay[pole_idx] * face[face_idx].psi[side][pole_idx] + wall_ptr->gain[pole_idx] * flow_val; }
         }
@@ -3879,23 +3882,23 @@ static void ldg_math_phys_acoustic_wall_pressure_fix(const ldg_math_phys_region_
 
 static uint64_t ldg_math_phys_acoustic_plane_p_idx_get(const ldg_math_phys_acoustic_hdr_t *hdr, uint64_t pos)
 {
-    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_lo[hdr->plane_axis]; }
+    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_low[hdr->plane_axis]; }
 
-    return 2 + hdr->tf_hi[hdr->plane_axis] - pos;
+    return 2 + hdr->tf_high[hdr->plane_axis] - pos;
 }
 
 static uint64_t ldg_math_phys_acoustic_plane_v_idx_get(const ldg_math_phys_acoustic_hdr_t *hdr, uint64_t pos)
 {
-    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_lo[hdr->plane_axis]; }
+    if (hdr->plane_sign > 0.0) { return 2 + pos - hdr->tf_low[hdr->plane_axis]; }
 
-    return 1 + hdr->tf_hi[hdr->plane_axis] - pos;
+    return 1 + hdr->tf_high[hdr->plane_axis] - pos;
 }
 
 static double ldg_math_phys_acoustic_plane_loss_get(const ldg_math_phys_region_t *region_ptr, double aux_pos)
 {
     ldg_math_phys_acoustic_hdr_t *hdr = ldg_math_phys_acoustic_hdr_get(region_ptr);
     const double *row = ldg_math_phys_acoustic_coeff_get(region_ptr);
-    double start = (double)(hdr->tf_hi[hdr->plane_axis] - hdr->tf_lo[hdr->plane_axis] + LDG_MATH_PHYS_EM_PLANE_TAIL_GAP);
+    double start = (double)(hdr->tf_high[hdr->plane_axis] - hdr->tf_low[hdr->plane_axis] + LDG_MATH_PHYS_EM_PLANE_TAIL_GAP);
     double depth_cunt = (double)(hdr->aux_cunt - LDG_MATH_PHYS_GRID_NODE_STEP) - start;
     double depth = 0.0;
     double rate_max = 0.0;
@@ -3985,14 +3988,14 @@ static void ldg_math_phys_acoustic_plane_velocity_fix(const ldg_math_phys_region
         axis_b = (axis_n + 2) % LDG_MATH_PHYS_DIM;
         for (face = 0; face < 2; face++)
         {
-            node = (face == 1) ? hdr->tf_hi[axis_n] : hdr->tf_lo[axis_n] - 1;
+            node = (face == 1) ? hdr->tf_high[axis_n] : hdr->tf_low[axis_n] - 1;
             face_sign = (face == 1) ? (0.0 - 1.0) : 1.0;
-            for (idx_a = hdr->tf_lo[axis_a]; idx_a <= hdr->tf_hi[axis_a]; idx_a++)
+            for (idx_a = hdr->tf_low[axis_a]; idx_a <= hdr->tf_high[axis_a]; idx_a++)
             {
-                for (idx_b = hdr->tf_lo[axis_b]; idx_b <= hdr->tf_hi[axis_b]; idx_b++)
+                for (idx_b = hdr->tf_low[axis_b]; idx_b <= hdr->tf_high[axis_b]; idx_b++)
                 {
                     center = node * stride[axis_n] + idx_a * stride[axis_a] + idx_b * stride[axis_b];
-                    if (axis_n == axis_u) { u_pos = (face == 1) ? hdr->tf_hi[axis_u] : hdr->tf_lo[axis_u]; }
+                    if (axis_n == axis_u) { u_pos = (face == 1) ? hdr->tf_high[axis_u] : hdr->tf_low[axis_u]; }
                     else if (axis_a == axis_u) { u_pos = idx_a; }
                     else { u_pos = idx_b; }
 
@@ -4028,10 +4031,10 @@ static void ldg_math_phys_acoustic_plane_pressure_fix(const ldg_math_phys_region
     stride[2] = hdr->nx * hdr->ny;
     for (face = 0; face < 2; face++)
     {
-        cell_u = (face == 1) ? hdr->tf_hi[axis_u] : hdr->tf_lo[axis_u];
+        cell_u = (face == 1) ? hdr->tf_high[axis_u] : hdr->tf_low[axis_u];
         face_sign = (face == 1) ? (0.0 - 1.0) : 1.0;
         v_inc = hdr->plane_sign * v_aux[ldg_math_phys_acoustic_plane_v_idx_get(hdr, (face == 1) ? cell_u : cell_u - 1)];
-        for (idx_a = hdr->tf_lo[axis_a]; idx_a <= hdr->tf_hi[axis_a]; idx_a++) { for (idx_b = hdr->tf_lo[axis_b]; idx_b <= hdr->tf_hi[axis_b]; idx_b++)
+        for (idx_a = hdr->tf_low[axis_a]; idx_a <= hdr->tf_high[axis_a]; idx_a++) { for (idx_b = hdr->tf_low[axis_b]; idx_b <= hdr->tf_high[axis_b]; idx_b++)
             {
                 center = cell_u * stride[axis_u] + idx_a * stride[axis_a] + idx_b * stride[axis_b];
                 pressure[center] += face_sign * coeff[(uint64_t)mtl[center] * LDG_MATH_PHYS_ACOUSTIC_COEFF_STRIDE + LDG_MATH_PHYS_ACOUSTIC_COEFF_CB] * v_inc / region_ptr->desc.spacing;
@@ -4053,12 +4056,12 @@ static uint32_t ldg_math_phys_acoustic_monopole_deposit(ldg_math_phys_ctx_t *ctx
     double sample = 0.0;
     double grid_pos[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double delta = 0.0;
-    double dist_sq = 0.0;
+    double dist_square = 0.0;
     double weight = 0.0;
     double weight_sum = 0.0;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t lo[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t hi[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t low[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t high[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
@@ -4103,24 +4106,24 @@ static uint32_t ldg_math_phys_acoustic_monopole_deposit(ldg_math_phys_ctx_t *ctx
         {
             grid_pos[axis] = motion.pos[axis] / region_ptr->desc.spacing;
             delta = grid_pos[axis] - LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL;
-            lo[axis] = (delta > 0.0) ? (uint64_t)delta : 0;
+            low[axis] = (delta > 0.0) ? (uint64_t)delta : 0;
             delta = grid_pos[axis] + LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL;
-            hi[axis] = (delta < 0.0) ? 0 : (uint64_t)delta + 1;
-            if (hi[axis] > dim[axis] - 1) { hi[axis] = dim[axis] - 1; }
+            high[axis] = (delta < 0.0) ? 0 : (uint64_t)delta + 1;
+            if (high[axis] > dim[axis] - 1) { high[axis] = dim[axis] - 1; }
         }
         weight_sum = 0.0;
         for (pass = 0; pass < 2; pass++)
         {
-            for (idx_z = lo[2]; idx_z <= hi[2]; idx_z++)
+            for (idx_z = low[2]; idx_z <= high[2]; idx_z++)
             {
-                for (idx_y = lo[1]; idx_y <= hi[1]; idx_y++)
+                for (idx_y = low[1]; idx_y <= high[1]; idx_y++)
                 {
-                    for (idx_x = lo[0]; idx_x <= hi[0]; idx_x++)
+                    for (idx_x = low[0]; idx_x <= high[0]; idx_x++)
                     {
-                        dist_sq = ((double)idx_x - grid_pos[0]) * ((double)idx_x - grid_pos[0]) + ((double)idx_y - grid_pos[1]) * ((double)idx_y - grid_pos[1]) + ((double)idx_z - grid_pos[2]) * ((double)idx_z - grid_pos[2]);
-                        if (dist_sq > LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL * LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL) { continue; }
+                        dist_square = ((double)idx_x - grid_pos[0]) * ((double)idx_x - grid_pos[0]) + ((double)idx_y - grid_pos[1]) * ((double)idx_y - grid_pos[1]) + ((double)idx_z - grid_pos[2]) * ((double)idx_z - grid_pos[2]);
+                        if (dist_square > LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL * LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL) { continue; }
 
-                        weight = ldg_math_exp_get((0.0 - dist_sq) / (LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_ALPHA * LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_ALPHA));
+                        weight = ldg_math_exp_get((0.0 - dist_square) / (LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_ALPHA * LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_ALPHA));
                         if (pass == 0)
                         {
                             weight_sum += weight;
@@ -4246,15 +4249,15 @@ static uint32_t ldg_math_phys_step_acoustic_advance(ldg_math_phys_ctx_t *ctx, ld
 
     slot = hdr->snapshot_hd;
     snapshot = ldg_math_phys_acoustic_snapshot_get(region_ptr, slot);
-    ldg_math_phys_buff_copy(snapshot, pressure, hdr->cell_cunt);
+    ldg_math_phys_buff_cpy(snapshot, pressure, hdr->cell_cunt);
     ldg_math_phys_buff_mean(snapshot + hdr->cell_cunt, ldg_math_phys_acoustic_held_get(region_ptr), velocity, 3 * hdr->cell_cunt);
-    err = ldg_arith_uint128_add(&ctx->clock, &ctx->conf.tick_budget, &stamp);
+    err = ldg_arith_uint128_add(&ctx->clk, &ctx->conf.tick_budget, &stamp);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     ldg_math_phys_acoustic_stamp_get(region_ptr)[slot] = stamp;
     if (hdr->snapshot_cunt < hdr->snapshot_depth) { hdr->snapshot_cunt++; }
 
-    LDG_ST_RELEASE(hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
+    ldg_atomic_uint64_st_set(&hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
     return LDG_ERR_AOK;
 }
 
@@ -4370,15 +4373,15 @@ static uint32_t ldg_math_phys_step_em_advance(ldg_math_phys_ctx_t *ctx, ldg_math
 
     slot = hdr->snapshot_hd;
     snapshot = ldg_math_phys_em_snapshot_get(region_ptr, slot);
-    ldg_math_phys_buff_copy(snapshot, electric, 3 * hdr->cell_cunt);
+    ldg_math_phys_buff_cpy(snapshot, electric, 3 * hdr->cell_cunt);
     ldg_math_phys_buff_mean(snapshot + 3 * hdr->cell_cunt, ldg_math_phys_em_hold_get(region_ptr), magnetic, 3 * hdr->cell_cunt);
-    err = ldg_arith_uint128_add(&ctx->clock, &ctx->conf.tick_budget, &stamp);
+    err = ldg_arith_uint128_add(&ctx->clk, &ctx->conf.tick_budget, &stamp);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     ldg_math_phys_em_stamp_get(region_ptr)[slot] = stamp;
     if (hdr->snapshot_cunt < hdr->snapshot_depth) { hdr->snapshot_cunt++; }
 
-    LDG_ST_RELEASE(hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
+    ldg_atomic_uint64_st_set(&hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
     return LDG_ERR_AOK;
 }
 
@@ -4501,10 +4504,10 @@ static uint32_t ldg_math_phys_field_grad_get(const ldg_math_phys_region_t *regio
     double *curr_buff = 0x0;
     double probe[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double bound = 0.0;
-    double lo_pos = 0.0;
-    double hi_pos = 0.0;
-    double lo_val = 0.0;
-    double hi_val = 0.0;
+    double low_pos = 0.0;
+    double high_pos = 0.0;
+    double low_val = 0.0;
+    double high_val = 0.0;
     double half = 0.0;
     uint32_t err = 0;
     uint32_t axis = 0;
@@ -4521,27 +4524,27 @@ static uint32_t ldg_math_phys_field_grad_get(const ldg_math_phys_region_t *regio
     for (axis = 0; axis < axis_cunt; axis++)
     {
         bound = ldg_math_next_toward_get(region_ptr->extent_phys[axis], 0.0);
-        lo_pos = pos[axis] - half;
-        if (lo_pos < 0.0) { lo_pos = 0.0; }
+        low_pos = pos[axis] - half;
+        if (low_pos < 0.0) { low_pos = 0.0; }
 
-        hi_pos = pos[axis] + half;
-        if (hi_pos > bound) { hi_pos = bound; }
+        high_pos = pos[axis] + half;
+        if (high_pos > bound) { high_pos = bound; }
 
-        if (!(hi_pos > lo_pos)) { continue; }
+        if (!(high_pos > low_pos)) { continue; }
 
-        probe[axis] = lo_pos;
-        if (hdr->nz == 1) { err = ldg_math_phys_field_2d_sample_get(curr_buff, hdr->nx, hdr->ny, region_ptr->desc.spacing, probe[0], probe[1], &lo_val); }
-        else { err = ldg_math_phys_field_3d_sample_get(curr_buff, hdr->nx, hdr->ny, hdr->nz, region_ptr->desc.spacing, probe[0], probe[1], probe[2], &lo_val); }
-
-        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
-
-        probe[axis] = hi_pos;
-        if (hdr->nz == 1) { err = ldg_math_phys_field_2d_sample_get(curr_buff, hdr->nx, hdr->ny, region_ptr->desc.spacing, probe[0], probe[1], &hi_val); }
-        else { err = ldg_math_phys_field_3d_sample_get(curr_buff, hdr->nx, hdr->ny, hdr->nz, region_ptr->desc.spacing, probe[0], probe[1], probe[2], &hi_val); }
+        probe[axis] = low_pos;
+        if (hdr->nz == 1) { err = ldg_math_phys_field_2d_sample_get(curr_buff, hdr->nx, hdr->ny, region_ptr->desc.spacing, probe[0], probe[1], &low_val); }
+        else { err = ldg_math_phys_field_3d_sample_get(curr_buff, hdr->nx, hdr->ny, hdr->nz, region_ptr->desc.spacing, probe[0], probe[1], probe[2], &low_val); }
 
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
-        out_grad[axis] = (hi_val - lo_val) / (hi_pos - lo_pos);
+        probe[axis] = high_pos;
+        if (hdr->nz == 1) { err = ldg_math_phys_field_2d_sample_get(curr_buff, hdr->nx, hdr->ny, region_ptr->desc.spacing, probe[0], probe[1], &high_val); }
+        else { err = ldg_math_phys_field_3d_sample_get(curr_buff, hdr->nx, hdr->ny, hdr->nz, region_ptr->desc.spacing, probe[0], probe[1], probe[2], &high_val); }
+
+        if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
+
+        out_grad[axis] = (high_val - low_val) / (high_pos - low_pos);
         probe[axis] = pos[axis];
     }
     return LDG_ERR_AOK;
@@ -4580,9 +4583,9 @@ static uint32_t ldg_math_phys_step_couple_apply(ldg_math_phys_ctx_t *ctx, double
         if (region_ptr->field == 0x0) { continue; }
 
         hdr = ldg_math_phys_field_hdr_get(region_ptr);
-        if (!(ldg_math_abs_get(hdr->emit) + ldg_math_abs_get(hdr->absorb) > 0.0)) { continue; }
+        if (!(ldg_math_absolute_get(hdr->emit) + ldg_math_absolute_get(hdr->absorb) > 0.0)) { continue; }
 
-        if (ldg_math_abs_get(hdr->absorb) > 0.0)
+        if (ldg_math_absolute_get(hdr->absorb) > 0.0)
         {
             err = ldg_math_phys_field_grad_get(region_ptr, motion.pos, grad);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -4606,7 +4609,7 @@ static uint32_t ldg_math_phys_step_couple_apply(ldg_math_phys_ctx_t *ctx, double
             }
         }
 
-        if (ldg_math_abs_get(hdr->emit) > 0.0)
+        if (ldg_math_absolute_get(hdr->emit) > 0.0)
         {
             curr_buff = ldg_math_phys_field_buff_get(region_ptr, hdr->curr_idx);
             if (hdr->nz == 1) { err = ldg_math_phys_field_2d_src_add(curr_buff, hdr->nx, hdr->ny, region_ptr->desc.spacing, motion.pos[0], motion.pos[1], hdr->emit * dt * dt); }
@@ -4778,7 +4781,7 @@ static uint32_t ldg_math_phys_split_child_spawn(ldg_math_phys_ctx_t *ctx, uint32
     return ldg_math_phys_body_wr(ctx, region, child_kind, &child_val, &tag_val, out);
 }
 
-static uint32_t ldg_math_phys_merge_sum_get(const ldg_math_phys_ctx_t *ctx, const uint64_t *body, uint64_t cunt, ldg_math_phys_body_val_t *val, ldg_math_phys_tag_t *tag, uint32_t *region_out, double *com, double *pos_avg, double *mass_total, double *angular_sum, double *inertia_total)
+static uint32_t ldg_math_phys_merge_sum_get(const ldg_math_phys_ctx_t *ctx, const uint64_t *body, uint64_t cunt, ldg_math_phys_body_val_t *val, ldg_math_phys_tag_t *tag, uint32_t *region_out, double *com, double *pos_mean, double *mass_total, double *angular_sum, double *inertia_total)
 {
     ldg_math_phys_conserved_t sum_val = LDG_STRUCT_ZERO_INIT;
     ldg_math_phys_conserved_t *conserved_ptr = 0x0;
@@ -4859,7 +4862,7 @@ static uint32_t ldg_math_phys_merge_sum_get(const ldg_math_phys_ctx_t *ctx, cons
 
             pos_d[axis] = ldg_math_pwr2_scale_get(raw, 0 - LDG_MATH_PHYS_POS_FRACTION);
             com[axis] += mass_val * pos_d[axis];
-            pos_avg[axis] += pos_d[axis];
+            pos_mean[axis] += pos_d[axis];
         }
         *mass_total += mass_val;
         err = ldg_ecs_ctx_comp_get(ctx->world, body[src_idx], ctx->conf.comp_id_base + LDG_MATH_PHYS_COMP_SPIN, &comp_ptr);
@@ -5048,7 +5051,7 @@ LDG_EXPORT uint32_t ldg_math_phys_conf_default_get(ldg_math_phys_conf_t *out)
     out->comp_id_base = LDG_MATH_PHYS_COMP_ID_BASE_DEFAULT;
     out->taxon_id_base = LDG_MATH_PHYS_TAXON_ID_BASE_DEFAULT;
     out->pacing.num = LDG_MATH_PHYS_PACING_NUM_BATCH;
-    out->pacing.den = LDG_MATH_RATIONAL_WHOLE_DEN;
+    out->pacing.den = LDG_MATH_RATIONAL_WHOLE_DENOMINATOR;
     out->tick_budget.limb[0] = UINT64_C(1) << LDG_MATH_PHYS_TICK_BUDGET_DEFAULT_SHIFT;
     return LDG_ERR_AOK;
 }
@@ -5268,7 +5271,7 @@ LDG_EXPORT uint32_t ldg_math_phys_aggregate_reg(ldg_math_phys_ctx_t *ctx, const 
 
     for (idx = 0; idx < ctx->conf.aggregate_cap; idx++) { if (!ctx->aggregate[idx].used)
         {
-            ldg_math_phys_name_copy(ctx->aggregate[idx].name, desc->name);
+            ldg_math_phys_name_cpy(ctx->aggregate[idx].name, desc->name);
             ctx->aggregate[idx].used = 1;
             *out = LDG_MATH_PHYS_AGGREGATE_ID_BASE | idx;
             return LDG_ERR_AOK;
@@ -5310,7 +5313,7 @@ static void ldg_math_phys_optic_ordinate_fill(double *ordinate, uint64_t polar_c
             slope = (double)node_cunt * (node * legendre_curr - legendre_prev) / (node * node - 1.0);
             node_prev = node;
             node = node - legendre_curr / slope;
-            if (ldg_math_abs_get(node - node_prev) < 1.0e-15) { break; }
+            if (ldg_math_absolute_get(node - node_prev) < 1.0e-15) { break; }
         }
         weight = 2.0 / ((1.0 - node * node) * slope * slope);
         sin_polar = ldg_math_sqrt_get(1.0 - node * node);
@@ -5441,11 +5444,11 @@ LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg
         }
         else if (desc->field_kind == LDG_MATH_PHYS_FIELD_KIND_EM)
         {
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->pml_freq) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->pml_freq) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
             if (LDG_UNLIKELY(desc->boundary == LDG_MATH_PHYS_FIELD_BOUNDARY_REFLECTIVE && desc->pml_depth != 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -5483,7 +5486,7 @@ LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg
             {
                 if (LDG_UNLIKELY(desc->optic_ord_polar_cunt != 0 || desc->optic_ord_azim_cunt != 0)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-                if (LDG_UNLIKELY(ldg_math_abs_get(desc->optic_wave_err_max) > 0.0 || ldg_math_abs_get(desc->optic_ray_err_max) > 0.0)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
+                if (LDG_UNLIKELY(ldg_math_absolute_get(desc->optic_wave_err_max) > 0.0 || ldg_math_absolute_get(desc->optic_ray_err_max) > 0.0)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
                 optic_ord_res = 0;
             }
@@ -5518,11 +5521,11 @@ LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg
         }
         else if (desc->field_kind == LDG_MATH_PHYS_FIELD_KIND_THERMO)
         {
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(desc->pml_depth != 0 || ldg_math_abs_get(desc->pml_freq) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(desc->pml_depth != 0 || ldg_math_absolute_get(desc->pml_freq) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
             if (LDG_UNLIKELY(!ldg_math_finite_is(desc->thermo_ambient) || desc->thermo_ambient < 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -5534,11 +5537,11 @@ LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg
         }
         else if (desc->field_kind == LDG_MATH_PHYS_FIELD_KIND_WATER)
         {
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(desc->pml_depth != 0 || ldg_math_abs_get(desc->pml_freq) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(desc->pml_depth != 0 || ldg_math_absolute_get(desc->pml_freq) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
             if (LDG_UNLIKELY(!ldg_math_finite_is(desc->water_flip) || desc->water_flip < 0.0 || desc->water_flip > 1.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -5555,9 +5558,9 @@ LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg
         }
         else
         {
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->wave_speed) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            if (LDG_UNLIKELY(ldg_math_abs_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(desc->damping) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
             if (LDG_UNLIKELY(desc->boundary == LDG_MATH_PHYS_FIELD_BOUNDARY_REFLECTIVE && desc->pml_depth != 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -5689,7 +5692,7 @@ LDG_EXPORT uint32_t ldg_math_phys_region_add(ldg_math_phys_ctx_t *ctx, const ldg
                     water_hdr->particle_cap = LDG_MATH_PHYS_WATER_PARTICLE_PER_CELL * cell_cunt;
                     water_hdr->particle_cunt = 0;
                     water_hdr->iter_cunt = (desc->water_iter_cunt == 0) ? LDG_MATH_PHYS_WATER_ITER_DEFAULT : desc->water_iter_cunt;
-                    water_hdr->flip = (ldg_math_abs_get(desc->water_flip) > 0.0) ? desc->water_flip : LDG_MATH_PHYS_WATER_FLIP_DEFAULT;
+                    water_hdr->flip = (ldg_math_absolute_get(desc->water_flip) > 0.0) ? desc->water_flip : LDG_MATH_PHYS_WATER_FLIP_DEFAULT;
                     ctx->region[idx].field = field_blk;
                     for (cell = 0; cell < cell_cunt; cell++)
                     {
@@ -5834,7 +5837,7 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_mtl_set(ldg_math_phys_ctx_t *ctx, uint32
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, const double *power)
+LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, const double *pwr)
 {
     ldg_math_phys_em_hdr_t *hdr = 0x0;
     ldg_math_phys_field_grid_t grid = LDG_STRUCT_ZERO_INIT;
@@ -5851,7 +5854,7 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32
 
     if (LDG_UNLIKELY(!pos)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!power)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!pwr)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(ctx->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_MATH_PHYS_NOT_INIT; }
 
@@ -5878,7 +5881,7 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32
         cell_idx[axis] = (uint64_t)(pos[axis] / ctx->region[region].desc.spacing);
         if (LDG_UNLIKELY(cell_idx[axis] >= dim_cunt[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
-    for (bin_idx = 0; bin_idx < hdr->optic_bin_cunt; bin_idx++) { if (LDG_UNLIKELY(!ldg_math_finite_is(power[bin_idx]) || power[bin_idx] < 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
+    for (bin_idx = 0; bin_idx < hdr->optic_bin_cunt; bin_idx++) { if (LDG_UNLIKELY(!ldg_math_finite_is(pwr[bin_idx]) || pwr[bin_idx] < 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
     center = (cell_idx[2] * hdr->ny + cell_idx[1]) * hdr->nx + cell_idx[0];
     cell_vol = (hdr->nz == 1) ? (ctx->region[region].desc.spacing * ctx->region[region].desc.spacing) : (ctx->region[region].desc.spacing * ctx->region[region].desc.spacing * ctx->region[region].desc.spacing);
     src_row = ldg_math_phys_em_optic_src_get(&ctx->region[region]) + hdr->optic_src_cunt * (3 + hdr->optic_bin_cunt);
@@ -5886,19 +5889,19 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_src_add(ldg_math_phys_ctx_t *ctx, uint32
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { src_row[axis] = pos[axis]; }
     for (bin_idx = 0; bin_idx < hdr->optic_bin_cunt; bin_idx++)
     {
-        src_row[3 + bin_idx] = power[bin_idx];
-        emission[center] += power[bin_idx] / (4.0 * LDG_MATH_PI * cell_vol * ldg_math_phys_field_grid_vol_get(&grid, center));
+        src_row[3 + bin_idx] = pwr[bin_idx];
+        emission[center] += pwr[bin_idx] / (4.0 * LDG_MATH_PI * cell_vol * ldg_math_phys_field_grid_vol_get(&grid, center));
     }
     hdr->optic_src_cunt++;
     return LDG_ERR_AOK;
 }
 
-static void ldg_math_phys_optic_scratch_fill(const ldg_math_phys_region_t *region_ptr, uint64_t bin_idx)
+static void ldg_math_phys_optic_buff_fill(const ldg_math_phys_region_t *region_ptr, uint64_t bin_idx)
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(region_ptr);
     const double *mtl_tbl = ldg_math_phys_em_optic_mtl_get(region_ptr);
-    double *coeff = ldg_math_phys_em_optic_scratch_coeff_get(region_ptr);
-    double *scatter_tbl = ldg_math_phys_em_optic_scratch_scatter_get(region_ptr);
+    double *coeff = ldg_math_phys_em_optic_buff_coeff_get(region_ptr);
+    double *scatter_tbl = ldg_math_phys_em_optic_buff_scatter_get(region_ptr);
     double imp_vacuum = ldg_math_sqrt_get(LDG_MATH_PHYS_VACUUM_PERMEABILITY / LDG_MATH_PHYS_VACUUM_PERMITTIVITY);
     double refract_val = 0.0;
     uint64_t mtl_idx = 0;
@@ -5999,8 +6002,8 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t
     const double *lambda_tbl = 0x0;
     const double *src_tbl = 0x0;
     const double *src_row = 0x0;
-    double *scratch_coeff = 0x0;
-    double *scratch_scatter = 0x0;
+    double *buff_coeff = 0x0;
+    double *buff_scatter = 0x0;
     double *flux_bin = 0x0;
     double *ledger = 0x0;
     double *phase = 0x0;
@@ -6053,8 +6056,8 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t
     mtl = ldg_math_phys_em_mtl_get(&ctx->region[region]);
     lambda_tbl = ldg_math_phys_em_optic_lambda_get(&ctx->region[region]);
     src_tbl = ldg_math_phys_em_optic_src_get(&ctx->region[region]);
-    scratch_coeff = ldg_math_phys_em_optic_scratch_coeff_get(&ctx->region[region]);
-    scratch_scatter = ldg_math_phys_em_optic_scratch_scatter_get(&ctx->region[region]);
+    buff_coeff = ldg_math_phys_em_optic_buff_coeff_get(&ctx->region[region]);
+    buff_scatter = ldg_math_phys_em_optic_buff_scatter_get(&ctx->region[region]);
     ledger = ldg_math_phys_em_optic_ledger_get(&ctx->region[region]);
     phase = ldg_math_phys_em_optic_work_get(&ctx->region[region], 0);
     intensity = ldg_math_phys_em_optic_work_get(&ctx->region[region], 1);
@@ -6078,9 +6081,9 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t
             if (LDG_UNLIKELY(eval_kind != LDG_MATH_PHYS_EM_EVAL_RAY)) { return LDG_ERR_UNSUPPORTED; }
         }
 
-        ldg_math_phys_optic_scratch_fill(&ctx->region[region], bin_idx);
+        ldg_math_phys_optic_buff_fill(&ctx->region[region], bin_idx);
         scatter_present = 0;
-        for (cell_idx = 0; cell_idx < hdr->mtl_cunt; cell_idx++) { if (scratch_scatter[cell_idx] > 0.0) { scatter_present = 1; } }
+        for (cell_idx = 0; cell_idx < hdr->mtl_cunt; cell_idx++) { if (buff_scatter[cell_idx] > 0.0) { scatter_present = 1; } }
         flux_bin = ldg_math_phys_em_optic_flux_get(&ctx->region[region]) + bin_idx * hdr->cell_cunt;
         injected = 0.0;
         absorbed = 0.0;
@@ -6096,10 +6099,10 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t
                 center = ldg_math_phys_optic_src_cell_get(hdr, src_row, spacing);
                 emission[center] += src_row[3 + bin_idx] / (4.0 * LDG_MATH_PI * cell_vol * ldg_math_phys_field_grid_vol_get(&grid, center));
             }
-            err = ldg_math_phys_field_em_radiance_solve(ldg_math_phys_em_optic_radiance_get(&ctx->region[region]), flux_bin, emission, mtl, scratch_coeff, scratch_scatter, ldg_math_phys_em_optic_ordinate_get(&ctx->region[region]), hdr->optic_ord_cunt, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 1024, &pass_used);
+            err = ldg_math_phys_field_em_radiance_solve(ldg_math_phys_em_optic_radiance_get(&ctx->region[region]), flux_bin, emission, mtl, buff_coeff, buff_scatter, ldg_math_phys_em_optic_ordinate_get(&ctx->region[region]), hdr->optic_ord_cunt, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 1024, &pass_used);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-            err = ldg_math_phys_field_em_radiance_conserved_get(ldg_math_phys_em_optic_radiance_get(&ctx->region[region]), emission, mtl, scratch_coeff, ldg_math_phys_em_optic_ordinate_get(&ctx->region[region]), hdr->optic_ord_cunt, hdr->nx, hdr->ny, hdr->nz, spacing, metric, &absorbed, &escaped, &injected);
+            err = ldg_math_phys_field_em_radiance_conserved_get(ldg_math_phys_em_optic_radiance_get(&ctx->region[region]), emission, mtl, buff_coeff, ldg_math_phys_em_optic_ordinate_get(&ctx->region[region]), hdr->optic_ord_cunt, hdr->nx, hdr->ny, hdr->nz, spacing, metric, &absorbed, &escaped, &injected);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
         }
         else
@@ -6114,26 +6117,26 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t
                 src_row = src_tbl + src_idx * (3 + hdr->optic_bin_cunt);
                 phase[ldg_math_phys_optic_src_cell_get(hdr, src_row, spacing)] = 0.0;
             }
-            err = ldg_math_phys_field_em_phase_solve(phase, mtl, scratch_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 64, &pass_used);
+            err = ldg_math_phys_field_em_phase_solve(phase, mtl, buff_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 64, &pass_used);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
             for (src_idx = 0; src_idx < hdr->optic_src_cunt; src_idx++)
             {
                 src_row = src_tbl + src_idx * (3 + hdr->optic_bin_cunt);
                 center = ldg_math_phys_optic_src_cell_get(hdr, src_row, spacing);
-                weight_sum = ldg_math_phys_optic_inject_weight_get(hdr, phase, scratch_coeff, mtl, center, &grid);
+                weight_sum = ldg_math_phys_optic_inject_weight_get(hdr, phase, buff_coeff, mtl, center, &grid);
                 if (weight_sum > 0.0) { intensity[center] += src_row[3 + bin_idx] / (weight_sum * face_area); }
             }
-            err = ldg_math_phys_field_em_intensity_solve(intensity, reflect, phase, mtl, scratch_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 64, &pass_used);
+            err = ldg_math_phys_field_em_intensity_solve(intensity, reflect, phase, mtl, buff_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 64, &pass_used);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-            err = ldg_math_phys_field_em_intensity_conserved_get(intensity, reflect, phase, mtl, scratch_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, &absorbed, &escaped, &reflected);
+            err = ldg_math_phys_field_em_intensity_conserved_get(intensity, reflect, phase, mtl, buff_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, &absorbed, &escaped, &reflected);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
             for (center = 0; center < hdr->cell_cunt; center++) { flux_bin[center] = intensity[center]; }
             for (bounce_idx = 0; bounce_idx < 8; bounce_idx++)
             {
-                err = ldg_math_phys_field_em_bounce_solve(phase_next, intensity_next, reflect_next, reflect, mtl, scratch_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 64, &pass_used);
+                err = ldg_math_phys_field_em_bounce_solve(phase_next, intensity_next, reflect_next, reflect, mtl, buff_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, 1.0e-12, 64, &pass_used);
                 if (err == LDG_ERR_EMPTY)
                 {
                     reflected = 0.0;
@@ -6142,7 +6145,7 @@ LDG_EXPORT uint32_t ldg_math_phys_optic_solve(ldg_math_phys_ctx_t *ctx, uint32_t
 
                 if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-                err = ldg_math_phys_field_em_intensity_conserved_get(intensity_next, reflect_next, phase_next, mtl, scratch_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, &stage_absorbed, &stage_escaped, &stage_reflected);
+                err = ldg_math_phys_field_em_intensity_conserved_get(intensity_next, reflect_next, phase_next, mtl, buff_coeff, hdr->nx, hdr->ny, hdr->nz, spacing, metric, &stage_absorbed, &stage_escaped, &stage_reflected);
                 if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
                 absorbed += stage_absorbed;
@@ -6333,15 +6336,15 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_mtl_reg(ldg_math_phys_ctx_t *ctx, uint3
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t mtl, double temp_k, uint32_t hold)
+LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t mtl, double temp_k, uint32_t hold)
 {
     ldg_math_phys_thermo_hdr_t *hdr = 0x0;
     double *temp = 0x0;
     double *hold_grid = 0x0;
     uint16_t *mtl_grid = 0x0;
     double spacing = 0.0;
-    uint64_t box_lo[3] = LDG_ARR_ZERO_INIT;
-    uint64_t box_hi[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_low[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_high[3] = LDG_ARR_ZERO_INIT;
     uint64_t dim[3] = LDG_ARR_ZERO_INIT;
     uint64_t pos_x = 0;
     uint64_t pos_y = 0;
@@ -6351,7 +6354,7 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t
     uint32_t err = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo || !hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low || !high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_thermo_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -6369,18 +6372,18 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t
     dim[2] = hdr->nz;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(lo[axis]) || !ldg_math_finite_is(hi[axis]) || lo[axis] > hi[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(low[axis]) || !ldg_math_finite_is(high[axis]) || low[axis] > high[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        box_lo[axis] = (uint64_t)((lo[axis] < 0.0) ? 0.0 : (lo[axis] / spacing + 0.5));
-        box_hi[axis] = (uint64_t)(hi[axis] / spacing + 0.5);
-        if (box_hi[axis] >= dim[axis]) { box_hi[axis] = dim[axis] - 1; }
+        box_low[axis] = (uint64_t)((low[axis] < 0.0) ? 0.0 : (low[axis] / spacing + 0.5));
+        box_high[axis] = (uint64_t)(high[axis] / spacing + 0.5);
+        if (box_high[axis] >= dim[axis]) { box_high[axis] = dim[axis] - 1; }
 
-        if (LDG_UNLIKELY(box_lo[axis] > box_hi[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        if (LDG_UNLIKELY(box_low[axis] > box_high[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     temp = ldg_math_phys_thermo_temp_get(&ctx->region[region]);
     hold_grid = ldg_math_phys_thermo_hold_get(&ctx->region[region]);
     mtl_grid = ldg_math_phys_thermo_mtl_get(&ctx->region[region]);
-    for (pos_z = box_lo[2]; pos_z <= box_hi[2]; pos_z++) { for (pos_y = box_lo[1]; pos_y <= box_hi[1]; pos_y++) { for (pos_x = box_lo[0]; pos_x <= box_hi[0]; pos_x++)
+    for (pos_z = box_low[2]; pos_z <= box_high[2]; pos_z++) { for (pos_y = box_low[1]; pos_y <= box_high[1]; pos_y++) { for (pos_x = box_low[0]; pos_x <= box_high[0]; pos_x++)
             {
                 cell = (pos_z * hdr->ny + pos_y) * hdr->nx + pos_x;
                 mtl_grid[cell] = (uint16_t)mtl;
@@ -6391,13 +6394,13 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_fill(ldg_math_phys_ctx_t *ctx, uint32_t
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_thermo_pwr_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, double pwr)
+LDG_EXPORT uint32_t ldg_math_phys_thermo_pwr_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, double pwr)
 {
     ldg_math_phys_thermo_hdr_t *hdr = 0x0;
     double *pwr_grid = 0x0;
     double spacing = 0.0;
-    uint64_t box_lo[3] = LDG_ARR_ZERO_INIT;
-    uint64_t box_hi[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_low[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_high[3] = LDG_ARR_ZERO_INIT;
     uint64_t dim[3] = LDG_ARR_ZERO_INIT;
     uint64_t pos_x = 0;
     uint64_t pos_y = 0;
@@ -6407,7 +6410,7 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_pwr_fill(ldg_math_phys_ctx_t *ctx, uint
     uint32_t err = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo || !hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low || !high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_thermo_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -6421,16 +6424,16 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_pwr_fill(ldg_math_phys_ctx_t *ctx, uint
     dim[2] = hdr->nz;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(lo[axis]) || !ldg_math_finite_is(hi[axis]) || lo[axis] > hi[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(low[axis]) || !ldg_math_finite_is(high[axis]) || low[axis] > high[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        box_lo[axis] = (uint64_t)((lo[axis] < 0.0) ? 0.0 : (lo[axis] / spacing + 0.5));
-        box_hi[axis] = (uint64_t)(hi[axis] / spacing + 0.5);
-        if (box_hi[axis] >= dim[axis]) { box_hi[axis] = dim[axis] - 1; }
+        box_low[axis] = (uint64_t)((low[axis] < 0.0) ? 0.0 : (low[axis] / spacing + 0.5));
+        box_high[axis] = (uint64_t)(high[axis] / spacing + 0.5);
+        if (box_high[axis] >= dim[axis]) { box_high[axis] = dim[axis] - 1; }
 
-        if (LDG_UNLIKELY(box_lo[axis] > box_hi[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        if (LDG_UNLIKELY(box_low[axis] > box_high[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     pwr_grid = ldg_math_phys_thermo_pwr_get(&ctx->region[region]);
-    for (pos_z = box_lo[2]; pos_z <= box_hi[2]; pos_z++) { for (pos_y = box_lo[1]; pos_y <= box_hi[1]; pos_y++) { for (pos_x = box_lo[0]; pos_x <= box_hi[0]; pos_x++)
+    for (pos_z = box_low[2]; pos_z <= box_high[2]; pos_z++) { for (pos_y = box_low[1]; pos_y <= box_high[1]; pos_y++) { for (pos_x = box_low[0]; pos_x <= box_high[0]; pos_x++)
             {
                 cell = (pos_z * hdr->ny + pos_y) * hdr->nx + pos_x;
                 pwr_grid[cell] = pwr;
@@ -6609,8 +6612,8 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_slice_get(const ldg_math_phys_ctx_t *ct
     const double *flux = 0x0;
     double spacing = 0.0;
     double pos[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double lo_pos = 0.0;
-    double hi_pos = 0.0;
+    double low_pos = 0.0;
+    double high_pos = 0.0;
     uint64_t cell_idx[3] = LDG_ARR_ZERO_INIT;
     uint64_t dim[3] = LDG_ARR_ZERO_INIT;
     uint64_t cell = 0;
@@ -6645,9 +6648,9 @@ LDG_EXPORT uint32_t ldg_math_phys_thermo_slice_get(const ldg_math_phys_ctx_t *ct
     {
         axis = (pass == 0) ? desc->axis_a : desc->axis_b;
         span_cunt = (pass == 0) ? desc->cunt_a : desc->cunt_b;
-        lo_pos = desc->orig[axis];
-        hi_pos = lo_pos + (double)(span_cunt - 1) * ((pass == 0) ? desc->step_a : desc->step_b);
-        if (LDG_UNLIKELY(!ldg_math_finite_is(hi_pos) || hi_pos >= (double)dim[axis] * spacing)) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        low_pos = desc->orig[axis];
+        high_pos = low_pos + (double)(span_cunt - 1) * ((pass == 0) ? desc->step_a : desc->step_b);
+        if (LDG_UNLIKELY(!ldg_math_finite_is(high_pos) || high_pos >= (double)dim[axis] * spacing)) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     temp = ldg_math_phys_thermo_temp_get(&ctx->region[region]);
     flux = ldg_math_phys_thermo_flux_get(&ctx->region[region]);
@@ -6718,7 +6721,7 @@ static uint32_t ldg_math_phys_water_region_ck(const ldg_math_phys_ctx_t *ctx, ui
     return LDG_ERR_AOK;
 }
 
-static uint32_t ldg_math_phys_water_box_clip(const ldg_math_phys_water_hdr_t *hdr, double spacing, const double *lo, const double *hi, uint64_t *box_lo, uint64_t *box_hi)
+static uint32_t ldg_math_phys_water_box_clip(const ldg_math_phys_water_hdr_t *hdr, double spacing, const double *low, const double *high, uint64_t *box_low, uint64_t *box_high)
 {
     uint64_t dim[3] = LDG_ARR_ZERO_INIT;
     uint32_t axis = 0;
@@ -6727,51 +6730,51 @@ static uint32_t ldg_math_phys_water_box_clip(const ldg_math_phys_water_hdr_t *hd
     dim[2] = hdr->nz;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(lo[axis]) || !ldg_math_finite_is(hi[axis]) || lo[axis] > hi[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(low[axis]) || !ldg_math_finite_is(high[axis]) || low[axis] > high[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        box_lo[axis] = (uint64_t)((lo[axis] < 0.0) ? 0.0 : (lo[axis] / spacing + 0.5));
-        box_hi[axis] = (uint64_t)(hi[axis] / spacing + 0.5);
-        if (box_hi[axis] >= dim[axis]) { box_hi[axis] = dim[axis] - 1; }
+        box_low[axis] = (uint64_t)((low[axis] < 0.0) ? 0.0 : (low[axis] / spacing + 0.5));
+        box_high[axis] = (uint64_t)(high[axis] / spacing + 0.5);
+        if (box_high[axis] >= dim[axis]) { box_high[axis] = dim[axis] - 1; }
 
-        if (LDG_UNLIKELY(box_lo[axis] > box_hi[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        if (LDG_UNLIKELY(box_low[axis] > box_high[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_water_solid_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi)
+LDG_EXPORT uint32_t ldg_math_phys_water_solid_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high)
 {
     ldg_math_phys_water_hdr_t *hdr = 0x0;
     uint16_t *mask = 0x0;
-    uint64_t box_lo[3] = LDG_ARR_ZERO_INIT;
-    uint64_t box_hi[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_low[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_high[3] = LDG_ARR_ZERO_INIT;
     uint64_t pos_x = 0;
     uint64_t pos_y = 0;
     uint64_t pos_z = 0;
     uint32_t err = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo || !hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low || !high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_water_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     hdr = ldg_math_phys_water_hdr_get(&ctx->region[region]);
-    err = ldg_math_phys_water_box_clip(hdr, ctx->region[region].desc.spacing, lo, hi, box_lo, box_hi);
+    err = ldg_math_phys_water_box_clip(hdr, ctx->region[region].desc.spacing, low, high, box_low, box_high);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     mask = ldg_math_phys_water_mask_get(&ctx->region[region]);
-    for (pos_z = box_lo[2]; pos_z <= box_hi[2]; pos_z++) { for (pos_y = box_lo[1]; pos_y <= box_hi[1]; pos_y++) { for (pos_x = box_lo[0]; pos_x <= box_hi[0]; pos_x++) { mask[(pos_z * hdr->ny + pos_y) * hdr->nx + pos_x] = LDG_MATH_PHYS_FLUID_CELL_SOLID; } } }
+    for (pos_z = box_low[2]; pos_z <= box_high[2]; pos_z++) { for (pos_y = box_low[1]; pos_y <= box_high[1]; pos_y++) { for (pos_x = box_low[0]; pos_x <= box_high[0]; pos_x++) { mask[(pos_z * hdr->ny + pos_y) * hdr->nx + pos_x] = LDG_MATH_PHYS_FLUID_CELL_SOLID; } } }
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_water_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi)
+LDG_EXPORT uint32_t ldg_math_phys_water_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high)
 {
     ldg_math_phys_water_hdr_t *hdr = 0x0;
     double *particle = 0x0;
     const uint16_t *mask = 0x0;
     double spacing = 0.0;
-    uint64_t box_lo[3] = LDG_ARR_ZERO_INIT;
-    uint64_t box_hi[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_low[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_high[3] = LDG_ARR_ZERO_INIT;
     uint64_t pos_x = 0;
     uint64_t pos_y = 0;
     uint64_t pos_z = 0;
@@ -6781,23 +6784,23 @@ LDG_EXPORT uint32_t ldg_math_phys_water_fill(ldg_math_phys_ctx_t *ctx, uint32_t 
     uint32_t err = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo || !hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low || !high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_water_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     hdr = ldg_math_phys_water_hdr_get(&ctx->region[region]);
     spacing = ctx->region[region].desc.spacing;
-    err = ldg_math_phys_water_box_clip(hdr, spacing, lo, hi, box_lo, box_hi);
+    err = ldg_math_phys_water_box_clip(hdr, spacing, low, high, box_low, box_high);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     particle = ldg_math_phys_water_particle_get(&ctx->region[region]);
     mask = ldg_math_phys_water_mask_get(&ctx->region[region]);
-    for (pos_z = box_lo[2]; pos_z <= box_hi[2]; pos_z++)
+    for (pos_z = box_low[2]; pos_z <= box_high[2]; pos_z++)
     {
-        for (pos_y = box_lo[1]; pos_y <= box_hi[1]; pos_y++)
+        for (pos_y = box_low[1]; pos_y <= box_high[1]; pos_y++)
         {
-            for (pos_x = box_lo[0]; pos_x <= box_hi[0]; pos_x++)
+            for (pos_x = box_low[0]; pos_x <= box_high[0]; pos_x++)
             {
                 cell = (pos_z * hdr->ny + pos_y) * hdr->nx + pos_x;
                 if (mask[cell] == LDG_MATH_PHYS_FLUID_CELL_SOLID) { continue; }
@@ -6824,12 +6827,12 @@ LDG_EXPORT uint32_t ldg_math_phys_water_fill(ldg_math_phys_ctx_t *ctx, uint32_t 
 LDG_EXPORT uint32_t ldg_math_phys_water_step_advance(ldg_math_phys_ctx_t *ctx, uint32_t region, double dt, uint32_t step_cunt)
 {
     ldg_math_phys_water_hdr_t *hdr = 0x0;
-    double *vel_x = 0x0;
-    double *vel_y = 0x0;
-    double *vel_z = 0x0;
-    double *vel_x_old = 0x0;
-    double *vel_y_old = 0x0;
-    double *vel_z_old = 0x0;
+    double *velocity_x = 0x0;
+    double *velocity_y = 0x0;
+    double *velocity_z = 0x0;
+    double *velocity_x_old = 0x0;
+    double *velocity_y_old = 0x0;
+    double *velocity_z_old = 0x0;
     double spacing = 0.0;
     uint64_t face_x_cunt = 0;
     uint64_t face_y_cunt = 0;
@@ -6852,36 +6855,36 @@ LDG_EXPORT uint32_t ldg_math_phys_water_step_advance(ldg_math_phys_ctx_t *ctx, u
     face_x_cunt = (hdr->nx + 1) * hdr->ny * hdr->nz;
     face_y_cunt = hdr->nx * (hdr->ny + 1) * hdr->nz;
     face_z_cunt = hdr->nx * hdr->ny * (hdr->nz + 1);
-    vel_x = ldg_math_phys_water_vel_get(&ctx->region[region], 0);
-    vel_y = ldg_math_phys_water_vel_get(&ctx->region[region], 1);
-    vel_z = ldg_math_phys_water_vel_get(&ctx->region[region], 2);
-    vel_x_old = ldg_math_phys_water_vel_get(&ctx->region[region], 3);
-    vel_y_old = ldg_math_phys_water_vel_get(&ctx->region[region], 4);
-    vel_z_old = ldg_math_phys_water_vel_get(&ctx->region[region], 5);
+    velocity_x = ldg_math_phys_water_velocity_get(&ctx->region[region], 0);
+    velocity_y = ldg_math_phys_water_velocity_get(&ctx->region[region], 1);
+    velocity_z = ldg_math_phys_water_velocity_get(&ctx->region[region], 2);
+    velocity_x_old = ldg_math_phys_water_velocity_get(&ctx->region[region], 3);
+    velocity_y_old = ldg_math_phys_water_velocity_get(&ctx->region[region], 4);
+    velocity_z_old = ldg_math_phys_water_velocity_get(&ctx->region[region], 5);
     for (step_idx = 0; step_idx < step_cunt; step_idx++)
     {
-        err = ldg_math_phys_fluid_p2g_xfer(ldg_math_phys_water_particle_get(&ctx->region[region]), hdr->particle_cunt, vel_x, vel_y, vel_z, ldg_math_phys_water_vel_get(&ctx->region[region], 6), ldg_math_phys_water_vel_get(&ctx->region[region], 7), ldg_math_phys_water_vel_get(&ctx->region[region], 8), ldg_math_phys_water_mask_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, spacing);
+        err = ldg_math_phys_fluid_p2g_xfer(ldg_math_phys_water_particle_get(&ctx->region[region]), hdr->particle_cunt, velocity_x, velocity_y, velocity_z, ldg_math_phys_water_velocity_get(&ctx->region[region], 6), ldg_math_phys_water_velocity_get(&ctx->region[region], 7), ldg_math_phys_water_velocity_get(&ctx->region[region], 8), ldg_math_phys_water_mask_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, spacing);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        err = ldg_mem_cpy(vel_x_old, vel_x, face_x_cunt * sizeof(double));
+        err = ldg_mem_cpy(velocity_x_old, velocity_x, face_x_cunt * sizeof(double));
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        err = ldg_mem_cpy(vel_y_old, vel_y, face_y_cunt * sizeof(double));
+        err = ldg_mem_cpy(velocity_y_old, velocity_y, face_y_cunt * sizeof(double));
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        err = ldg_mem_cpy(vel_z_old, vel_z, face_z_cunt * sizeof(double));
+        err = ldg_mem_cpy(velocity_z_old, velocity_z, face_z_cunt * sizeof(double));
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        err = ldg_math_phys_fluid_grid_advance(vel_x, vel_y, vel_z, ldg_math_phys_water_pressure_get(&ctx->region[region]), ldg_math_phys_water_divergence_get(&ctx->region[region]), ldg_math_phys_water_mask_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, spacing, dt, LDG_MATH_PHYS_WATER_DENSITY, LDG_MATH_PHYS_WATER_GRAVITY, hdr->iter_cunt);
+        err = ldg_math_phys_fluid_grid_advance(velocity_x, velocity_y, velocity_z, ldg_math_phys_water_pressure_get(&ctx->region[region]), ldg_math_phys_water_divergence_get(&ctx->region[region]), ldg_math_phys_water_mask_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, spacing, dt, LDG_MATH_PHYS_WATER_DENSITY, LDG_MATH_PHYS_WATER_GRAVITY, hdr->iter_cunt);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        err = ldg_math_phys_fluid_g2p_advance(ldg_math_phys_water_particle_get(&ctx->region[region]), hdr->particle_cunt, vel_x, vel_y, vel_z, vel_x_old, vel_y_old, vel_z_old, ldg_math_phys_water_mask_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, spacing, dt, hdr->flip, 0, hdr->particle_cunt);
+        err = ldg_math_phys_fluid_g2p_advance(ldg_math_phys_water_particle_get(&ctx->region[region]), hdr->particle_cunt, velocity_x, velocity_y, velocity_z, velocity_x_old, velocity_y_old, velocity_z_old, ldg_math_phys_water_mask_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, spacing, dt, hdr->flip, 0, hdr->particle_cunt);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
     }
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_water_sample_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, uint32_t *out_state, double *out_vel)
+LDG_EXPORT uint32_t ldg_math_phys_water_sample_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, uint32_t *out_state, double *out_velocity)
 {
     ldg_math_phys_water_hdr_t *hdr = 0x0;
     double spacing = 0.0;
@@ -6895,15 +6898,15 @@ LDG_EXPORT uint32_t ldg_math_phys_water_sample_get(const ldg_math_phys_ctx_t *ct
 
     if (LDG_UNLIKELY(!pos)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!out_state && !out_vel)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_state && !out_velocity)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (out_state) { *out_state = 0; }
 
-    if (out_vel)
+    if (out_velocity)
     {
-        out_vel[0] = 0.0;
-        out_vel[1] = 0.0;
-        out_vel[2] = 0.0;
+        out_velocity[0] = 0.0;
+        out_velocity[1] = 0.0;
+        out_velocity[2] = 0.0;
     }
 
     err = ldg_math_phys_water_region_ck(ctx, region);
@@ -6924,12 +6927,12 @@ LDG_EXPORT uint32_t ldg_math_phys_water_sample_get(const ldg_math_phys_ctx_t *ct
     cell = (cell_idx[2] * hdr->ny + cell_idx[1]) * hdr->nx + cell_idx[0];
     if (out_state) { *out_state = ldg_math_phys_water_mask_get(&ctx->region[region])[cell]; }
 
-    if (out_vel)
+    if (out_velocity)
     {
         face_x_row = hdr->nx + 1;
-        out_vel[0] = 0.5 * (ldg_math_phys_water_vel_get(&ctx->region[region], 0)[(cell_idx[2] * hdr->ny + cell_idx[1]) * face_x_row + cell_idx[0]] + ldg_math_phys_water_vel_get(&ctx->region[region], 0)[(cell_idx[2] * hdr->ny + cell_idx[1]) * face_x_row + cell_idx[0] + 1]);
-        out_vel[1] = 0.5 * (ldg_math_phys_water_vel_get(&ctx->region[region], 1)[cell_idx[2] * hdr->nx * (hdr->ny + 1) + cell_idx[1] * hdr->nx + cell_idx[0]] + ldg_math_phys_water_vel_get(&ctx->region[region], 1)[cell_idx[2] * hdr->nx * (hdr->ny + 1) + (cell_idx[1] + 1) * hdr->nx + cell_idx[0]]);
-        out_vel[2] = 0.5 * (ldg_math_phys_water_vel_get(&ctx->region[region], 2)[(cell_idx[2] * hdr->ny + cell_idx[1]) * hdr->nx + cell_idx[0]] + ldg_math_phys_water_vel_get(&ctx->region[region], 2)[((cell_idx[2] + 1) * hdr->ny + cell_idx[1]) * hdr->nx + cell_idx[0]]);
+        out_velocity[0] = 0.5 * (ldg_math_phys_water_velocity_get(&ctx->region[region], 0)[(cell_idx[2] * hdr->ny + cell_idx[1]) * face_x_row + cell_idx[0]] + ldg_math_phys_water_velocity_get(&ctx->region[region], 0)[(cell_idx[2] * hdr->ny + cell_idx[1]) * face_x_row + cell_idx[0] + 1]);
+        out_velocity[1] = 0.5 * (ldg_math_phys_water_velocity_get(&ctx->region[region], 1)[cell_idx[2] * hdr->nx * (hdr->ny + 1) + cell_idx[1] * hdr->nx + cell_idx[0]] + ldg_math_phys_water_velocity_get(&ctx->region[region], 1)[cell_idx[2] * hdr->nx * (hdr->ny + 1) + (cell_idx[1] + 1) * hdr->nx + cell_idx[0]]);
+        out_velocity[2] = 0.5 * (ldg_math_phys_water_velocity_get(&ctx->region[region], 2)[(cell_idx[2] * hdr->ny + cell_idx[1]) * hdr->nx + cell_idx[0]] + ldg_math_phys_water_velocity_get(&ctx->region[region], 2)[((cell_idx[2] + 1) * hdr->ny + cell_idx[1]) * hdr->nx + cell_idx[0]]);
     }
 
     return LDG_ERR_AOK;
@@ -6953,7 +6956,7 @@ LDG_EXPORT uint32_t ldg_math_phys_water_conserved_get(const ldg_math_phys_ctx_t 
     hdr = ldg_math_phys_water_hdr_get(&ctx->region[region]);
     if (hdr->particle_cunt == 0) { return LDG_ERR_AOK; }
 
-    return ldg_math_phys_fluid_conserved_get(ldg_math_phys_water_particle_get(&ctx->region[region]), hdr->particle_cunt, ldg_math_phys_water_scratch_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, ctx->region[region].desc.spacing, LDG_MATH_PHYS_WATER_DENSITY, out_mass, out_crowd_max);
+    return ldg_math_phys_fluid_conserved_get(ldg_math_phys_water_particle_get(&ctx->region[region]), hdr->particle_cunt, ldg_math_phys_water_buff_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, ctx->region[region].desc.spacing, LDG_MATH_PHYS_WATER_DENSITY, out_mass, out_crowd_max);
 }
 
 LDG_EXPORT uint32_t ldg_math_phys_region_grid_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, uint64_t *out)
@@ -7146,7 +7149,7 @@ LDG_EXPORT uint32_t ldg_math_phys_time_get(const ldg_math_phys_ctx_t *ctx, ldg_u
     *out = zero_stamp;
     if (LDG_UNLIKELY(ctx->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_MATH_PHYS_NOT_INIT; }
 
-    *out = ctx->clock;
+    *out = ctx->clk;
     return LDG_ERR_AOK;
 }
 
@@ -7715,8 +7718,8 @@ static uint32_t ldg_math_phys_em_ring_find(const ldg_math_phys_region_t *region_
     *out_ratio = 0.0;
     hdr = ldg_math_phys_em_hdr_get(region_ptr);
     stamp = ldg_math_phys_em_stamp_get(region_ptr);
-    hd_local = LDG_LD_ACQUIRE(hdr->snapshot_hd);
-    cunt_local = LDG_RD_ONCE(hdr->snapshot_cunt);
+    hd_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_hd);
+    cunt_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_cunt);
     depth = hdr->snapshot_depth;
     if (cunt_local > depth) { cunt_local = depth; }
 
@@ -7811,8 +7814,8 @@ static uint32_t ldg_math_phys_acoustic_ring_find(const ldg_math_phys_region_t *r
     *out_ratio = 0.0;
     hdr = ldg_math_phys_acoustic_hdr_get(region_ptr);
     stamp = ldg_math_phys_acoustic_stamp_get(region_ptr);
-    hd_local = LDG_LD_ACQUIRE(hdr->snapshot_hd);
-    cunt_local = LDG_RD_ONCE(hdr->snapshot_cunt);
+    hd_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_hd);
+    cunt_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_cunt);
     depth = hdr->snapshot_depth;
     if (cunt_local > depth) { cunt_local = depth; }
 
@@ -7873,8 +7876,8 @@ static double ldg_math_phys_lattice_sample_get(const double *buff, uint64_t nx, 
 {
     double coord[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double frac[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double lo_val = 0.0;
-    double hi_val = 0.0;
+    double low_val = 0.0;
+    double high_val = 0.0;
     double front = 0.0;
     double back = 0.0;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
@@ -7901,14 +7904,14 @@ static double ldg_math_phys_lattice_sample_get(const double *buff, uint64_t nx, 
         frac[axis] = coord[axis] - (double)base[axis];
     }
     corner = (base[2] * ny + base[1]) * nx + base[0];
-    lo_val = buff[corner] + (buff[corner + 1] - buff[corner]) * frac[0];
-    hi_val = buff[corner + nx] + (buff[corner + nx + 1] - buff[corner + nx]) * frac[0];
-    front = lo_val + (hi_val - lo_val) * frac[1];
+    low_val = buff[corner] + (buff[corner + 1] - buff[corner]) * frac[0];
+    high_val = buff[corner + nx] + (buff[corner + nx + 1] - buff[corner + nx]) * frac[0];
+    front = low_val + (high_val - low_val) * frac[1];
     if (nz < 2) { return front; }
 
-    lo_val = buff[corner + plane] + (buff[corner + plane + 1] - buff[corner + plane]) * frac[0];
-    hi_val = buff[corner + plane + nx] + (buff[corner + plane + nx + 1] - buff[corner + plane + nx]) * frac[0];
-    back = lo_val + (hi_val - lo_val) * frac[1];
+    low_val = buff[corner + plane] + (buff[corner + plane + 1] - buff[corner + plane]) * frac[0];
+    high_val = buff[corner + plane + nx] + (buff[corner + plane + nx + 1] - buff[corner + plane + nx]) * frac[0];
+    back = low_val + (high_val - low_val) * frac[1];
     return front + (back - front) * frac[2];
 }
 
@@ -7945,14 +7948,14 @@ LDG_EXPORT uint32_t ldg_math_phys_mtl_reg(ldg_math_phys_ctx_t *ctx, uint32_t reg
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t mtl)
+LDG_EXPORT uint32_t ldg_math_phys_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t mtl)
 {
     ldg_math_phys_em_hdr_t *hdr = 0x0;
-    double lo_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double hi_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double low_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double high_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint16_t *mtl_map = 0x0;
-    uint64_t lo_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t hi_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t low_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t high_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
@@ -7961,9 +7964,9 @@ LDG_EXPORT uint32_t ldg_math_phys_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t re
     uint32_t axis = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_em_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -7971,23 +7974,23 @@ LDG_EXPORT uint32_t ldg_math_phys_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t re
     hdr = ldg_math_phys_em_hdr_get(&ctx->region[region]);
     if (LDG_UNLIKELY(mtl >= hdr->mtl_cunt)) { return LDG_ERR_NOT_FOUND; }
 
-    ldg_math_phys_em_point_map(&ctx->region[region], lo, lo_grid);
-    ldg_math_phys_em_point_map(&ctx->region[region], hi, hi_grid);
-    lo = lo_grid;
-    hi = hi_grid;
+    ldg_math_phys_em_point_map(&ctx->region[region], low, low_grid);
+    ldg_math_phys_em_point_map(&ctx->region[region], high, high_grid);
+    low = low_grid;
+    high = high_grid;
     dim[0] = hdr->nx;
     dim[1] = hdr->ny;
     dim[2] = hdr->nz;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(lo[axis]) || !ldg_math_finite_is(hi[axis]) || lo[axis] < 0.0 || hi[axis] < lo[axis] || hi[axis] >= ctx->region[region].desc.extent[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(low[axis]) || !ldg_math_finite_is(high[axis]) || low[axis] < 0.0 || high[axis] < low[axis] || high[axis] >= ctx->region[region].desc.extent[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
 
-        lo_cell[axis] = (uint64_t)ldg_math_floor_get(lo[axis] / ctx->region[region].desc.spacing);
-        hi_cell[axis] = (uint64_t)ldg_math_ceil_get(hi[axis] / ctx->region[region].desc.spacing);
-        if (hi_cell[axis] > dim[axis] - 1) { hi_cell[axis] = dim[axis] - 1; }
+        low_cell[axis] = (uint64_t)ldg_math_floor_get(low[axis] / ctx->region[region].desc.spacing);
+        high_cell[axis] = (uint64_t)ldg_math_ceil_get(high[axis] / ctx->region[region].desc.spacing);
+        if (high_cell[axis] > dim[axis] - 1) { high_cell[axis] = dim[axis] - 1; }
     }
     mtl_map = ldg_math_phys_em_mtl_get(&ctx->region[region]);
-    for (idx_z = lo_cell[2]; idx_z <= hi_cell[2]; idx_z++) { for (idx_y = lo_cell[1]; idx_y <= hi_cell[1]; idx_y++) { for (idx_x = lo_cell[0]; idx_x <= hi_cell[0]; idx_x++) { mtl_map[(idx_z * hdr->ny + idx_y) * hdr->nx + idx_x] = (uint16_t)mtl; } } }
+    for (idx_z = low_cell[2]; idx_z <= high_cell[2]; idx_z++) { for (idx_y = low_cell[1]; idx_y <= high_cell[1]; idx_y++) { for (idx_x = low_cell[0]; idx_x <= high_cell[0]; idx_x++) { mtl_map[(idx_z * hdr->ny + idx_y) * hdr->nx + idx_x] = (uint16_t)mtl; } } }
     return LDG_ERR_AOK;
 }
 
@@ -8039,7 +8042,7 @@ LDG_EXPORT uint32_t ldg_math_phys_sheet_reg(ldg_math_phys_ctx_t *ctx, uint32_t r
     entry->thickness = desc->thickness;
     entry->mu_val = desc->mu_r * LDG_MATH_PHYS_VACUUM_PERMEABILITY;
     entry->pole_cunt = desc->pole_cunt;
-    for (pole_idx = 0; pole_idx < desc->pole_cunt; pole_idx++) { pair_sum += ldg_math_abs_get(desc->cond[pole_idx]) + ldg_math_abs_get(desc->resist[pole_idx]) + ldg_math_abs_get(desc->pole[pole_idx]); }
+    for (pole_idx = 0; pole_idx < desc->pole_cunt; pole_idx++) { pair_sum += ldg_math_absolute_get(desc->cond[pole_idx]) + ldg_math_absolute_get(desc->resist[pole_idx]) + ldg_math_absolute_get(desc->pole[pole_idx]); }
     pi = ldg_math_arccos_get(0.0 - 1.0);
     cond_dc = entry->sigma * entry->thickness;
     cond_tail = cond_dc;
@@ -8131,8 +8134,8 @@ LDG_EXPORT uint32_t ldg_math_phys_sheet_fill(ldg_math_phys_ctx_t *ctx, uint32_t 
     const double *coord_b = 0x0;
     const double *coord_normal = 0x0;
     double inv_dual = 0.0;
-    double inv_lo = 0.0;
-    double inv_hi = 0.0;
+    double inv_low = 0.0;
+    double inv_high = 0.0;
     uint64_t node_prev = 0;
     uint64_t node_next = 0;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
@@ -8203,8 +8206,8 @@ LDG_EXPORT uint32_t ldg_math_phys_sheet_fill(ldg_math_phys_ctx_t *ctx, uint32_t 
     node_prev = plane_idx - LDG_MATH_PHYS_GRID_NODE_STEP;
     node_next = plane_idx + LDG_MATH_PHYS_GRID_NODE_STEP;
     inv_dual = 2.0 / (coord_normal[node_next] - coord_normal[node_prev]);
-    inv_lo = 1.0 / (coord_normal[plane_idx] - coord_normal[node_prev]);
-    inv_hi = 1.0 / (coord_normal[node_next] - coord_normal[plane_idx]);
+    inv_low = 1.0 / (coord_normal[plane_idx] - coord_normal[node_prev]);
+    inv_high = 1.0 / (coord_normal[node_next] - coord_normal[plane_idx]);
     sigma_eff = sheet_ptr->cond * inv_dual;
     plane_cunt = dim[axis_a] * dim[axis_b];
     ret = ldg_mem_alloc(plane_cunt * sizeof(uint8_t), &blk);
@@ -8253,8 +8256,8 @@ LDG_EXPORT uint32_t ldg_math_phys_sheet_fill(ldg_math_phys_ctx_t *ctx, uint32_t 
                     face[hdr->face_cunt].sheet = sheet;
                     face[hdr->face_cunt].normal_axis = normal_axis;
                     face[hdr->face_cunt].inv_dual = inv_dual;
-                    face[hdr->face_cunt].inv_lo = inv_lo;
-                    face[hdr->face_cunt].inv_hi = inv_hi;
+                    face[hdr->face_cunt].inv_low = inv_low;
+                    face[hdr->face_cunt].inv_high = inv_high;
                     hdr->face_cunt++;
                 }
 
@@ -8335,9 +8338,9 @@ static uint32_t ldg_math_phys_acoustic_plane_wave_set(ldg_math_phys_ctx_t *ctx, 
     {
         if (LDG_UNLIKELY(!ldg_math_finite_is(desc->direction[axis]) || !ldg_math_finite_is(desc->polarization[axis]))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        if (LDG_UNLIKELY(ldg_math_abs_get(desc->polarization[axis]) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(ldg_math_absolute_get(desc->polarization[axis]) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        if (ldg_math_abs_get(desc->direction[axis]) > 0.0)
+        if (ldg_math_absolute_get(desc->direction[axis]) > 0.0)
         {
             if (LDG_UNLIKELY(axis_u != LDG_MATH_PHYS_DIM)) { return LDG_ERR_UNSUPPORTED; }
 
@@ -8355,8 +8358,8 @@ static uint32_t ldg_math_phys_acoustic_plane_wave_set(ldg_math_phys_ctx_t *ctx, 
     {
         if (LDG_UNLIKELY(dim[axis] < 2 * margin + 3)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-        hdr->tf_lo[axis] = margin;
-        hdr->tf_hi[axis] = dim[axis] - 1 - margin;
+        hdr->tf_low[axis] = margin;
+        hdr->tf_high[axis] = dim[axis] - 1 - margin;
     }
     hdr->plane_axis = axis_u;
     hdr->plane_sign = (dir_val > 0.0) ? 1.0 : (0.0 - 1.0);
@@ -8398,7 +8401,7 @@ LDG_EXPORT uint32_t ldg_math_phys_plane_wave_set(ldg_math_phys_ctx_t *ctx, uint3
     {
         if (LDG_UNLIKELY(!ldg_math_finite_is(desc->direction[axis]) || !ldg_math_finite_is(desc->polarization[axis]))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        if (ldg_math_abs_get(desc->direction[axis]) > 0.0)
+        if (ldg_math_absolute_get(desc->direction[axis]) > 0.0)
         {
             if (LDG_UNLIKELY(axis_u != LDG_MATH_PHYS_DIM)) { return LDG_ERR_UNSUPPORTED; }
 
@@ -8406,7 +8409,7 @@ LDG_EXPORT uint32_t ldg_math_phys_plane_wave_set(ldg_math_phys_ctx_t *ctx, uint3
             dir_val = desc->direction[axis];
         }
 
-        if (ldg_math_abs_get(desc->polarization[axis]) > 0.0)
+        if (ldg_math_absolute_get(desc->polarization[axis]) > 0.0)
         {
             if (LDG_UNLIKELY(axis_p != LDG_MATH_PHYS_DIM)) { return LDG_ERR_UNSUPPORTED; }
 
@@ -8426,8 +8429,8 @@ LDG_EXPORT uint32_t ldg_math_phys_plane_wave_set(ldg_math_phys_ctx_t *ctx, uint3
     {
         if (LDG_UNLIKELY(dim[axis] < 2 * margin + 3)) { return LDG_ERR_MATH_PHYS_CONF_INVALID; }
 
-        hdr->tf_lo[axis] = margin;
-        hdr->tf_hi[axis] = dim[axis] - 1 - margin;
+        hdr->tf_low[axis] = margin;
+        hdr->tf_high[axis] = dim[axis] - 1 - margin;
     }
     hdr->plane_axis = axis_u;
     hdr->plane_pol_axis = axis_p;
@@ -8608,8 +8611,8 @@ LDG_EXPORT uint32_t ldg_math_phys_field_em_slice_get(const ldg_math_phys_ctx_t *
     double sample_a = 0.0;
     double sample_b = 0.0;
     double ratio = 0.0;
-    double lo_pos = 0.0;
-    double hi_pos = 0.0;
+    double low_pos = 0.0;
+    double high_pos = 0.0;
     uint64_t slot_a = 0;
     uint64_t slot_b = 0;
     uint64_t hd_local = 0;
@@ -8644,9 +8647,9 @@ LDG_EXPORT uint32_t ldg_math_phys_field_em_slice_get(const ldg_math_phys_ctx_t *
     {
         axis = (pass == 0) ? desc->axis_a : desc->axis_b;
         span_cunt = (pass == 0) ? desc->cunt_a : desc->cunt_b;
-        lo_pos = desc->orig[axis];
-        hi_pos = lo_pos + (double)(span_cunt - 1) * ((pass == 0) ? desc->step_a : desc->step_b);
-        if (LDG_UNLIKELY(!ldg_math_finite_is(hi_pos) || hi_pos >= hdr->extent_phys[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        low_pos = desc->orig[axis];
+        high_pos = low_pos + (double)(span_cunt - 1) * ((pass == 0) ? desc->step_a : desc->step_b);
+        if (LDG_UNLIKELY(!ldg_math_finite_is(high_pos) || high_pos >= hdr->extent_phys[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     if (time)
     {
@@ -8655,8 +8658,8 @@ LDG_EXPORT uint32_t ldg_math_phys_field_em_slice_get(const ldg_math_phys_ctx_t *
     }
     else
     {
-        hd_local = LDG_LD_ACQUIRE(hdr->snapshot_hd);
-        cunt_local = LDG_RD_ONCE(hdr->snapshot_cunt);
+        hd_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_hd);
+        cunt_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_cunt);
         if (cunt_local > hdr->snapshot_depth) { cunt_local = hdr->snapshot_depth; }
 
         if (LDG_UNLIKELY(cunt_local == 0)) { return LDG_ERR_MATH_PHYS_SAMPLE_FUTURE; }
@@ -8718,8 +8721,8 @@ LDG_EXPORT uint32_t ldg_math_phys_field_em_vol_get(const ldg_math_phys_ctx_t *ct
 
     region_ptr = &ctx->region[region];
     hdr = ldg_math_phys_em_hdr_get(region_ptr);
-    hd_local = LDG_LD_ACQUIRE(hdr->snapshot_hd);
-    cunt_local = LDG_RD_ONCE(hdr->snapshot_cunt);
+    hd_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_hd);
+    cunt_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_cunt);
     if (cunt_local > hdr->snapshot_depth) { cunt_local = hdr->snapshot_depth; }
 
     if (LDG_UNLIKELY(cunt_local == 0)) { return LDG_ERR_MATH_PHYS_SAMPLE_FUTURE; }
@@ -8775,12 +8778,12 @@ LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_reg(ldg_math_phys_ctx_t *ctx, uin
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t mtl)
+LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t mtl)
 {
     ldg_math_phys_acoustic_hdr_t *hdr = 0x0;
     uint16_t *mtl_map = 0x0;
-    uint64_t lo_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t hi_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t low_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t high_cell[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
@@ -8789,9 +8792,9 @@ LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_fill(ldg_math_phys_ctx_t *ctx, ui
     uint32_t axis = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_acoustic_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -8804,14 +8807,14 @@ LDG_EXPORT uint32_t ldg_math_phys_acoustic_mtl_fill(ldg_math_phys_ctx_t *ctx, ui
     dim[2] = hdr->nz;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(lo[axis]) || !ldg_math_finite_is(hi[axis]) || lo[axis] < 0.0 || hi[axis] < lo[axis] || hi[axis] >= ctx->region[region].desc.extent[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(low[axis]) || !ldg_math_finite_is(high[axis]) || low[axis] < 0.0 || high[axis] < low[axis] || high[axis] >= ctx->region[region].desc.extent[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
 
-        lo_cell[axis] = (uint64_t)ldg_math_floor_get(lo[axis] / ctx->region[region].desc.spacing);
-        hi_cell[axis] = (uint64_t)ldg_math_ceil_get(hi[axis] / ctx->region[region].desc.spacing);
-        if (hi_cell[axis] > dim[axis] - 1) { hi_cell[axis] = dim[axis] - 1; }
+        low_cell[axis] = (uint64_t)ldg_math_floor_get(low[axis] / ctx->region[region].desc.spacing);
+        high_cell[axis] = (uint64_t)ldg_math_ceil_get(high[axis] / ctx->region[region].desc.spacing);
+        if (high_cell[axis] > dim[axis] - 1) { high_cell[axis] = dim[axis] - 1; }
     }
     mtl_map = ldg_math_phys_acoustic_mtl_get(&ctx->region[region]);
-    for (idx_z = lo_cell[2]; idx_z <= hi_cell[2]; idx_z++) { for (idx_y = lo_cell[1]; idx_y <= hi_cell[1]; idx_y++) { for (idx_x = lo_cell[0]; idx_x <= hi_cell[0]; idx_x++) { mtl_map[(idx_z * hdr->ny + idx_y) * hdr->nx + idx_x] = (uint16_t)mtl; } } }
+    for (idx_z = low_cell[2]; idx_z <= high_cell[2]; idx_z++) { for (idx_y = low_cell[1]; idx_y <= high_cell[1]; idx_y++) { for (idx_x = low_cell[0]; idx_x <= high_cell[0]; idx_x++) { mtl_map[(idx_z * hdr->ny + idx_y) * hdr->nx + idx_x] = (uint16_t)mtl; } } }
     return LDG_ERR_AOK;
 }
 
@@ -8917,16 +8920,16 @@ LDG_EXPORT uint32_t ldg_math_phys_wall_reg(ldg_math_phys_ctx_t *ctx, uint32_t re
 
     entry->z_inf = desc->z_inf;
     entry->pole_cunt = desc->pole_cunt;
-    entry->denom = desc->z_inf;
+    entry->denominator = desc->z_inf;
     for (pole_idx = 0; pole_idx < desc->pole_cunt; pole_idx++)
     {
         entry->pole[pole_idx] = desc->pole[pole_idx];
         entry->residue[pole_idx] = desc->residue[pole_idx];
         entry->decay[pole_idx] = ldg_math_exp_get((0.0 - desc->pole[pole_idx]) * hdr->dt_sub);
         entry->gain[pole_idx] = (1.0 - entry->decay[pole_idx]) / desc->pole[pole_idx];
-        entry->denom += entry->residue[pole_idx] * entry->gain[pole_idx];
+        entry->denominator += entry->residue[pole_idx] * entry->gain[pole_idx];
     }
-    if (LDG_UNLIKELY(!(entry->denom > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!(entry->denominator > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     entry->used = 1;
     *out = (uint32_t)hdr->wall_cunt;
@@ -9107,8 +9110,8 @@ LDG_EXPORT uint32_t ldg_math_phys_field_acoustic_slice_get(const ldg_math_phys_c
     double sample_b = 0.0;
     double sample_val = 0.0;
     double ratio = 0.0;
-    double lo_pos = 0.0;
-    double hi_pos = 0.0;
+    double low_pos = 0.0;
+    double high_pos = 0.0;
     uint64_t slot_a = 0;
     uint64_t slot_b = 0;
     uint64_t hd_local = 0;
@@ -9142,9 +9145,9 @@ LDG_EXPORT uint32_t ldg_math_phys_field_acoustic_slice_get(const ldg_math_phys_c
     {
         axis = (pass == 0) ? desc->axis_a : desc->axis_b;
         span_cunt = (pass == 0) ? desc->cunt_a : desc->cunt_b;
-        lo_pos = desc->orig[axis];
-        hi_pos = lo_pos + (double)(span_cunt - 1) * ((pass == 0) ? desc->step_a : desc->step_b);
-        if (LDG_UNLIKELY(!ldg_math_finite_is(hi_pos) || hi_pos >= region_ptr->desc.extent[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        low_pos = desc->orig[axis];
+        high_pos = low_pos + (double)(span_cunt - 1) * ((pass == 0) ? desc->step_a : desc->step_b);
+        if (LDG_UNLIKELY(!ldg_math_finite_is(high_pos) || high_pos >= region_ptr->desc.extent[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     if (time)
     {
@@ -9153,8 +9156,8 @@ LDG_EXPORT uint32_t ldg_math_phys_field_acoustic_slice_get(const ldg_math_phys_c
     }
     else
     {
-        hd_local = LDG_LD_ACQUIRE(hdr->snapshot_hd);
-        cunt_local = LDG_RD_ONCE(hdr->snapshot_cunt);
+        hd_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_hd);
+        cunt_local = ldg_atomic_uint64_ld_get(&hdr->snapshot_cunt);
         if (cunt_local > hdr->snapshot_depth) { cunt_local = hdr->snapshot_depth; }
 
         if (LDG_UNLIKELY(cunt_local == 0)) { return LDG_ERR_MATH_PHYS_SAMPLE_FUTURE; }
@@ -9247,7 +9250,7 @@ LDG_EXPORT uint32_t ldg_math_phys_field_sample_get(const ldg_math_phys_ctx_t *ct
 static uint32_t ldg_math_phys_split_plan_get(ldg_math_phys_ctx_t *ctx, uint64_t body, const uint32_t *kind, const ldg_math_phys_body_desc_t *desc, uint64_t cunt, uint32_t *region_out, ldg_math_phys_conserved_t *share, uint64_t *extra, uint8_t *deficit_sign)
 {
     ldg_math_phys_conserved_t deficit[4] = LDG_ARR_ZERO_INIT;
-    ldg_math_phys_conserved_t diff_val = LDG_STRUCT_ZERO_INIT;
+    ldg_math_phys_conserved_t difference_val = LDG_STRUCT_ZERO_INIT;
     ldg_uint256_t cunt_val = LDG_STRUCT_ZERO_INIT;
     ldg_uint256_t quot = LDG_STRUCT_ZERO_INIT;
     ldg_uint256_t rem = LDG_STRUCT_ZERO_INIT;
@@ -9325,10 +9328,10 @@ static uint32_t ldg_math_phys_split_plan_get(ldg_math_phys_ctx_t *ctx, uint64_t 
 
     for (quantity_idx = 0; quantity_idx < 4; quantity_idx++)
     {
-        err = ldg_math_phys_conserved_sub(&deficit[quantity_idx], &share[quantity_idx], &diff_val);
+        err = ldg_math_phys_conserved_sub(&deficit[quantity_idx], &share[quantity_idx], &difference_val);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        deficit[quantity_idx] = diff_val;
+        deficit[quantity_idx] = difference_val;
     }
     cunt_val.limb[0] = cunt;
     for (quantity_idx = 0; quantity_idx < 4; quantity_idx++)
@@ -9431,7 +9434,7 @@ LDG_EXPORT uint32_t ldg_math_phys_body_merge(ldg_math_phys_ctx_t *ctx, const uin
     ldg_math_phys_tag_t tag_val = LDG_STRUCT_ZERO_INIT;
     const ldg_math_phys_region_t *region_ptr = 0x0;
     double com[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double pos_avg[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double pos_mean[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double momentum_val[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double angular_sum[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double inertia_total = 0.0;
@@ -9462,14 +9465,14 @@ LDG_EXPORT uint32_t ldg_math_phys_body_merge(ldg_math_phys_ctx_t *ctx, const uin
     aggregate_idx = kind & ~LDG_MATH_PHYS_AGGREGATE_ID_BASE;
     if (LDG_UNLIKELY(aggregate_idx >= ctx->conf.aggregate_cap || !ctx->aggregate[aggregate_idx].used)) { return LDG_ERR_MATH_PHYS_KIND_INVALID; }
 
-    err = ldg_math_phys_merge_sum_get(ctx, body, cunt, &merged_val, &tag_val, &region, com, pos_avg, &mass_total, angular_sum, &inertia_total);
+    err = ldg_math_phys_merge_sum_get(ctx, body, cunt, &merged_val, &tag_val, &region, com, pos_mean, &mass_total, angular_sum, &inertia_total);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     region_ptr = &ctx->region[region];
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
         if (mass_total > 0.0) { com[axis] /= mass_total; }
-        else { com[axis] = pos_avg[axis] / (double)cunt; }
+        else { com[axis] = pos_mean[axis] / (double)cunt; }
 
         bound = ldg_math_next_toward_get(region_ptr->extent_phys[axis], 0.0);
         if (com[axis] < 0.0) { com[axis] = 0.0; }
@@ -9542,8 +9545,8 @@ static uint32_t ldg_math_phys_merge_pair_find(const ldg_math_phys_ctx_t *ctx, ui
     ldg_math_phys_body_motion_t motion_a = LDG_STRUCT_ZERO_INIT;
     ldg_math_phys_body_motion_t motion_b = LDG_STRUCT_ZERO_INIT;
     void *comp_ptr = 0x0;
-    double best_dist_sq = 0.0;
-    double dist_sq = 0.0;
+    double best_dist_square = 0.0;
+    double dist_square = 0.0;
     double diff = 0.0;
     uint64_t entity_a = 0;
     uint64_t entity_b = 0;
@@ -9556,7 +9559,7 @@ static uint32_t ldg_math_phys_merge_pair_find(const ldg_math_phys_ctx_t *ctx, ui
     *out_a = 0;
     *out_b = 0;
     *found = 0;
-    best_dist_sq = merge_dist * merge_dist;
+    best_dist_square = merge_dist * merge_dist;
     for (dense_a = 0; dense_a < ctx->world->store.alive_cunt; dense_a++)
     {
         entity_a = ctx->world->store.dense[dense_a];
@@ -9599,15 +9602,15 @@ static uint32_t ldg_math_phys_merge_pair_find(const ldg_math_phys_ctx_t *ctx, ui
             err = ldg_math_phys_body_motion_get(ctx, entity_b, &motion_b);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-            dist_sq = 0.0;
+            dist_square = 0.0;
             for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
             {
                 diff = motion_b.pos[axis] - motion_a.pos[axis];
-                dist_sq += diff * diff;
+                dist_square += diff * diff;
             }
-            if (dist_sq <= best_dist_sq)
+            if (dist_square <= best_dist_square)
             {
-                best_dist_sq = dist_sq;
+                best_dist_square = dist_square;
                 *out_a = entity_a;
                 *out_b = entity_b;
                 *found = 1;
@@ -9858,14 +9861,14 @@ static uint32_t ldg_math_phys_step_em_couple_apply(ldg_math_phys_ctx_t *ctx, dou
     ldg_math_phys_region_t *region_ptr = 0x0;
     double electric_val[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double flux_val[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double vel_minus[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double vel_prime[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double vel_plus[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double velocity_minus[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double velocity_prime[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double velocity_plus[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double rot[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double rot_scale[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double impulse[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double half_qm = 0.0;
-    double rot_sq = 0.0;
+    double rot_square = 0.0;
     double charge_val = 0.0;
     int64_t quanta = 0;
     uint64_t entity = 0;
@@ -9899,18 +9902,18 @@ static uint32_t ldg_math_phys_step_em_couple_apply(ldg_math_phys_ctx_t *ctx, dou
         half_qm = charge_val * dt / (2.0 * motion.mass);
         for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
         {
-            vel_minus[axis] = motion.velocity[axis] + half_qm * electric_val[axis];
+            velocity_minus[axis] = motion.velocity[axis] + half_qm * electric_val[axis];
             rot[axis] = half_qm * flux_val[axis];
         }
-        rot_sq = rot[0] * rot[0] + rot[1] * rot[1] + rot[2] * rot[2];
-        for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { rot_scale[axis] = 2.0 * rot[axis] / (1.0 + rot_sq); }
-        vel_prime[0] = vel_minus[0] + vel_minus[1] * rot[2] - vel_minus[2] * rot[1];
-        vel_prime[1] = vel_minus[1] + vel_minus[2] * rot[0] - vel_minus[0] * rot[2];
-        vel_prime[2] = vel_minus[2] + vel_minus[0] * rot[1] - vel_minus[1] * rot[0];
-        vel_plus[0] = vel_minus[0] + vel_prime[1] * rot_scale[2] - vel_prime[2] * rot_scale[1];
-        vel_plus[1] = vel_minus[1] + vel_prime[2] * rot_scale[0] - vel_prime[0] * rot_scale[2];
-        vel_plus[2] = vel_minus[2] + vel_prime[0] * rot_scale[1] - vel_prime[1] * rot_scale[0];
-        for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { impulse[axis] = motion.mass * (vel_plus[axis] + half_qm * electric_val[axis] - motion.velocity[axis]); }
+        rot_square = rot[0] * rot[0] + rot[1] * rot[1] + rot[2] * rot[2];
+        for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { rot_scale[axis] = 2.0 * rot[axis] / (1.0 + rot_square); }
+        velocity_prime[0] = velocity_minus[0] + velocity_minus[1] * rot[2] - velocity_minus[2] * rot[1];
+        velocity_prime[1] = velocity_minus[1] + velocity_minus[2] * rot[0] - velocity_minus[0] * rot[2];
+        velocity_prime[2] = velocity_minus[2] + velocity_minus[0] * rot[1] - velocity_minus[1] * rot[0];
+        velocity_plus[0] = velocity_minus[0] + velocity_prime[1] * rot_scale[2] - velocity_prime[2] * rot_scale[1];
+        velocity_plus[1] = velocity_minus[1] + velocity_prime[2] * rot_scale[0] - velocity_prime[0] * rot_scale[2];
+        velocity_plus[2] = velocity_minus[2] + velocity_prime[0] * rot_scale[1] - velocity_prime[1] * rot_scale[0];
+        for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { impulse[axis] = motion.mass * (velocity_plus[axis] + half_qm * electric_val[axis] - motion.velocity[axis]); }
         err = ldg_math_phys_momentum_quantize(region_ptr, impulse, delta);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
@@ -9942,7 +9945,7 @@ static uint32_t ldg_math_phys_step_em_deposit_apply(ldg_math_phys_ctx_t *ctx, ui
     double *drive = 0x0;
     double shape_old[LDG_MATH_PHYS_DIM][4] = LDG_ARR_ZERO_INIT;
     double shape_new[LDG_MATH_PHYS_DIM][4] = LDG_ARR_ZERO_INIT;
-    double shape_diff[LDG_MATH_PHYS_DIM][4] = LDG_ARR_ZERO_INIT;
+    double shape_difference[LDG_MATH_PHYS_DIM][4] = LDG_ARR_ZERO_INIT;
     double face_cum = 0.0;
     double weight_val = 0.0;
     double coord_old = 0.0;
@@ -10006,19 +10009,19 @@ static uint32_t ldg_math_phys_step_em_deposit_apply(ldg_math_phys_ctx_t *ctx, ui
         {
             coord_old = ldg_math_phys_em_pos_map(region_ptr, axis, slot_old->pos[axis]) / region_ptr->desc.spacing;
             coord_new = ldg_math_phys_em_pos_map(region_ptr, axis, slot_new->pos[axis]) / region_ptr->desc.spacing;
-            if (LDG_UNLIKELY(ldg_math_abs_get(coord_new - coord_old) > 1.0)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
+            if (LDG_UNLIKELY(ldg_math_absolute_get(coord_new - coord_old) > 1.0)) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
             base[axis] = (int64_t)ldg_math_floor_get(coord_old) - 1;
             for (node_a = 0; node_a < 4; node_a++)
             {
                 node_val = (double)(base[axis] + (int64_t)node_a);
-                shape_old[axis][node_a] = 1.0 - ldg_math_abs_get(coord_old - node_val);
+                shape_old[axis][node_a] = 1.0 - ldg_math_absolute_get(coord_old - node_val);
                 if (shape_old[axis][node_a] < 0.0) { shape_old[axis][node_a] = 0.0; }
 
-                shape_new[axis][node_a] = 1.0 - ldg_math_abs_get(coord_new - node_val);
+                shape_new[axis][node_a] = 1.0 - ldg_math_absolute_get(coord_new - node_val);
                 if (shape_new[axis][node_a] < 0.0) { shape_new[axis][node_a] = 0.0; }
 
-                shape_diff[axis][node_a] = shape_new[axis][node_a] - shape_old[axis][node_a];
+                shape_difference[axis][node_a] = shape_new[axis][node_a] - shape_old[axis][node_a];
             }
         }
         charge_flow = (double)quanta * LDG_MATH_PHYS_ELEM_CHARGE / (LDG_MATH_PHYS_CHARGE_QUANTA_PER_ELEM * dt);
@@ -10034,7 +10037,7 @@ static uint32_t ldg_math_phys_step_em_deposit_apply(ldg_math_phys_ctx_t *ctx, ui
                     face_cum = 0.0;
                     for (node_a = 0; node_a < 4; node_a++)
                     {
-                        weight_val = shape_diff[axis][node_a] * (shape_old[axis_b][node_b] * shape_old[axis_c][node_c] + 0.5 * shape_diff[axis_b][node_b] * shape_old[axis_c][node_c] + 0.5 * shape_old[axis_b][node_b] * shape_diff[axis_c][node_c] + shape_diff[axis_b][node_b] * shape_diff[axis_c][node_c] / 3.0);
+                        weight_val = shape_difference[axis][node_a] * (shape_old[axis_b][node_b] * shape_old[axis_c][node_c] + 0.5 * shape_difference[axis_b][node_b] * shape_old[axis_c][node_c] + 0.5 * shape_old[axis_b][node_b] * shape_difference[axis_c][node_c] + shape_difference[axis_b][node_b] * shape_difference[axis_c][node_c] / 3.0);
                         face_cum -= charge_flow * weight_val;
                         node[axis] = base[axis] + (int64_t)node_a;
                         node[axis_b] = base[axis_b] + (int64_t)node_b;
@@ -10056,7 +10059,7 @@ LDG_EXPORT uint32_t ldg_math_phys_step(ldg_math_phys_ctx_t *ctx)
 {
     ldg_math_phys_history_hdr_t *hdr = 0x0;
     ldg_math_phys_conserved_t zero_val = LDG_STRUCT_ZERO_INIT;
-    ldg_uint128_t next_clock = LDG_STRUCT_ZERO_INIT;
+    ldg_uint128_t next_clk = LDG_STRUCT_ZERO_INIT;
     double dt = 0.0;
     uint64_t frame_idx = 0;
     uint32_t err = 0;
@@ -10108,11 +10111,11 @@ LDG_EXPORT uint32_t ldg_math_phys_step(ldg_math_phys_ctx_t *ctx)
     err = ldg_math_phys_step_field_advance(ctx, dt, (uint32_t)frame_idx);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    err = ldg_arith_uint128_add(&ctx->clock, &ctx->conf.tick_budget, &next_clock);
+    err = ldg_arith_uint128_add(&ctx->clk, &ctx->conf.tick_budget, &next_clk);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    ctx->clock = next_clock;
-    ldg_math_phys_history_meta_get(ctx, (uint32_t)frame_idx)->stamp = ctx->clock;
+    ctx->clk = next_clk;
+    ldg_math_phys_history_meta_get(ctx, (uint32_t)frame_idx)->stamp = ctx->clk;
     hdr->hd = (hdr->hd + 1) % ctx->conf.history_depth;
     if (hdr->cunt < ctx->conf.history_depth) { hdr->cunt++; }
 
@@ -10123,7 +10126,7 @@ LDG_EXPORT uint32_t ldg_math_phys_advance(ldg_math_phys_ctx_t *ctx, const ldg_ui
 {
     ldg_math_phys_history_hdr_t *hdr = 0x0;
     ldg_uint128_t sim_span = LDG_STRUCT_ZERO_INIT;
-    ldg_uint128_t den_scaled = LDG_STRUCT_ZERO_INIT;
+    ldg_uint128_t denominator_scaled = LDG_STRUCT_ZERO_INIT;
     ldg_uint128_t wall_scaled = LDG_STRUCT_ZERO_INIT;
     ldg_uint128_t lhs = LDG_STRUCT_ZERO_INIT;
     ldg_uint128_t rhs = LDG_STRUCT_ZERO_INIT;
@@ -10145,18 +10148,18 @@ LDG_EXPORT uint32_t ldg_math_phys_advance(ldg_math_phys_ctx_t *ctx, const ldg_ui
         ret = ldg_time_monotonic_get(&hdr->wall_anchor);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        hdr->clock_anchor = ctx->clock;
+        hdr->clk_anchor = ctx->clk;
         hdr->anchor_set = LDG_TRUTH_TRUE;
     }
 
     lhs.limb[0] = ctx->pacing.den;
     rhs.limb[0] = LDG_MS_PER_SEC;
-    ret = ldg_arith_uint128_mul(&lhs, &rhs, &den_scaled);
+    ret = ldg_arith_uint128_mul(&lhs, &rhs, &denominator_scaled);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (;;)
     {
-        ret = ldg_arith_uint128_cmp(&ctx->clock, until, &ord);
+        ret = ldg_arith_uint128_cmp(&ctx->clk, until, &ord);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         if (ord != LDG_ARITH_ORD_LT) { return LDG_ERR_AOK; }
@@ -10174,14 +10177,14 @@ LDG_EXPORT uint32_t ldg_math_phys_advance(ldg_math_phys_ctx_t *ctx, const ldg_ui
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             wall_wide.limb[0] = wall_scaled.limb[0];
-            wall_wide.limb[LDG_MATH_PHYS_LIMB_HI_IDX] = wall_scaled.limb[LDG_MATH_PHYS_LIMB_HI_IDX];
+            wall_wide.limb[LDG_MATH_PHYS_LIMB_HIGH_IDX] = wall_scaled.limb[LDG_MATH_PHYS_LIMB_HIGH_IDX];
             ret = ldg_arith_uint256_shl(&wall_wide, LDG_MATH_PHYS_TIME_FRACTION, &wall_side);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = ldg_arith_uint128_sub(&ctx->clock, &hdr->clock_anchor, &sim_span);
+            ret = ldg_arith_uint128_sub(&ctx->clk, &hdr->clk_anchor, &sim_span);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = ldg_arith_uint128_to_uint256_mul(&sim_span, &den_scaled, &sim_side);
+            ret = ldg_arith_uint128_to_uint256_mul(&sim_span, &denominator_scaled, &sim_side);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             ret = ldg_arith_uint256_cmp(&sim_side, &wall_side, &ord);
@@ -10748,7 +10751,7 @@ LDG_EXPORT uint32_t ldg_math_phys_atmosphere_set(ldg_math_phys_ctx_t *ctx, const
 
         if (LDG_UNLIKELY(!ldg_math_finite_is(desc->fog_anisotropy) || desc->fog_anisotropy <= (0.0 - 1.0) || desc->fog_anisotropy >= 1.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
     }
-    else { if (LDG_UNLIKELY(ldg_math_abs_get(desc->fog_scale_height) > 0.0 || ldg_math_abs_get(desc->fog_anisotropy) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
+    else { if (LDG_UNLIKELY(ldg_math_absolute_get(desc->fog_scale_height) > 0.0 || ldg_math_absolute_get(desc->fog_anisotropy) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
 
     if (desc->ozone_absorb != 0x0)
     {
@@ -10756,7 +10759,7 @@ LDG_EXPORT uint32_t ldg_math_phys_atmosphere_set(ldg_math_phys_ctx_t *ctx, const
 
         if (LDG_UNLIKELY(!ldg_math_finite_is(desc->ozone_half_width) || desc->ozone_half_width <= 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
     }
-    else { if (LDG_UNLIKELY(ldg_math_abs_get(desc->ozone_center_altitude) > 0.0 || ldg_math_abs_get(desc->ozone_half_width) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
+    else { if (LDG_UNLIKELY(ldg_math_absolute_get(desc->ozone_center_altitude) > 0.0 || ldg_math_absolute_get(desc->ozone_half_width) > 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
 
     if (LDG_UNLIKELY(desc->bin_cunt == 0 || desc->bin_cunt > LDG_MATH_PHYS_ATMOSPHERE_BIN_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -11353,15 +11356,15 @@ LDG_EXPORT uint32_t ldg_math_phys_em_drive_series_set(ldg_math_phys_ctx_t *ctx, 
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *lo, const double *hi, uint32_t conductor)
+LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *low, const double *high, uint32_t conductor)
 {
     ldg_math_phys_em_hdr_t *hdr = 0x0;
-    double lo_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    double hi_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double low_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    double high_grid[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint16_t *conductor_grid = 0x0;
     double spacing = 0.0;
-    uint64_t box_lo[3] = LDG_ARR_ZERO_INIT;
-    uint64_t box_hi[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_low[3] = LDG_ARR_ZERO_INIT;
+    uint64_t box_high[3] = LDG_ARR_ZERO_INIT;
     uint64_t dim[3] = LDG_ARR_ZERO_INIT;
     uint64_t pos_x = 0;
     uint64_t pos_y = 0;
@@ -11371,7 +11374,7 @@ LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, ui
     uint32_t err = 0;
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!lo || !hi)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!low || !high)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     err = ldg_math_phys_em_region_ck(ctx, region);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -11381,10 +11384,10 @@ LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, ui
 
     if (LDG_UNLIKELY(conductor >= hdr->conductor_cap)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ldg_math_phys_em_point_map(&ctx->region[region], lo, lo_grid);
-    ldg_math_phys_em_point_map(&ctx->region[region], hi, hi_grid);
-    lo = lo_grid;
-    hi = hi_grid;
+    ldg_math_phys_em_point_map(&ctx->region[region], low, low_grid);
+    ldg_math_phys_em_point_map(&ctx->region[region], high, high_grid);
+    low = low_grid;
+    high = high_grid;
 
     spacing = ctx->region[region].desc.spacing;
     dim[0] = hdr->nx;
@@ -11392,16 +11395,16 @@ LDG_EXPORT uint32_t ldg_math_phys_em_conductor_fill(ldg_math_phys_ctx_t *ctx, ui
     dim[2] = hdr->nz;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
     {
-        if (LDG_UNLIKELY(!ldg_math_finite_is(lo[axis]) || !ldg_math_finite_is(hi[axis]) || lo[axis] > hi[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(!ldg_math_finite_is(low[axis]) || !ldg_math_finite_is(high[axis]) || low[axis] > high[axis])) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        box_lo[axis] = (uint64_t)((lo[axis] < 0.0) ? 0.0 : (lo[axis] / spacing + 0.5));
-        box_hi[axis] = (uint64_t)(hi[axis] / spacing + 0.5);
-        if (box_hi[axis] >= dim[axis]) { box_hi[axis] = dim[axis] - 1; }
+        box_low[axis] = (uint64_t)((low[axis] < 0.0) ? 0.0 : (low[axis] / spacing + 0.5));
+        box_high[axis] = (uint64_t)(high[axis] / spacing + 0.5);
+        if (box_high[axis] >= dim[axis]) { box_high[axis] = dim[axis] - 1; }
 
-        if (LDG_UNLIKELY(box_lo[axis] > box_hi[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+        if (LDG_UNLIKELY(box_low[axis] > box_high[axis])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
     }
     conductor_grid = ldg_math_phys_em_conductor_get(&ctx->region[region]);
-    for (pos_z = box_lo[2]; pos_z <= box_hi[2]; pos_z++) { for (pos_y = box_lo[1]; pos_y <= box_hi[1]; pos_y++) { for (pos_x = box_lo[0]; pos_x <= box_hi[0]; pos_x++)
+    for (pos_z = box_low[2]; pos_z <= box_high[2]; pos_z++) { for (pos_y = box_low[1]; pos_y <= box_high[1]; pos_y++) { for (pos_x = box_low[0]; pos_x <= box_high[0]; pos_x++)
             {
                 cell = (pos_z * hdr->ny + pos_y) * hdr->nx + pos_x;
                 conductor_grid[cell] = (uint16_t)conductor;
@@ -11447,30 +11450,30 @@ LDG_EXPORT uint32_t ldg_math_phys_em_capacitance_solve(ldg_math_phys_ctx_t *ctx,
     return LDG_ERR_AOK;
 }
 
-static uint32_t ldg_math_phys_em_extraction_matrix_get(ldg_math_phys_ctx_t *ctx, uint32_t region, uint64_t signal_cunt, uint32_t coeff_sel, uint8_t vacuum_is, double tol, uint64_t iter_max, double *out)
+static uint32_t ldg_math_phys_em_extraction_mat_get(ldg_math_phys_ctx_t *ctx, uint32_t region, uint64_t sig_cunt, uint32_t coeff_sel, uint8_t vacuum_is, double tol, uint64_t iter_max, double *out)
 {
     ldg_math_phys_em_hdr_t *hdr = ldg_math_phys_em_hdr_get(&ctx->region[region]);
     double charge_val = 0.0;
     uint64_t excited = 0;
     uint64_t tgt = 0;
     uint32_t err = 0;
-    for (excited = 0; excited < signal_cunt; excited++)
+    for (excited = 0; excited < sig_cunt; excited++)
     {
         err = ldg_math_phys_electrostatic_solve(ldg_math_phys_em_potential_get(&ctx->region[region]), ldg_math_phys_em_electrostatic_resid_get(&ctx->region[region]), ldg_math_phys_em_electrostatic_dir_get(&ctx->region[region]), ldg_math_phys_em_electrostatic_a_dir_get(&ctx->region[region]), ldg_math_phys_em_conductor_get(&ctx->region[region]), ldg_math_phys_em_mtl_get(&ctx->region[region]), ldg_math_phys_em_coeff_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, ctx->region[region].desc.spacing, ldg_math_phys_em_metric_get(&ctx->region[region]), (uint32_t)excited, coeff_sel, vacuum_is, tol, iter_max);
         if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-        for (tgt = 0; tgt < signal_cunt; tgt++)
+        for (tgt = 0; tgt < sig_cunt; tgt++)
         {
             err = ldg_math_phys_electrostatic_charge_get(ldg_math_phys_em_potential_get(&ctx->region[region]), ldg_math_phys_em_conductor_get(&ctx->region[region]), ldg_math_phys_em_mtl_get(&ctx->region[region]), ldg_math_phys_em_coeff_get(&ctx->region[region]), hdr->nx, hdr->ny, hdr->nz, ctx->region[region].desc.spacing, ldg_math_phys_em_metric_get(&ctx->region[region]), (uint32_t)tgt, coeff_sel, vacuum_is, &charge_val);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-            out[tgt * signal_cunt + excited] = charge_val;
+            out[tgt * sig_cunt + excited] = charge_val;
         }
     }
     return LDG_ERR_AOK;
 }
 
-static uint32_t ldg_math_phys_em_matrix_invert(double *mat, double *work, uint64_t dim)
+static uint32_t ldg_math_phys_em_mat_invert(double *mat, double *work, uint64_t dim)
 {
     double pivot_val = 0.0;
     double factor = 0.0;
@@ -11482,8 +11485,8 @@ static uint32_t ldg_math_phys_em_matrix_invert(double *mat, double *work, uint64
     for (sweep = 0; sweep < dim; sweep++)
     {
         pivot_row = sweep;
-        for (row = sweep + 1; row < dim; row++) { if (ldg_math_abs_get(mat[row * dim + sweep]) > ldg_math_abs_get(mat[pivot_row * dim + sweep])) { pivot_row = row; } }
-        if (LDG_UNLIKELY(!(ldg_math_abs_get(mat[pivot_row * dim + sweep]) > 0.0))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
+        for (row = sweep + 1; row < dim; row++) { if (ldg_math_absolute_get(mat[row * dim + sweep]) > ldg_math_absolute_get(mat[pivot_row * dim + sweep])) { pivot_row = row; } }
+        if (LDG_UNLIKELY(!(ldg_math_absolute_get(mat[pivot_row * dim + sweep]) > 0.0))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
         if (pivot_row != sweep) { for (col = 0; col < dim; col++)
             {
@@ -11507,7 +11510,7 @@ static uint32_t ldg_math_phys_em_matrix_invert(double *mat, double *work, uint64
             if (row == sweep) { continue; }
 
             factor = mat[row * dim + sweep];
-            if (!(ldg_math_abs_get(factor) > 0.0)) { continue; }
+            if (!(ldg_math_absolute_get(factor) > 0.0)) { continue; }
 
             for (col = 0; col < dim; col++)
             {
@@ -11535,7 +11538,7 @@ LDG_EXPORT uint32_t ldg_math_phys_em_rlgc_solve(ldg_math_phys_ctx_t *ctx, uint32
     double sheet_resistance = 0.0;
     double series_resistance[LDG_MATH_PHYS_EM_CONDUCTOR_CAP] = LDG_ARR_ZERO_INIT;
     double ref_resistance = 0.0;
-    uint64_t signal_cunt = 0;
+    uint64_t sig_cunt = 0;
     uint64_t cell_cunt_tgt = 0;
     uint64_t first_cell = 0;
     uint64_t cell = 0;
@@ -11558,25 +11561,25 @@ LDG_EXPORT uint32_t ldg_math_phys_em_rlgc_solve(ldg_math_phys_ctx_t *ctx, uint32
 
     if (LDG_UNLIKELY(hdr->conductor_cunt < 2)) { return LDG_ERR_EMPTY; }
 
-    signal_cunt = hdr->conductor_cunt - 1;
-    if (LDG_UNLIKELY(hdr->cell_cunt < signal_cunt * signal_cunt)) { return LDG_ERR_UNSUPPORTED; }
+    sig_cunt = hdr->conductor_cunt - 1;
+    if (LDG_UNLIKELY(hdr->cell_cunt < sig_cunt * sig_cunt)) { return LDG_ERR_UNSUPPORTED; }
 
     coeff = ldg_math_phys_em_coeff_get(&ctx->region[region]);
-    for (row = 0; row < hdr->mtl_cunt; row++) { if (LDG_UNLIKELY(ldg_math_abs_get(coeff[row * LDG_MATH_PHYS_EM_COEFF_STRIDE + LDG_MATH_PHYS_EM_COEFF_MU] - LDG_MATH_PHYS_VACUUM_PERMEABILITY) > 1e-12 * LDG_MATH_PHYS_VACUUM_PERMEABILITY)) { return LDG_ERR_UNSUPPORTED; } }
-    err = ldg_math_phys_em_extraction_matrix_get(ctx, region, signal_cunt, LDG_MATH_PHYS_EM_COEFF_EPSILON, 0, tol, iter_max, out_c);
+    for (row = 0; row < hdr->mtl_cunt; row++) { if (LDG_UNLIKELY(ldg_math_absolute_get(coeff[row * LDG_MATH_PHYS_EM_COEFF_STRIDE + LDG_MATH_PHYS_EM_COEFF_MU] - LDG_MATH_PHYS_VACUUM_PERMEABILITY) > 1e-12 * LDG_MATH_PHYS_VACUUM_PERMEABILITY)) { return LDG_ERR_UNSUPPORTED; } }
+    err = ldg_math_phys_em_extraction_mat_get(ctx, region, sig_cunt, LDG_MATH_PHYS_EM_COEFF_EPSILON, 0, tol, iter_max, out_c);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    err = ldg_math_phys_em_extraction_matrix_get(ctx, region, signal_cunt, LDG_MATH_PHYS_EM_COEFF_SIGMA, 0, tol, iter_max, out_g);
+    err = ldg_math_phys_em_extraction_mat_get(ctx, region, sig_cunt, LDG_MATH_PHYS_EM_COEFF_SIGMA, 0, tol, iter_max, out_g);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    err = ldg_math_phys_em_extraction_matrix_get(ctx, region, signal_cunt, LDG_MATH_PHYS_EM_COEFF_EPSILON, 1, tol, iter_max, out_l);
+    err = ldg_math_phys_em_extraction_mat_get(ctx, region, sig_cunt, LDG_MATH_PHYS_EM_COEFF_EPSILON, 1, tol, iter_max, out_l);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     inv_work = ldg_math_phys_em_potential_get(&ctx->region[region]);
-    err = ldg_math_phys_em_matrix_invert(out_l, inv_work, signal_cunt);
+    err = ldg_math_phys_em_mat_invert(out_l, inv_work, sig_cunt);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    for (row = 0; row < signal_cunt; row++) { for (col = 0; col < signal_cunt; col++) { out_l[row * signal_cunt + col] = LDG_MATH_PHYS_VACUUM_PERMEABILITY * LDG_MATH_PHYS_VACUUM_PERMITTIVITY * inv_work[row * signal_cunt + col]; } }
+    for (row = 0; row < sig_cunt; row++) { for (col = 0; col < sig_cunt; col++) { out_l[row * sig_cunt + col] = LDG_MATH_PHYS_VACUUM_PERMEABILITY * LDG_MATH_PHYS_VACUUM_PERMITTIVITY * inv_work[row * sig_cunt + col]; } }
     conductor_grid = ldg_math_phys_em_conductor_get(&ctx->region[region]);
     mtl_grid = ldg_math_phys_em_mtl_get(&ctx->region[region]);
     spacing = ctx->region[region].desc.spacing;
@@ -11609,7 +11612,7 @@ LDG_EXPORT uint32_t ldg_math_phys_em_rlgc_solve(ldg_math_phys_ctx_t *ctx, uint32
         if (row + 1 == hdr->conductor_cunt) { ref_resistance = sheet_resistance; }
         else { series_resistance[row] = sheet_resistance; }
     }
-    for (row = 0; row < signal_cunt; row++) { for (col = 0; col < signal_cunt; col++) { out_r[row * signal_cunt + col] = ((row == col) ? series_resistance[row] : 0.0) + ref_resistance; } }
+    for (row = 0; row < sig_cunt; row++) { for (col = 0; col < sig_cunt; col++) { out_r[row * sig_cunt + col] = ((row == col) ? series_resistance[row] : 0.0) + ref_resistance; } }
     return LDG_ERR_AOK;
 }
 
@@ -11620,8 +11623,8 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_add(ldg_math_phys_ctx_t *ctx, uint32_t
     double spacing = 0.0;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t stride[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t lo_cell[2] = LDG_ARR_ZERO_INIT;
-    uint64_t hi_cell[2] = LDG_ARR_ZERO_INIT;
+    uint64_t low_cell[2] = LDG_ARR_ZERO_INIT;
+    uint64_t high_cell[2] = LDG_ARR_ZERO_INIT;
     uint64_t plane_cell = 0;
     uint32_t axis_a = 0;
     uint32_t axis_b = 0;
@@ -11664,25 +11667,25 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_add(ldg_math_phys_ctx_t *ctx, uint32_t
     plane_cell = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], desc->normal_axis, desc->plane_pos) / spacing + 0.5);
     if (plane_cell >= dim[desc->normal_axis]) { plane_cell = dim[desc->normal_axis] - 1; }
 
-    for (edge = 0; edge < 2; edge++) { if (LDG_UNLIKELY(!ldg_math_finite_is(desc->lo[edge]) || !ldg_math_finite_is(desc->hi[edge]) || desc->lo[edge] > desc->hi[edge] || desc->lo[edge] < 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
-    lo_cell[0] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_a, desc->lo[0]) / spacing + 0.5);
-    hi_cell[0] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_a, desc->hi[0]) / spacing + 0.5);
-    lo_cell[1] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_b, desc->lo[1]) / spacing + 0.5);
-    hi_cell[1] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_b, desc->hi[1]) / spacing + 0.5);
-    if (hi_cell[0] >= dim[axis_a]) { hi_cell[0] = dim[axis_a] - 1; }
+    for (edge = 0; edge < 2; edge++) { if (LDG_UNLIKELY(!ldg_math_finite_is(desc->low[edge]) || !ldg_math_finite_is(desc->high[edge]) || desc->low[edge] > desc->high[edge] || desc->low[edge] < 0.0)) { return LDG_ERR_FUNC_ARG_INVALID; } }
+    low_cell[0] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_a, desc->low[0]) / spacing + 0.5);
+    high_cell[0] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_a, desc->high[0]) / spacing + 0.5);
+    low_cell[1] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_b, desc->low[1]) / spacing + 0.5);
+    high_cell[1] = (uint64_t)(ldg_math_phys_em_pos_map(&ctx->region[region], axis_b, desc->high[1]) / spacing + 0.5);
+    if (high_cell[0] >= dim[axis_a]) { high_cell[0] = dim[axis_a] - 1; }
 
-    if (hi_cell[1] >= dim[axis_b]) { hi_cell[1] = dim[axis_b] - 1; }
+    if (high_cell[1] >= dim[axis_b]) { high_cell[1] = dim[axis_b] - 1; }
 
-    if (LDG_UNLIKELY(lo_cell[0] > hi_cell[0] || lo_cell[1] > hi_cell[1])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
+    if (LDG_UNLIKELY(low_cell[0] > high_cell[0] || low_cell[1] > high_cell[1])) { return LDG_ERR_MATH_PHYS_REGION_BOUNDS; }
 
     slot = &hdr->port_slot[hdr->port_cunt];
     slot->z_ref = desc->z_ref;
     slot->face_area = (hdr->nz == 1) ? spacing : spacing * spacing;
-    slot->base_cell = plane_cell * stride[desc->normal_axis] + lo_cell[0] * stride[axis_a] + lo_cell[1] * stride[axis_b];
+    slot->base_cell = plane_cell * stride[desc->normal_axis] + low_cell[0] * stride[axis_a] + low_cell[1] * stride[axis_b];
     slot->stride_a = stride[axis_a];
     slot->stride_b = stride[axis_b];
-    slot->grid_a = hi_cell[0] - lo_cell[0] + 1;
-    slot->grid_b = hi_cell[1] - lo_cell[1] + 1;
+    slot->grid_a = high_cell[0] - low_cell[0] + 1;
+    slot->grid_b = high_cell[1] - low_cell[1] + 1;
     slot->mode_cunt = 0;
     slot->mode_cap = desc->mode_cap;
     slot->axis_a = axis_a;
@@ -11808,7 +11811,7 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_mode_pattern_set(ldg_math_phys_ctx_t *
     double *store_e_b = 0x0;
     double *store_h_a = 0x0;
     double *store_h_b = 0x0;
-    double power_sum = 0.0;
+    double pwr_sum = 0.0;
     double scale_factor = 0.0;
     uint64_t face_cunt = 0;
     uint64_t idx = 0;
@@ -11831,11 +11834,11 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_mode_pattern_set(ldg_math_phys_ctx_t *
     store_e_b = ldg_math_phys_em_port_pattern_get(&ctx->region[region], port, mode, 1);
     store_h_a = ldg_math_phys_em_port_pattern_get(&ctx->region[region], port, mode, 2);
     store_h_b = ldg_math_phys_em_port_pattern_get(&ctx->region[region], port, mode, 3);
-    power_sum = 0.0;
-    for (idx = 0; idx < face_cunt; idx++) { power_sum += (e_pattern[idx] * h_pattern[face_cunt + idx] - e_pattern[face_cunt + idx] * h_pattern[idx]) * slot->face_area * ldg_math_phys_em_port_area_ratio_get(&ctx->region[region], slot, idx); }
-    if (LDG_UNLIKELY(!(power_sum > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
+    pwr_sum = 0.0;
+    for (idx = 0; idx < face_cunt; idx++) { pwr_sum += (e_pattern[idx] * h_pattern[face_cunt + idx] - e_pattern[face_cunt + idx] * h_pattern[idx]) * slot->face_area * ldg_math_phys_em_port_area_ratio_get(&ctx->region[region], slot, idx); }
+    if (LDG_UNLIKELY(!(pwr_sum > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    scale_factor = 1.0 / ldg_math_sqrt_get(power_sum);
+    scale_factor = 1.0 / ldg_math_sqrt_get(pwr_sum);
     for (idx = 0; idx < face_cunt; idx++)
     {
         store_e_a[idx] = e_pattern[idx] * scale_factor* ldg_math_phys_em_port_area_ratio_get(&ctx->region[region], slot, idx);
@@ -11861,11 +11864,11 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_mode_analytic_set(ldg_math_phys_ctx_t 
     double h_val = 0.0;
     double wave_a = 0.0;
     double wave_b = 0.0;
-    double arg_a = 0.0;
-    double arg_b = 0.0;
+    double argument_a = 0.0;
+    double argument_b = 0.0;
     double shape_a = 0.0;
     double shape_b = 0.0;
-    double power_sum = 0.0;
+    double pwr_sum = 0.0;
     double scale_e = 0.0;
     double scale_h = 0.0;
     uint64_t face_cunt = 0;
@@ -11918,45 +11921,45 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_mode_analytic_set(ldg_math_phys_ctx_t 
 
     wave_a = (double)idx_m * ctx->region[region].desc.spacing / ldg_math_phys_em_port_len_get(&ctx->region[region], slot, LDG_TRUTH_FALSE);
     wave_b = (double)idx_n * ctx->region[region].desc.spacing / ldg_math_phys_em_port_len_get(&ctx->region[region], slot, LDG_TRUTH_TRUE);
-    power_sum = 0.0;
+    pwr_sum = 0.0;
     for (idx = 0; idx < face_cunt; idx++)
     {
         idx_a = idx % slot->grid_a;
         idx_b = idx / slot->grid_a;
-        arg_a = LDG_MATH_PI * (double)idx_m * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_FALSE, idx_a);
-        arg_b = LDG_MATH_PI * (double)idx_n * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_TRUE, idx_b);
+        argument_a = LDG_MATH_PI * (double)idx_m * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_FALSE, idx_a);
+        argument_b = LDG_MATH_PI * (double)idx_n * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_TRUE, idx_b);
         if (kind == LDG_MATH_PHYS_EM_PORT_MODE_TE)
         {
-            shape_a = (0.0 - wave_b) * ldg_math_cos_get(arg_a) * ldg_math_sin_get(arg_b);
-            shape_b = wave_a * ldg_math_sin_get(arg_a) * ldg_math_cos_get(arg_b);
+            shape_a = (0.0 - wave_b) * ldg_math_cos_get(argument_a) * ldg_math_sin_get(argument_b);
+            shape_b = wave_a * ldg_math_sin_get(argument_a) * ldg_math_cos_get(argument_b);
         }
         else
         {
-            shape_a = wave_a * ldg_math_cos_get(arg_a) * ldg_math_sin_get(arg_b);
-            shape_b = wave_b * ldg_math_sin_get(arg_a) * ldg_math_cos_get(arg_b);
+            shape_a = wave_a * ldg_math_cos_get(argument_a) * ldg_math_sin_get(argument_b);
+            shape_b = wave_b * ldg_math_sin_get(argument_a) * ldg_math_cos_get(argument_b);
         }
 
-        power_sum += (shape_a * shape_a + shape_b * shape_b) * slot->face_area * ldg_math_phys_em_port_area_ratio_get(&ctx->region[region], slot, idx);
+        pwr_sum += (shape_a * shape_a + shape_b * shape_b) * slot->face_area * ldg_math_phys_em_port_area_ratio_get(&ctx->region[region], slot, idx);
     }
-    if (LDG_UNLIKELY(!(power_sum > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!(pwr_sum > 0.0))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    scale_e = ldg_math_sqrt_get(slot->z_ref / power_sum);
-    scale_h = 1.0 / ldg_math_sqrt_get(slot->z_ref * power_sum);
+    scale_e = ldg_math_sqrt_get(slot->z_ref / pwr_sum);
+    scale_h = 1.0 / ldg_math_sqrt_get(slot->z_ref * pwr_sum);
     for (idx = 0; idx < face_cunt; idx++)
     {
         idx_a = idx % slot->grid_a;
         idx_b = idx / slot->grid_a;
-        arg_a = LDG_MATH_PI * (double)idx_m * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_FALSE, idx_a);
-        arg_b = LDG_MATH_PI * (double)idx_n * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_TRUE, idx_b);
+        argument_a = LDG_MATH_PI * (double)idx_m * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_FALSE, idx_a);
+        argument_b = LDG_MATH_PI * (double)idx_n * ldg_math_phys_em_port_frac_get(&ctx->region[region], slot, LDG_TRUTH_TRUE, idx_b);
         if (kind == LDG_MATH_PHYS_EM_PORT_MODE_TE)
         {
-            shape_a = (0.0 - wave_b) * ldg_math_cos_get(arg_a) * ldg_math_sin_get(arg_b);
-            shape_b = wave_a * ldg_math_sin_get(arg_a) * ldg_math_cos_get(arg_b);
+            shape_a = (0.0 - wave_b) * ldg_math_cos_get(argument_a) * ldg_math_sin_get(argument_b);
+            shape_b = wave_a * ldg_math_sin_get(argument_a) * ldg_math_cos_get(argument_b);
         }
         else
         {
-            shape_a = wave_a * ldg_math_cos_get(arg_a) * ldg_math_sin_get(arg_b);
-            shape_b = wave_b * ldg_math_sin_get(arg_a) * ldg_math_cos_get(arg_b);
+            shape_a = wave_a * ldg_math_cos_get(argument_a) * ldg_math_sin_get(argument_b);
+            shape_b = wave_b * ldg_math_sin_get(argument_a) * ldg_math_cos_get(argument_b);
         }
 
         store_e_a[idx] = shape_a * scale_e * ldg_math_phys_em_port_area_ratio_get(&ctx->region[region], slot, idx);
@@ -12152,7 +12155,7 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_tap_get(const ldg_math_phys_ctx_t *ctx
     ldg_math_phys_em_hdr_t *hdr = 0x0;
     const double *ring_v = 0x0;
     const double *ring_i = 0x0;
-    uint64_t copy_cunt = 0;
+    uint64_t cpy_cunt = 0;
     uint64_t start = 0;
     uint64_t idx = 0;
     uint64_t slot_idx = 0;
@@ -12174,15 +12177,15 @@ LDG_EXPORT uint32_t ldg_math_phys_em_port_tap_get(const ldg_math_phys_ctx_t *ctx
 
     ring_v = ldg_math_phys_em_port_tap_ring_get(&ctx->region[region], port, mode, 0);
     ring_i = ldg_math_phys_em_port_tap_ring_get(&ctx->region[region], port, mode, 1);
-    copy_cunt = (hdr->port_tap_cunt < cap) ? hdr->port_tap_cunt : cap;
-    start = (hdr->port_tap_hd + hdr->port_tap_depth - copy_cunt) % hdr->port_tap_depth;
-    for (idx = 0; idx < copy_cunt; idx++)
+    cpy_cunt = (hdr->port_tap_cunt < cap) ? hdr->port_tap_cunt : cap;
+    start = (hdr->port_tap_hd + hdr->port_tap_depth - cpy_cunt) % hdr->port_tap_depth;
+    for (idx = 0; idx < cpy_cunt; idx++)
     {
         slot_idx = (start + idx) % hdr->port_tap_depth;
         out_v[idx] = ring_v[slot_idx];
         out_i[idx] = ring_i[slot_idx];
     }
-    *out_cunt = copy_cunt;
+    *out_cunt = cpy_cunt;
     return LDG_ERR_AOK;
 }
 
@@ -12233,7 +12236,7 @@ uint32_t ldg_math_phys_em_port_gpu_pack(const ldg_math_phys_ctx_t *ctx, uint32_t
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_em_port_batch_push(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *span, uint64_t span_ticks)
+uint32_t ldg_math_phys_em_port_batch_push(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *span, uint64_t span_tick_cunt)
 {
     ldg_math_phys_em_hdr_t *hdr = 0x0;
     uint64_t tick = 0;
@@ -12249,7 +12252,7 @@ uint32_t ldg_math_phys_em_port_batch_push(ldg_math_phys_ctx_t *ctx, uint32_t reg
     hdr = ldg_math_phys_em_hdr_get(&ctx->region[region]);
     if (hdr->port_cunt == 0) { return LDG_ERR_AOK; }
 
-    for (tick = 0; tick < span_ticks; tick++)
+    for (tick = 0; tick < span_tick_cunt; tick++)
     {
         for (port = 0; port < hdr->port_cunt; port++) { for (mode = 0; mode < hdr->port_slot[port].mode_cunt; mode++)
             {
@@ -12421,8 +12424,8 @@ uint32_t ldg_math_phys_compute_sheet_pack(const ldg_math_phys_ctx_t *ctx, uint32
         dst_dbl[0] = face[face_idx].ca_mod;
         dst_dbl[1] = face[face_idx].cb_mod;
         dst_dbl[2] = face[face_idx].inv_dual;
-        dst_dbl[3] = face[face_idx].inv_lo;
-        dst_dbl[4] = face[face_idx].inv_hi;
+        dst_dbl[3] = face[face_idx].inv_low;
+        dst_dbl[4] = face[face_idx].inv_high;
         dst_word = (uint32_t *)(void *)(out_face + face_idx * LDG_MATH_PHYS_COMPUTE_SHEET_FACE_SIZE + LDG_MATH_PHYS_COMPUTE_SHEET_FACE_CELL_OFF);
         dst_word[0] = (uint32_t)face[face_idx].cell;
         dst_word[1] = face[face_idx].sheet;
@@ -12482,14 +12485,14 @@ uint32_t ldg_math_phys_compute_sheet_unpack(ldg_math_phys_ctx_t *ctx, uint32_t r
     return LDG_ERR_AOK;
 }
 
-static uint32_t ldg_math_phys_clock_raise(ldg_math_phys_ctx_t *ctx, const ldg_uint128_t *stamp)
+static uint32_t ldg_math_phys_clk_raise(ldg_math_phys_ctx_t *ctx, const ldg_uint128_t *stamp)
 {
     uint32_t ret = 0;
     uint32_t ord = 0;
-    ret = ldg_arith_uint128_cmp(stamp, &ctx->clock, &ord);
+    ret = ldg_arith_uint128_cmp(stamp, &ctx->clk, &ord);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (ord == LDG_ARITH_ORD_GT) { ctx->clock = *stamp; }
+    if (ord == LDG_ARITH_ORD_GT) { ctx->clk = *stamp; }
 
     return LDG_ERR_AOK;
 }
@@ -12548,7 +12551,7 @@ uint32_t ldg_math_phys_compute_commit(ldg_math_phys_ctx_t *ctx, uint32_t region,
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     if (hdr->snapshot_cunt > 0) { stamp = ldg_math_phys_em_stamp_get(region_ptr)[(hdr->snapshot_hd + hdr->snapshot_depth - 1) % hdr->snapshot_depth]; }
-    else { stamp = ctx->clock; }
+    else { stamp = ctx->clk; }
 
     tick_val.limb[0] = tick_cunt;
     err = ldg_arith_uint128_mul(&ctx->conf.tick_budget, &tick_val, &span);
@@ -12559,16 +12562,16 @@ uint32_t ldg_math_phys_compute_commit(ldg_math_phys_ctx_t *ctx, uint32_t region,
 
     slot = hdr->snapshot_hd;
     snapshot = ldg_math_phys_em_snapshot_get(region_ptr, slot);
-    ldg_math_phys_buff_copy(snapshot, ldg_math_phys_em_electric_get(region_ptr), 3 * hdr->cell_cunt);
+    ldg_math_phys_buff_cpy(snapshot, ldg_math_phys_em_electric_get(region_ptr), 3 * hdr->cell_cunt);
     ldg_math_phys_buff_mean(snapshot + 3 * hdr->cell_cunt, ldg_math_phys_em_hold_get(region_ptr), ldg_math_phys_em_magnetic_get(region_ptr), 3 * hdr->cell_cunt);
     hdr->hold_tick = hdr->tick_cuntr;
     ldg_math_phys_em_stamp_get(region_ptr)[slot] = stamp;
-    err = ldg_math_phys_clock_raise(ctx, &stamp);
+    err = ldg_math_phys_clk_raise(ctx, &stamp);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     if (hdr->snapshot_cunt < hdr->snapshot_depth) { hdr->snapshot_cunt++; }
 
-    LDG_ST_RELEASE(hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
+    ldg_atomic_uint64_st_set(&hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
     return LDG_ERR_AOK;
 }
 
@@ -12607,7 +12610,7 @@ uint32_t ldg_math_phys_acoustic_compute_commit(ldg_math_phys_ctx_t *ctx, uint32_
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     if (hdr->snapshot_cunt > 0) { stamp = ldg_math_phys_acoustic_stamp_get(region_ptr)[(hdr->snapshot_hd + hdr->snapshot_depth - 1) % hdr->snapshot_depth]; }
-    else { stamp = ctx->clock; }
+    else { stamp = ctx->clk; }
 
     tick_val.limb[0] = tick_cunt;
     err = ldg_arith_uint128_mul(&ctx->conf.tick_budget, &tick_val, &span);
@@ -12618,14 +12621,14 @@ uint32_t ldg_math_phys_acoustic_compute_commit(ldg_math_phys_ctx_t *ctx, uint32_
 
     slot = hdr->snapshot_hd;
     snapshot = ldg_math_phys_acoustic_snapshot_get(region_ptr, slot);
-    ldg_math_phys_buff_copy(snapshot, ldg_math_phys_acoustic_pressure_get(region_ptr), hdr->cell_cunt);
+    ldg_math_phys_buff_cpy(snapshot, ldg_math_phys_acoustic_pressure_get(region_ptr), hdr->cell_cunt);
     ldg_math_phys_buff_mean(snapshot + hdr->cell_cunt, ldg_math_phys_acoustic_hold_get(region_ptr), ldg_math_phys_acoustic_velocity_get(region_ptr), 3 * hdr->cell_cunt);
     ldg_math_phys_acoustic_stamp_get(region_ptr)[slot] = stamp;
-    err = ldg_math_phys_clock_raise(ctx, &stamp);
+    err = ldg_math_phys_clk_raise(ctx, &stamp);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     if (hdr->snapshot_cunt < hdr->snapshot_depth) { hdr->snapshot_cunt++; }
 
-    LDG_ST_RELEASE(hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
+    ldg_atomic_uint64_st_set(&hdr->snapshot_hd, (slot + 1) % hdr->snapshot_depth);
     return LDG_ERR_AOK;
 }

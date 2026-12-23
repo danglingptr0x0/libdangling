@@ -9,14 +9,13 @@
 #include <dangling/fmt/svg.h>
 
 #define LDG_TERM_RENDER_POOL_MAX (128ULL * LDG_MIB)
-#define LDG_TERM_RENDER_GLYPH_FIRST 0x20U
-#define LDG_TERM_RENDER_GLYPH_CUNT 95U
+#define LDG_TERM_RENDER_GLYPH_CUNT 256U
 #define LDG_TERM_RENDER_GLYPH_COL_CUNT 8U
-#define LDG_TERM_RENDER_GLYPH_ROW_CUNT 16U
+#define LDG_TERM_RENDER_GLYPH_ROW_CUNT 8U
 #define LDG_TERM_RENDER_SAMPLE_COL_DEFAULT 8U
-#define LDG_TERM_RENDER_SAMPLE_ROW_DEFAULT 16U
+#define LDG_TERM_RENDER_SAMPLE_ROW_DEFAULT 8U
 #define LDG_TERM_RENDER_CELL_ASPECT_NUM_DEFAULT 1U
-#define LDG_TERM_RENDER_CELL_ASPECT_DEN_DEFAULT 2U
+#define LDG_TERM_RENDER_CELL_ASPECT_DENOMINATOR_DEFAULT 2U
 #define LDG_TERM_RENDER_VERT_MAX_DEFAULT 4096U
 #define LDG_TERM_RENDER_CANDIDATE_CUNT 8U
 #define LDG_TERM_RENDER_RAMP_MAX 32U
@@ -40,6 +39,12 @@
 #define LDG_TERM_RENDER_CROSS_MAX_DEFAULT 1024U
 #define LDG_TERM_RENDER_GRAD_STOP_MAX 16U
 #define LDG_TERM_RENDER_AFFINE2_CUNT 6U
+#define LDG_TERM_RENDER_QUATERNION_CUNT 4U
+#define LDG_TERM_RENDER_VIEW_MAX 2U
+#define LDG_TERM_RENDER_VIEW_CUNT_DEFAULT 1U
+#define LDG_TERM_RENDER_VIEW_FIRST 0U
+#define LDG_TERM_RENDER_VIEW_LHS 0U
+#define LDG_TERM_RENDER_VIEW_RHS 1U
 
 typedef int32_t ldg_term_render_fixed_t;
 typedef uint32_t ldg_term_render_angle_t;
@@ -131,6 +136,26 @@ typedef struct ldg_term_render_light
     ldg_term_render_color_t diffuse;
 } ldg_term_render_light_t;
 
+typedef struct ldg_term_render_pose
+{
+    ldg_term_render_fixed_t pos[LDG_TERM_RENDER_AXIS_CUNT];
+    ldg_term_render_fixed_t orient[LDG_TERM_RENDER_QUATERNION_CUNT];
+} ldg_term_render_pose_t;
+
+typedef struct ldg_term_render_view
+{
+    uint8_t *sample_color;
+    uint8_t *sample_prev;
+    uint32_t *sample_depth;
+    ldg_term_cell_t *cell;
+    ldg_term_cell_t *txt_cell;
+    uint8_t *txt_mask;
+    uint8_t *txt_prev;
+    uint8_t *cell_ready;
+    ldg_term_render_mat4_t view_proj;
+    ldg_term_render_mat4_t transform;
+} ldg_term_render_view_t;
+
 typedef struct ldg_term_render_conf
 {
     uint32_t col_cunt;
@@ -138,12 +163,13 @@ typedef struct ldg_term_render_conf
     uint32_t sample_col_cunt;
     uint32_t sample_row_cunt;
     uint32_t cell_aspect_num;
-    uint32_t cell_aspect_den;
+    uint32_t cell_aspect_denominator;
     uint32_t vert_max;
     uint32_t cross_max;
     uint32_t fit_gain_min;
     uint32_t fit_hold;
     uint32_t fit_contrast_min;
+    uint32_t view_cunt;
     uint8_t fg_only;
     uint8_t bg[LDG_TERM_RGB_CUNT];
 } ldg_term_render_conf_t;
@@ -158,14 +184,7 @@ typedef struct ldg_term_render_clip_vert
 typedef struct ldg_term_render
 {
     ldg_mem_pool_t *pool;
-    uint8_t *sample_color;
-    uint8_t *sample_prev;
-    uint32_t *sample_depth;
-    ldg_term_cell_t *cell;
-    ldg_term_cell_t *text_cell;
-    uint8_t *text_mask;
-    uint8_t *text_prev;
-    uint8_t *cell_ready;
+    ldg_term_render_view_t view[LDG_TERM_RENDER_VIEW_MAX];
     uint8_t *glyph_mask;
     uint16_t *glyph_coverage;
     uint8_t *glyph_by_coverage;
@@ -183,25 +202,28 @@ typedef struct ldg_term_render
     uint32_t width;
     uint32_t height;
     uint32_t cell_aspect_num;
-    uint32_t cell_aspect_den;
+    uint32_t cell_aspect_denominator;
     uint32_t vert_max;
     uint32_t cross_max;
     uint32_t fit_gain_min;
     uint32_t fit_hold;
     uint32_t fit_contrast_min;
     uint32_t ramp_cunt;
+    uint32_t view_cunt;
+    uint32_t view_low;
+    uint32_t view_high;
     ldg_term_rect_t clip;
     uint32_t scroll_col;
     uint32_t scroll_row;
-    uint32_t clip_x_lo;
-    uint32_t clip_y_lo;
-    uint32_t clip_x_hi;
-    uint32_t clip_y_hi;
+    uint32_t clip_x_low;
+    uint32_t clip_y_low;
+    uint32_t clip_x_high;
+    uint32_t clip_y_high;
     uint8_t depth_test;
     uint8_t light_en;
     uint8_t fg_only;
     uint8_t bg[LDG_TERM_RGB_CUNT];
-    uint8_t pudding[6];
+    uint8_t pudding[2];
 } ldg_term_render_t;
 
 LDG_EXPORT extern const uint8_t LDG_TERM_RENDER_GLYPH_MASK[LDG_TERM_RENDER_GLYPH_CUNT][LDG_TERM_RENDER_GLYPH_ROW_CUNT];
@@ -224,7 +246,7 @@ LDG_EXPORT uint32_t ldg_term_render_point_draw(ldg_term_render_t *render, const 
 LDG_EXPORT uint32_t ldg_term_render_ln_draw(ldg_term_render_t *render, const ldg_term_render_vert2_t *lhs, const ldg_term_render_vert2_t *rhs);
 LDG_EXPORT uint32_t ldg_term_render_tri_draw(ldg_term_render_t *render, const ldg_term_render_vert2_t *vert_a, const ldg_term_render_vert2_t *vert_b, const ldg_term_render_vert2_t *vert_c);
 LDG_EXPORT uint32_t ldg_term_render_rect_fill(ldg_term_render_t *render, const ldg_term_render_fixed_t *pos, const ldg_term_render_fixed_t *extent, const ldg_term_render_color_t *color);
-LDG_EXPORT uint32_t ldg_term_render_text_draw(ldg_term_render_t *render, uint32_t col, uint32_t row, const char *text, uint64_t len, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg);
+LDG_EXPORT uint32_t ldg_term_render_txt_draw(ldg_term_render_t *render, uint32_t col, uint32_t row, const char *txt, uint64_t len, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg);
 LDG_EXPORT uint32_t ldg_term_render_poly_fill(ldg_term_render_t *render, const ldg_term_render_fixed_t *pt, const uint32_t *contour_len, uint32_t contour_cunt, uint32_t rule, const ldg_term_render_affine2_t *xf, const ldg_term_render_paint_t *paint);
 LDG_EXPORT uint32_t ldg_term_render_svg_draw(ldg_term_render_t *render, const ldg_fmt_svg_t *svg, const ldg_term_render_fixed_t *pos, const ldg_term_render_fixed_t *extent, uint32_t bright);
 LDG_EXPORT uint32_t ldg_term_render_frame_draw(ldg_term_render_t *render, const char *title, uint64_t len, const ldg_term_render_frame_style_t *style);
@@ -235,6 +257,8 @@ LDG_EXPORT uint32_t ldg_term_render_mesh_draw(ldg_term_render_t *render, const l
 LDG_EXPORT uint32_t ldg_term_render_resolve(ldg_term_render_t *render);
 LDG_EXPORT uint32_t ldg_term_render_cell_get(const ldg_term_render_t *render, uint32_t col, uint32_t row, ldg_term_cell_t *out);
 LDG_EXPORT uint32_t ldg_term_render_cell_arr_get(const ldg_term_render_t *render, const ldg_term_cell_t **out, uint64_t *out_cunt);
+LDG_EXPORT uint32_t ldg_term_render_view_transform_set(ldg_term_render_t *render, uint32_t view, const ldg_term_render_mat4_t *view_proj);
+LDG_EXPORT uint32_t ldg_term_render_view_cell_arr_get(const ldg_term_render_t *render, uint32_t view, const ldg_term_cell_t **out, uint64_t *out_cunt);
 LDG_EXPORT uint32_t ldg_term_render_place(const ldg_term_render_t *render, ldg_term_t *term, uint32_t col, uint32_t row);
 LDG_EXPORT uint32_t ldg_term_render_aspect_get(const ldg_term_render_t *render, ldg_term_render_fixed_t *out);
 
@@ -252,6 +276,8 @@ LDG_EXPORT uint32_t ldg_term_render_mat4_rotation_x_set(ldg_term_render_angle_t 
 LDG_EXPORT uint32_t ldg_term_render_mat4_rotation_y_set(ldg_term_render_angle_t angle, ldg_term_render_mat4_t *out);
 LDG_EXPORT uint32_t ldg_term_render_mat4_rotation_z_set(ldg_term_render_angle_t angle, ldg_term_render_mat4_t *out);
 LDG_EXPORT uint32_t ldg_term_render_mat4_perspective_set(ldg_term_render_angle_t fov_y, ldg_term_render_fixed_t aspect, ldg_term_render_fixed_t near, ldg_term_render_fixed_t far, ldg_term_render_mat4_t *out);
+LDG_EXPORT uint32_t ldg_term_render_mat4_frustum_set(ldg_term_render_angle_t lhs, ldg_term_render_angle_t rhs, ldg_term_render_angle_t up, ldg_term_render_angle_t down, ldg_term_render_fixed_t near, ldg_term_render_fixed_t far, ldg_term_render_mat4_t *out);
+LDG_EXPORT uint32_t ldg_term_render_mat4_view_set(const ldg_term_render_pose_t *hd, const ldg_term_render_pose_t *eye, ldg_term_render_mat4_t *out);
 LDG_EXPORT uint32_t ldg_term_render_mat4_cam_set(const ldg_term_render_fixed_t *eye, const ldg_term_render_fixed_t *tgt, const ldg_term_render_fixed_t *up, ldg_term_render_mat4_t *out);
 
 #endif

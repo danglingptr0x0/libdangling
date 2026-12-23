@@ -4,6 +4,8 @@
 %define FRAME_ARG 8
 %define FRAME_RET 72
 %define FRAME_FP_RET 80
+%define FRAME_ARG_CUNT 88
+%define ARG_MAX 8
 %define STACK_SIZE 0x50
 %define STACK_ARG 0x20
 %define UNWIND_REV 1
@@ -26,6 +28,9 @@ ldg_call_frame_run_body:
     mov rax, [rbx + FRAME_ADDR]
     test rax, rax
     jz .invalid
+    mov r10d, [rbx + FRAME_ARG_CUNT]
+    cmp r10d, ARG_MAX
+    ja .invalid
     mov r10, [rbx + FRAME_ARG + 32]
     mov [rsp + STACK_ARG], r10
     mov r10, [rbx + FRAME_ARG + 40]

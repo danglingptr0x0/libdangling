@@ -26,7 +26,7 @@ static void lu_substitute_run(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *
     const ldg_math_complex_t *entry = 0x0;
     ldg_math_complex_t inv = LDG_STRUCT_ZERO_INIT;
     ldg_math_complex_t held = LDG_STRUCT_ZERO_INIT;
-    double denom = 0.0;
+    double denominator = 0.0;
     uint64_t col = 0;
     uint64_t row = 0;
     uint64_t back = 0;
@@ -42,9 +42,9 @@ static void lu_substitute_run(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *
     {
         col = ctx->dim - 1 - back;
         entry = &ctx->factor[col * ctx->dim + col];
-        denom = entry->re * entry->re + entry->im * entry->im;
-        inv.re = entry->re / denom;
-        inv.im = (0.0 - entry->im) / denom;
+        denominator = entry->re * entry->re + entry->im * entry->im;
+        inv.re = entry->re / denominator;
+        inv.im = (0.0 - entry->im) / denominator;
         held = vec[col * stride];
         vec[col * stride].re = held.re * inv.re - held.im * inv.im;
         vec[col * stride].im = held.re * inv.im + held.im * inv.re;
@@ -144,7 +144,7 @@ LDG_EXPORT uint32_t ldg_math_lu_factor_compute(ldg_math_lu_ctx_t *ctx, const ldg
     ldg_math_complex_t held = LDG_STRUCT_ZERO_INIT;
     double best_val = 0.0;
     double cand_val = 0.0;
-    double denom = 0.0;
+    double denominator = 0.0;
     uint64_t step = 0;
     uint64_t row = 0;
     uint64_t col = 0;
@@ -185,9 +185,9 @@ LDG_EXPORT uint32_t ldg_math_lu_factor_compute(ldg_math_lu_ctx_t *ctx, const ldg
         }
 
         pivot_row = &ctx->factor[step * ctx->dim];
-        denom = pivot_row[step].re * pivot_row[step].re + pivot_row[step].im * pivot_row[step].im;
-        inv.re = pivot_row[step].re / denom;
-        inv.im = (0.0 - pivot_row[step].im) / denom;
+        denominator = pivot_row[step].re * pivot_row[step].re + pivot_row[step].im * pivot_row[step].im;
+        inv.re = pivot_row[step].re / denominator;
+        inv.im = (0.0 - pivot_row[step].im) / denominator;
         for (row = step + 1; row < ctx->dim; row++)
         {
             work_row = &ctx->factor[row * ctx->dim];
@@ -244,9 +244,9 @@ LDG_EXPORT uint32_t ldg_math_lu_invert_compute(const ldg_math_lu_ctx_t *ctx, ldg
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_lu_det_get(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *out)
+LDG_EXPORT uint32_t ldg_math_lu_determinant_get(const ldg_math_lu_ctx_t *ctx, ldg_math_complex_t *out)
 {
-    ldg_math_complex_t prod = LDG_STRUCT_ZERO_INIT;
+    ldg_math_complex_t product = LDG_STRUCT_ZERO_INIT;
     ldg_math_complex_t held = LDG_STRUCT_ZERO_INIT;
     uint64_t step = 0;
     if (LDG_UNLIKELY(!ctx || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -255,19 +255,19 @@ LDG_EXPORT uint32_t ldg_math_lu_det_get(const ldg_math_lu_ctx_t *ctx, ldg_math_c
     out->im = 0.0;
     if (LDG_UNLIKELY(ctx->ready != LDG_TRUTH_TRUE)) { return LDG_ERR_MATH_STATE; }
 
-    prod.re = 1.0;
+    product.re = 1.0;
     for (step = 0; step < ctx->dim; step++)
     {
-        held = prod;
-        prod.re = held.re * ctx->factor[step * ctx->dim + step].re - held.im * ctx->factor[step * ctx->dim + step].im;
-        prod.im = held.re * ctx->factor[step * ctx->dim + step].im + held.im * ctx->factor[step * ctx->dim + step].re;
+        held = product;
+        product.re = held.re * ctx->factor[step * ctx->dim + step].re - held.im * ctx->factor[step * ctx->dim + step].im;
+        product.im = held.re * ctx->factor[step * ctx->dim + step].im + held.im * ctx->factor[step * ctx->dim + step].re;
     }
     if (ctx->swap_cunt % 2 == 1)
     {
-        prod.re = 0.0 - prod.re;
-        prod.im = 0.0 - prod.im;
+        product.re = 0.0 - product.re;
+        product.im = 0.0 - product.im;
     }
 
-    *out = prod;
+    *out = product;
     return LDG_ERR_AOK;
 }

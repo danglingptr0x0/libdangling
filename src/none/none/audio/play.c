@@ -32,7 +32,7 @@
 #define LDG_AUDIO_WAV_RATE_MAX 384000
 #define LDG_AUDIO_WAV_TAG_SIZE 4
 #define LDG_AUDIO_WAV_BODY_OFF 12
-#define LDG_AUDIO_WAV_PAD_MASK 1
+#define LDG_AUDIO_WAV_PUDDING_MASK 1
 #define LDG_AUDIO_WAV_CHANNEL_OFF 2
 #define LDG_AUDIO_WAV_RATE_OFF 4
 #define LDG_AUDIO_WAV_DEPTH_OFF 14
@@ -252,7 +252,7 @@ static uint32_t wav_track_parse(const char *path, ldg_audio_play_track_t *track)
             break;
         }
 
-        off = off + chunk_size + (chunk_size & LDG_AUDIO_WAV_PAD_MASK);
+        off = off + chunk_size + (chunk_size & LDG_AUDIO_WAV_PUDDING_MASK);
     }
 
     ldg_io_file_close(file);
@@ -310,7 +310,7 @@ static uint32_t wav_mem_parse(const ldg_byte_t *raw, uint64_t size, ldg_audio_pl
             break;
         }
 
-        off = off + LDG_AUDIO_WAV_CHUNK_HDR + chunk_size + (chunk_size & LDG_AUDIO_WAV_PAD_MASK);
+        off = off + LDG_AUDIO_WAV_CHUNK_HDR + chunk_size + (chunk_size & LDG_AUDIO_WAV_PUDDING_MASK);
     }
 
     if (LDG_UNLIKELY(fmt_seen != LDG_TRUTH_TRUE || track->data_size == 0)) { return LDG_ERR_IO_FMT; }
@@ -818,7 +818,7 @@ uint32_t ldg_audio_play_start(ldg_audio_play_t *play, ldg_audio_dev_t *dev)
         play->dev = 0x0;
         play->state = LDG_AUDIO_PLAY_STATE_IDLE;
 
-        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close(dev) != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAILABLE; }
+        if (LDG_UNLIKELY(ldg_audio_sink_pcm_close(dev) != LDG_ERR_AOK)) { return LDG_ERR_AUDIO_NOT_AVAIL; }
 
         return ret;
     }

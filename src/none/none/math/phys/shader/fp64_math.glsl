@@ -3,8 +3,8 @@
 
 double ldg_exp(double x)
 {
-    const double LN2_HI = 6.93147180369123816490e-01;
-    const double LN2_LO = 1.90821492927058770002e-10;
+    const double LN2_HIGH = 6.93147180369123816490e-01;
+    const double LN2_LOW = 1.90821492927058770002e-10;
     const double INV_LN2 = 1.44269504088896338700e+00;
     const double P1 = 1.66666666666666019037e-01;
     const double P2 = -2.77777777770155933842e-03;
@@ -23,7 +23,7 @@ double ldg_exp(double x)
 
     kf = floor(x * INV_LN2 + 0.5lf);
     k = int(kf);
-    r = (x - kf * LN2_HI) - kf * LN2_LO;
+    r = (x - kf * LN2_HIGH) - kf * LN2_LOW;
     r2 = r * r;
     c = r - r2 * (P1 + r2 * (P2 + r2 * (P3 + r2 * (P4 + r2 * P5))));
     expr = 1.0lf - ((r * c) / (c - 2.0lf) - r);
@@ -32,8 +32,8 @@ double ldg_exp(double x)
 
 double ldg_log(double x)
 {
-    const double LN2_HI = 6.93147180369123816490e-01;
-    const double LN2_LO = 1.90821492927058770002e-10;
+    const double LN2_HIGH = 6.93147180369123816490e-01;
+    const double LN2_LOW = 1.90821492927058770002e-10;
     const double SQRT2_HALF = 7.07106781186547524401e-01;
     const double Lg1 = 6.666666666666735130e-01;
     const double Lg2 = 3.999999999940941908e-01;
@@ -67,7 +67,7 @@ double ldg_log(double x)
     t1 = w * (Lg2 + w * (Lg4 + w * Lg6));
     t2 = z * (Lg1 + w * (Lg3 + w * (Lg5 + w * Lg7)));
     region = t2 + t1;
-    return double(k) * LN2_HI - ((s * (ff - region) - double(k) * LN2_LO) - ff);
+    return double(k) * LN2_HIGH - ((s * (ff - region) - double(k) * LN2_LOW) - ff);
 }
 
 #endif

@@ -11,17 +11,18 @@
 
 #define TABLE_MAGIC UINT64_C(0x454c42415447444c)
 #define TABLE_LOCK_MAGIC UINT64_C(0x4b434f4c5447444c)
-#define TABLE_FORMAT_REV 1U
+#define TABLE_FMT_REV 1U
 #define TABLE_SCHEMA_REV_DEFAULT 1U
 #define TABLE_LOCK_SUFFIX ".ldg-lock"
 #define TABLE_TEMP_SUFFIX ".ldg-new"
 #define TABLE_XFER_MAX (64U * LDG_KIB)
 #define TABLE_ID_SLOT_BITS (sizeof(uint32_t) * LDG_BYTE_BITS)
+#define TABLE_HDR_POS 0U
 
 typedef struct table_hdr
 {
     uint64_t magic;
-    uint32_t format_rev;
+    uint32_t fmt_rev;
     uint32_t schema_rev;
     uint32_t rec_size;
     uint32_t rec_cap;
@@ -54,7 +55,8 @@ struct ldg_store_table
     char temp[LDG_IO_PATH_MAX];
     uint8_t dirty;
     uint8_t uncertain;
-    uint8_t pudding[6];
+    uint8_t crc_hw;
+    uint8_t pudding[5];
 };
 
 static uint64_t table_mask_size_get(uint32_t slots)
@@ -156,7 +158,7 @@ static uint32_t table_lock_open(ldg_store_table_t *table, const char *path)
     return ldg_mem_cpy(table->temp + len, TABLE_TEMP_SUFFIX, sizeof(TABLE_TEMP_SUFFIX));
 }
 
-static uint32_t table_disk_xfer(ldg_io_file_t *file, uint8_t *data, uint64_t len, uint8_t wr, uint32_t *crc)
+static uint32_t table_disk_xfer(const ldg_store_table_t *table, ldg_io_file_t *file, uint8_t *data, uint64_t len, uint8_t wr, uint32_t *crc)
 {
     uint32_t res = 0;
 
@@ -167,8 +169,7 @@ static uint32_t table_disk_xfer(ldg_io_file_t *file, uint8_t *data, uint64_t len
 
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    *crc = ldg_store_disk_crc(*crc, data, len);
-    return LDG_ERR_AOK;
+    return ldg_store_disk_crc_get(table->crc_hw, *crc, data, len, crc);
 }
 
 static uint32_t table_sparse_xfer(ldg_store_table_t *table, uint32_t begin, uint32_t end, uint8_t pack)
@@ -201,7 +202,7 @@ static uint32_t table_payload_xfer(ldg_store_table_t *table, ldg_io_file_t *file
     uint32_t live = 0;
     uint32_t res = 0;
 
-    if (table->live == table->extent) { return table_disk_xfer(file, table->rec, (uint64_t)table->live * table->rec_size, wr, crc); }
+    if (table->live == table->extent) { return table_disk_xfer(table, file, table->rec, (uint64_t)table->live * table->rec_size, wr, crc); }
 
     slots = (uint32_t)(TABLE_XFER_MAX / table->rec_size);
     if (!slots) { slots = 1; }
@@ -226,7 +227,7 @@ static uint32_t table_payload_xfer(ldg_store_table_t *table, ldg_io_file_t *file
                 }
             }
 
-            res = table_disk_xfer(file, data, (uint64_t)live * table->rec_size, wr, crc);
+            res = table_disk_xfer(table, file, data, (uint64_t)live * table->rec_size, wr, crc);
             if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
             if (!wr && live != end - begin)
@@ -261,15 +262,15 @@ static uint32_t table_slot_restore(ldg_store_table_t *table)
     return LDG_ERR_AOK;
 }
 
-static uint32_t table_image_xfer(ldg_store_table_t *table, ldg_io_file_t *file, uint8_t wr, uint32_t *crc)
+static uint32_t table_img_xfer(ldg_store_table_t *table, ldg_io_file_t *file, uint8_t wr, uint32_t *crc)
 {
     uint32_t res = 0;
 
     *crc = 0;
-    res = table_disk_xfer(file, (uint8_t *)table->generation, (uint64_t)table->extent * sizeof(*table->generation), wr, crc);
+    res = table_disk_xfer(table, file, (uint8_t *)table->generation, (uint64_t)table->extent * sizeof(*table->generation), wr, crc);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    res = table_disk_xfer(file, table->occupied, table_mask_size_get(table->extent), wr, crc);
+    res = table_disk_xfer(table, file, table->occupied, table_mask_size_get(table->extent), wr, crc);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     if (!wr)
@@ -281,7 +282,7 @@ static uint32_t table_image_xfer(ldg_store_table_t *table, ldg_io_file_t *file, 
     return table_payload_xfer(table, file, wr, crc);
 }
 
-static uint32_t table_image_rd(ldg_store_table_t *table, ldg_io_file_t *file)
+static uint32_t table_img_rd(ldg_store_table_t *table, ldg_io_file_t *file)
 {
     table_hdr_t hdr = LDG_STRUCT_ZERO_INIT;
     ldg_io_info_t info = LDG_STRUCT_ZERO_INIT;
@@ -291,9 +292,12 @@ static uint32_t table_image_rd(ldg_store_table_t *table, ldg_io_file_t *file)
     res = ldg_store_disk_rd(file, &hdr, sizeof(hdr));
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    if (LDG_UNLIKELY(hdr.magic != TABLE_MAGIC || hdr.hdr_crc != ldg_store_disk_crc(0, &hdr, offsetof(table_hdr_t, hdr_crc)))) { return LDG_ERR_IO_FMT; }
+    res = ldg_store_disk_crc_get(table->crc_hw, LDG_STORE_DISK_CRC_SEED, &hdr, offsetof(table_hdr_t, hdr_crc), &crc);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    if (LDG_UNLIKELY(hdr.format_rev != TABLE_FORMAT_REV)) { return LDG_ERR_UNSUPPORTED; }
+    if (LDG_UNLIKELY(hdr.magic != TABLE_MAGIC || hdr.hdr_crc != crc)) { return LDG_ERR_IO_FMT; }
+
+    if (LDG_UNLIKELY(hdr.fmt_rev != TABLE_FMT_REV)) { return LDG_ERR_UNSUPPORTED; }
 
     if (LDG_UNLIKELY(hdr.schema_rev != table->schema_rev || hdr.rec_size != table->rec_size || hdr.rec_cap != table->rec_cap)) { return LDG_ERR_INVALID; }
 
@@ -311,7 +315,7 @@ static uint32_t table_image_rd(ldg_store_table_t *table, ldg_io_file_t *file)
     table->extent = hdr.extent;
     table->live = hdr.live;
     table->snapshot_generation = hdr.generation;
-    res = table_image_xfer(table, file, LDG_TRUTH_FALSE, &crc);
+    res = table_img_xfer(table, file, LDG_TRUTH_FALSE, &crc);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     if (LDG_UNLIKELY(crc != hdr.body_crc)) { return LDG_ERR_IO_FMT; }
@@ -319,13 +323,13 @@ static uint32_t table_image_rd(ldg_store_table_t *table, ldg_io_file_t *file)
     return LDG_ERR_AOK;
 }
 
-static uint32_t table_image_wr(ldg_store_table_t *table, ldg_io_file_t *file)
+static uint32_t table_img_wr(ldg_store_table_t *table, ldg_io_file_t *file)
 {
     table_hdr_t hdr = LDG_STRUCT_ZERO_INIT;
     uint32_t res = 0;
 
     hdr.magic = TABLE_MAGIC;
-    hdr.format_rev = TABLE_FORMAT_REV;
+    hdr.fmt_rev = TABLE_FMT_REV;
     hdr.schema_rev = table->schema_rev;
     hdr.rec_size = table->rec_size;
     hdr.rec_cap = table->rec_cap;
@@ -338,11 +342,13 @@ static uint32_t table_image_wr(ldg_store_table_t *table, ldg_io_file_t *file)
     res = ldg_io_file_seek(file, sizeof(hdr), LDG_IO_SEEK_START);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    res = table_image_xfer(table, file, LDG_TRUTH_TRUE, &hdr.body_crc);
+    res = table_img_xfer(table, file, LDG_TRUTH_TRUE, &hdr.body_crc);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    hdr.hdr_crc = ldg_store_disk_crc(0, &hdr, offsetof(table_hdr_t, hdr_crc));
-    res = ldg_io_file_seek(file, 0, LDG_IO_SEEK_START);
+    res = ldg_store_disk_crc_get(table->crc_hw, LDG_STORE_DISK_CRC_SEED, &hdr, offsetof(table_hdr_t, hdr_crc), &hdr.hdr_crc);
+    if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
+
+    res = ldg_io_file_seek(file, TABLE_HDR_POS, LDG_IO_SEEK_START);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     res = ldg_store_disk_wr(file, &hdr, sizeof(hdr));
@@ -369,7 +375,7 @@ uint32_t ldg_store_table_ckpt(ldg_store_table_t *table)
     res = ldg_store_disk_open(table->temp, LDG_IO_WR_ONLY | LDG_IO_CREATE | LDG_IO_EXCLUSIVE, &file);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    ret = table_image_wr(table, &file);
+    ret = table_img_wr(table, &file);
     res = ldg_store_disk_close(&file);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
@@ -394,7 +400,7 @@ uint32_t ldg_store_table_sync(ldg_store_table_t *table)
     return ldg_store_table_ckpt(table);
 }
 
-static uint32_t table_image_open(ldg_store_table_t *table)
+static uint32_t table_img_open(ldg_store_table_t *table)
 {
     ldg_io_file_t file = LDG_STRUCT_ZERO_INIT;
     ldg_io_info_t info = LDG_STRUCT_ZERO_INIT;
@@ -417,7 +423,7 @@ static uint32_t table_image_open(ldg_store_table_t *table)
     {
         if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-        ret = table_image_rd(table, &file);
+        ret = table_img_rd(table, &file);
         res = ldg_store_disk_close(&file);
         if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
@@ -457,6 +463,7 @@ uint32_t ldg_store_table_create(ldg_mem_pool_t *pool, const ldg_store_table_conf
     uint32_t res = 0;
     uint32_t ret = 0;
     uint8_t var = 0;
+    uint8_t crc_hw = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -465,6 +472,9 @@ uint32_t ldg_store_table_create(ldg_mem_pool_t *pool, const ldg_store_table_conf
 
     ret = ldg_store_table_pool_size_get(conf, &size);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    crc_hw = ldg_store_disk_crc_hw_is();
+    if (LDG_UNLIKELY(crc_hw != LDG_TRUTH_TRUE && crc_hw != LDG_TRUTH_FALSE)) { return crc_hw; }
 
     var = ldg_mem_pool_var_is(pool);
     if (LDG_UNLIKELY(var == LDG_TRUTH_FALSE)) { return LDG_ERR_MEM_POOL_INVALID; }
@@ -483,9 +493,10 @@ uint32_t ldg_store_table_create(ldg_mem_pool_t *pool, const ldg_store_table_conf
     table->rec_size = conf->rec_size;
     table->rec_cap = conf->rec_cap;
     table->schema_rev = conf->schema_rev;
+    table->crc_hw = crc_hw;
     table->lock.handle = LDG_IO_FILE_HANDLE_NONE;
     ret = table_lock_open(table, conf->path);
-    if (ret == LDG_ERR_AOK) { ret = table_image_open(table); }
+    if (ret == LDG_ERR_AOK) { ret = table_img_open(table); }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {

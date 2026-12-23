@@ -3,10 +3,11 @@ section .text
 %define LDG_ARITH_ORD_LT 0
 %define LDG_ARITH_ORD_EQ 1
 %define LDG_ARITH_ORD_GT 2
+%define MXCSR_ROUNDING_MASK 0x6000
 
-global ldg_arith_uint128_add
+FUNC_GLOBAL ldg_arith_uint128_add
 ldg_arith_uint128_add:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -17,12 +18,12 @@ ldg_arith_uint128_add:
     add rax, [r11]
     mov rcx, [r10+8]
     adc rcx, [r11+8]
-    jc .ovf
+    jc .overflow
     mov [r9], rax
     mov [r9+8], rcx
     xor eax, eax
     ret
-.ovf:
+.overflow:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -31,10 +32,11 @@ ldg_arith_uint128_add:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_sub
+FUNC_GLOBAL ldg_arith_uint128_sub
 ldg_arith_uint128_sub:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -45,12 +47,12 @@ ldg_arith_uint128_sub:
     sub rax, [r11]
     mov rcx, [r10+8]
     sbb rcx, [r11+8]
-    jc .ovf
+    jc .overflow
     mov [r9], rax
     mov [r9+8], rcx
     xor eax, eax
     ret
-.ovf:
+.overflow:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -59,10 +61,11 @@ ldg_arith_uint128_sub:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_mul
+FUNC_GLOBAL ldg_arith_uint128_mul
 ldg_arith_uint128_mul:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -70,7 +73,9 @@ ldg_arith_uint128_mul:
     test r11, r11
     jz .null
     push rbx
+..@ldg_arith_uint128_mul_pushed_rbx:
     push r12
+..@ldg_arith_uint128_mul_pushed_r12:
     xor ecx, ecx
     xor r8d, r8d
     xor ebx, ebx
@@ -97,28 +102,30 @@ ldg_arith_uint128_mul:
     adc r12, rdx
     mov rax, rbx
     or rax, r12
-    jnz .ovf
+    jnz .overflow
     mov [r9], rcx
     mov [r9+8], r8
-    pop r12
-    pop rbx
     xor eax, eax
-    ret
-.ovf:
     pop r12
     pop rbx
+    ret
+.overflow:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
     mov eax, LDG_ERR_OVERFLOW
+    pop r12
+    pop rbx
     ret
+..@ldg_arith_uint128_mul_end:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_div
+FUNC_GLOBAL ldg_arith_uint128_div
 ldg_arith_uint128_div:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -127,11 +134,15 @@ ldg_arith_uint128_div:
     jz .null
     mov rax, [r11]
     or rax, [r11+8]
-    jz .divzero
+    jz .div_zero
     push rbx
+..@ldg_arith_uint128_div_pushed_rbx:
     push r12
+..@ldg_arith_uint128_div_pushed_r12:
     push r13
+..@ldg_arith_uint128_div_pushed_r13:
     push r14
+..@ldg_arith_uint128_div_pushed_r14:
     mov rax, [r10]
     mov rcx, [r10+8]
     xor edx, edx
@@ -158,13 +169,14 @@ ldg_arith_uint128_div:
     jnz .loop
     mov [r9], rax
     mov [r9+8], rcx
+    xor eax, eax
     pop r14
     pop r13
     pop r12
     pop rbx
-    xor eax, eax
     ret
-.divzero:
+..@ldg_arith_uint128_div_end:
+.div_zero:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -173,10 +185,11 @@ ldg_arith_uint128_div:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_add
+FUNC_GLOBAL ldg_arith_uint256_add
 ldg_arith_uint256_add:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -191,14 +204,14 @@ ldg_arith_uint256_add:
     adc rdx, [r11+16]
     mov r8, [r10+24]
     adc r8, [r11+24]
-    jc .ovf
+    jc .overflow
     mov [r9], rax
     mov [r9+8], rcx
     mov [r9+16], rdx
     mov [r9+24], r8
     xor eax, eax
     ret
-.ovf:
+.overflow:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -209,10 +222,11 @@ ldg_arith_uint256_add:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_sub
+FUNC_GLOBAL ldg_arith_uint256_sub
 ldg_arith_uint256_sub:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -227,14 +241,14 @@ ldg_arith_uint256_sub:
     sbb rdx, [r11+16]
     mov r8, [r10+24]
     sbb r8, [r11+24]
-    jc .ovf
+    jc .overflow
     mov [r9], rax
     mov [r9+8], rcx
     mov [r9+16], rdx
     mov [r9+24], r8
     xor eax, eax
     ret
-.ovf:
+.overflow:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -245,22 +259,11 @@ ldg_arith_uint256_sub:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-%macro AR_MULADD 3
-    mov rax, [r10 + %1]
-    mul qword [r11 + %2]
-    add qword [rsp + %3*8], rax
-    adc qword [rsp + (%3+1)*8], rdx
-    %assign _ci (%3)+2
-    %rep 6-(%3)
-        adc qword [rsp + _ci*8], 0
-        %assign _ci _ci+1
-    %endrep
-%endmacro
-
-global ldg_arith_uint256_mul
+FUNC_GLOBAL ldg_arith_uint256_mul
 ldg_arith_uint256_mul:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -268,6 +271,7 @@ ldg_arith_uint256_mul:
     test r11, r11
     jz .null
     sub rsp, 64
+..@ldg_arith_uint256_mul_allocd:
     xor eax, eax
     mov [rsp], rax
     mov [rsp+8], rax
@@ -277,27 +281,123 @@ ldg_arith_uint256_mul:
     mov [rsp+40], rax
     mov [rsp+48], rax
     mov [rsp+56], rax
-    AR_MULADD 0, 0, 0
-    AR_MULADD 0, 8, 1
-    AR_MULADD 0, 16, 2
-    AR_MULADD 0, 24, 3
-    AR_MULADD 8, 0, 1
-    AR_MULADD 8, 8, 2
-    AR_MULADD 8, 16, 3
-    AR_MULADD 8, 24, 4
-    AR_MULADD 16, 0, 2
-    AR_MULADD 16, 8, 3
-    AR_MULADD 16, 16, 4
-    AR_MULADD 16, 24, 5
-    AR_MULADD 24, 0, 3
-    AR_MULADD 24, 8, 4
-    AR_MULADD 24, 16, 5
-    AR_MULADD 24, 24, 6
+    mov rax, [r10]
+    mul qword [r11]
+    add qword [rsp], rax
+    adc qword [rsp+8], rdx
+    adc qword [rsp+16], 0
+    adc qword [rsp+24], 0
+    adc qword [rsp+32], 0
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10]
+    mul qword [r11+8]
+    add qword [rsp+8], rax
+    adc qword [rsp+16], rdx
+    adc qword [rsp+24], 0
+    adc qword [rsp+32], 0
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10]
+    mul qword [r11+16]
+    add qword [rsp+16], rax
+    adc qword [rsp+24], rdx
+    adc qword [rsp+32], 0
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10]
+    mul qword [r11+24]
+    add qword [rsp+24], rax
+    adc qword [rsp+32], rdx
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+8]
+    mul qword [r11]
+    add qword [rsp+8], rax
+    adc qword [rsp+16], rdx
+    adc qword [rsp+24], 0
+    adc qword [rsp+32], 0
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+8]
+    mul qword [r11+8]
+    add qword [rsp+16], rax
+    adc qword [rsp+24], rdx
+    adc qword [rsp+32], 0
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+8]
+    mul qword [r11+16]
+    add qword [rsp+24], rax
+    adc qword [rsp+32], rdx
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+8]
+    mul qword [r11+24]
+    add qword [rsp+32], rax
+    adc qword [rsp+40], rdx
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+16]
+    mul qword [r11]
+    add qword [rsp+16], rax
+    adc qword [rsp+24], rdx
+    adc qword [rsp+32], 0
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+16]
+    mul qword [r11+8]
+    add qword [rsp+24], rax
+    adc qword [rsp+32], rdx
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+16]
+    mul qword [r11+16]
+    add qword [rsp+32], rax
+    adc qword [rsp+40], rdx
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+16]
+    mul qword [r11+24]
+    add qword [rsp+40], rax
+    adc qword [rsp+48], rdx
+    adc qword [rsp+56], 0
+    mov rax, [r10+24]
+    mul qword [r11]
+    add qword [rsp+24], rax
+    adc qword [rsp+32], rdx
+    adc qword [rsp+40], 0
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+24]
+    mul qword [r11+8]
+    add qword [rsp+32], rax
+    adc qword [rsp+40], rdx
+    adc qword [rsp+48], 0
+    adc qword [rsp+56], 0
+    mov rax, [r10+24]
+    mul qword [r11+16]
+    add qword [rsp+40], rax
+    adc qword [rsp+48], rdx
+    adc qword [rsp+56], 0
+    mov rax, [r10+24]
+    mul qword [r11+24]
+    add qword [rsp+48], rax
+    adc qword [rsp+56], rdx
     mov rax, [rsp+32]
     or rax, [rsp+40]
     or rax, [rsp+48]
     or rax, [rsp+56]
-    jnz .ovf
+    jnz .overflow
     mov rax, [rsp]
     mov [r9], rax
     mov rax, [rsp+8]
@@ -306,25 +406,27 @@ ldg_arith_uint256_mul:
     mov [r9+16], rax
     mov rax, [rsp+24]
     mov [r9+24], rax
-    add rsp, 64
     xor eax, eax
-    ret
-.ovf:
     add rsp, 64
+    ret
+.overflow:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
     mov [r9+16], rax
     mov [r9+24], rax
     mov eax, LDG_ERR_OVERFLOW
+    add rsp, 64
     ret
+..@ldg_arith_uint256_mul_end:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_div
+FUNC_GLOBAL ldg_arith_uint256_div
 ldg_arith_uint256_div:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -335,10 +437,13 @@ ldg_arith_uint256_div:
     or rax, [r11+8]
     or rax, [r11+16]
     or rax, [r11+24]
-    jz .divzero
+    jz .div_zero
     push rbx
+..@ldg_arith_uint256_div_pushed_rbx:
     push r12
+..@ldg_arith_uint256_div_pushed_r12:
     sub rsp, 64
+..@ldg_arith_uint256_div_allocd:
     mov rax, [r10]
     mov [rsp], rax
     mov rax, [r10+8]
@@ -390,12 +495,13 @@ ldg_arith_uint256_div:
     mov [r9+16], rax
     mov rax, [rsp+24]
     mov [r9+24], rax
+    xor eax, eax
     add rsp, 64
     pop r12
     pop rbx
-    xor eax, eax
     ret
-.divzero:
+..@ldg_arith_uint256_div_end:
+.div_zero:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -406,10 +512,11 @@ ldg_arith_uint256_div:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_cmp
+FUNC_GLOBAL ldg_arith_uint128_cmp
 ldg_arith_uint128_cmp:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -440,10 +547,11 @@ ldg_arith_uint128_cmp:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_cmp
+FUNC_GLOBAL ldg_arith_uint256_cmp
 ldg_arith_uint256_cmp:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -484,10 +592,11 @@ ldg_arith_uint256_cmp:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_to_uint256_mul
+FUNC_GLOBAL ldg_arith_uint128_to_uint256_mul
 ldg_arith_uint128_to_uint256_mul:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -495,7 +604,9 @@ ldg_arith_uint128_to_uint256_mul:
     test r11, r11
     jz .null
     push rbx
+..@ldg_arith_uint128_to_uint256_mul_pushed_rbx:
     push r12
+..@ldg_arith_uint128_to_uint256_mul_pushed_r12:
     xor ecx, ecx
     xor r8d, r8d
     xor ebx, ebx
@@ -524,17 +635,19 @@ ldg_arith_uint128_to_uint256_mul:
     mov [r9+8], r8
     mov [r9+16], rbx
     mov [r9+24], r12
+    xor eax, eax
     pop r12
     pop rbx
-    xor eax, eax
     ret
+..@ldg_arith_uint128_to_uint256_mul_end:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_div_compute
+FUNC_GLOBAL ldg_arith_uint128_div_compute
 ldg_arith_uint128_div_compute:
-    ARGS_LD4
+    ARGUMENT_LD4
     test r9, r9
     jz .null
     test r8, r8
@@ -543,14 +656,21 @@ ldg_arith_uint128_div_compute:
     jz .null
     test r11, r11
     jz .null
+    cmp r9, r8
+    je .div_zero
     mov rax, [r11]
     or rax, [r11+8]
-    jz .divzero
+    jz .div_zero
     push rbx
+..@ldg_arith_uint128_div_compute_pushed_rbx:
     push r12
+..@ldg_arith_uint128_div_compute_pushed_r12:
     push r13
+..@ldg_arith_uint128_div_compute_pushed_r13:
     push r14
+..@ldg_arith_uint128_div_compute_pushed_r14:
     push r15
+..@ldg_arith_uint128_div_compute_pushed_r15:
     mov r15, r8
     mov rax, [r10]
     mov rcx, [r10+8]
@@ -580,14 +700,15 @@ ldg_arith_uint128_div_compute:
     mov [r9+8], rcx
     mov [r15], rdx
     mov [r15+8], r8
+    xor eax, eax
     pop r15
     pop r14
     pop r13
     pop r12
     pop rbx
-    xor eax, eax
     ret
-.divzero:
+..@ldg_arith_uint128_div_compute_end:
+.div_zero:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -598,10 +719,11 @@ ldg_arith_uint128_div_compute:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_div_compute
+FUNC_GLOBAL ldg_arith_uint256_div_compute
 ldg_arith_uint256_div_compute:
-    ARGS_LD4
+    ARGUMENT_LD4
     test r9, r9
     jz .null
     test r8, r8
@@ -610,16 +732,22 @@ ldg_arith_uint256_div_compute:
     jz .null
     test r11, r11
     jz .null
+    cmp r9, r8
+    je .div_zero
     mov rax, [r11]
     or rax, [r11+8]
     or rax, [r11+16]
     or rax, [r11+24]
-    jz .divzero
+    jz .div_zero
     push rbx
+..@ldg_arith_uint256_div_compute_pushed_rbx:
     push r12
+..@ldg_arith_uint256_div_compute_pushed_r12:
     push r13
+..@ldg_arith_uint256_div_compute_pushed_r13:
     mov r13, r8
     sub rsp, 64
+..@ldg_arith_uint256_div_compute_allocd:
     mov rax, [r10]
     mov [rsp], rax
     mov rax, [r10+8]
@@ -679,13 +807,14 @@ ldg_arith_uint256_div_compute:
     mov [r13+16], rax
     mov rax, [rsp+56]
     mov [r13+24], rax
+    xor eax, eax
     add rsp, 64
     pop r13
     pop r12
     pop rbx
-    xor eax, eax
     ret
-.divzero:
+..@ldg_arith_uint256_div_compute_end:
+.div_zero:
     xor eax, eax
     mov [r9], rax
     mov [r9+8], rax
@@ -700,10 +829,11 @@ ldg_arith_uint256_div_compute:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_shl
+FUNC_GLOBAL ldg_arith_uint128_shl
 ldg_arith_uint128_shl:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -737,10 +867,11 @@ ldg_arith_uint128_shl:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_shr
+FUNC_GLOBAL ldg_arith_uint128_shr
 ldg_arith_uint128_shr:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -774,10 +905,11 @@ ldg_arith_uint128_shr:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_shl
+FUNC_GLOBAL ldg_arith_uint256_shl
 ldg_arith_uint256_shl:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -792,13 +924,13 @@ ldg_arith_uint256_shl:
     and ecx, 63
     shr r11d, 6
     cmp r11d, 0
-    je .ls0
+    je .shift_0
     cmp r11d, 1
-    je .ls1
+    je .shift_1
     cmp r11d, 2
-    je .ls2
-    jmp .ls3
-.ls0:
+    je .shift_2
+    jmp .shift_3
+.shift_0:
     shld r10, r8, cl
     shld r8, rdx, cl
     shld rdx, rax, cl
@@ -809,7 +941,7 @@ ldg_arith_uint256_shl:
     mov [r9+24], r10
     xor eax, eax
     ret
-.ls1:
+.shift_1:
     shld r8, rdx, cl
     shld rdx, rax, cl
     shl rax, cl
@@ -820,7 +952,7 @@ ldg_arith_uint256_shl:
     mov [r9+24], r8
     xor eax, eax
     ret
-.ls2:
+.shift_2:
     shld rdx, rax, cl
     shl rax, cl
     xor r11d, r11d
@@ -830,7 +962,7 @@ ldg_arith_uint256_shl:
     mov [r9+24], rdx
     xor eax, eax
     ret
-.ls3:
+.shift_3:
     shl rax, cl
     xor r11d, r11d
     mov [r9], r11
@@ -849,10 +981,11 @@ ldg_arith_uint256_shl:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint256_shr
+FUNC_GLOBAL ldg_arith_uint256_shr
 ldg_arith_uint256_shr:
-    ARGS_LD
+    ARGUMENT_LD
     test r9, r9
     jz .null
     test r10, r10
@@ -867,13 +1000,13 @@ ldg_arith_uint256_shr:
     and ecx, 63
     shr r11d, 6
     cmp r11d, 0
-    je .ls0
+    je .shift_0
     cmp r11d, 1
-    je .ls1
+    je .shift_1
     cmp r11d, 2
-    je .ls2
-    jmp .ls3
-.ls0:
+    je .shift_2
+    jmp .shift_3
+.shift_0:
     shrd rax, rdx, cl
     shrd rdx, r8, cl
     shrd r8, r10, cl
@@ -884,7 +1017,7 @@ ldg_arith_uint256_shr:
     mov [r9+24], r10
     xor eax, eax
     ret
-.ls1:
+.shift_1:
     shrd rdx, r8, cl
     shrd r8, r10, cl
     shr r10, cl
@@ -895,7 +1028,7 @@ ldg_arith_uint256_shr:
     mov [r9+24], r11
     xor eax, eax
     ret
-.ls2:
+.shift_2:
     shrd r8, r10, cl
     shr r10, cl
     xor r11d, r11d
@@ -905,7 +1038,7 @@ ldg_arith_uint256_shr:
     mov [r9+24], r11
     xor eax, eax
     ret
-.ls3:
+.shift_3:
     shr r10, cl
     xor r11d, r11d
     mov [r9], r10
@@ -924,25 +1057,32 @@ ldg_arith_uint256_shr:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_uint128_to_double_convert
+FUNC_GLOBAL ldg_arith_uint128_to_double_convert
 ldg_arith_uint128_to_double_convert:
-    ARGS_LD
+    ARGUMENT_LD
     test r10, r10
     jz .null
     test r11, r11
     jz .null
+    stmxcsr [ARITH_MXCSR_SLOT]
+    mov eax, [ARITH_MXCSR_SLOT]
+    and eax, ~MXCSR_ROUNDING_MASK
+    mov [ARITH_MXCSR_SLOT + 4], eax
+    ldmxcsr [ARITH_MXCSR_SLOT + 4]
     mov rax, [r10]
     mov rdx, [r10+8]
     test rdx, rdx
     jnz .big
     test rax, rax
-    js .lo_odd
+    js .low_odd
     cvtsi2sd xmm0, rax
     movq [r11], xmm0
+    ldmxcsr [ARITH_MXCSR_SLOT]
     xor eax, eax
     ret
-.lo_odd:
+.low_odd:
     mov rcx, rax
     and ecx, 1
     shr rax, 1
@@ -950,13 +1090,14 @@ ldg_arith_uint128_to_double_convert:
     cvtsi2sd xmm0, rax
     addsd xmm0, xmm0
     movq [r11], xmm0
+    ldmxcsr [ARITH_MXCSR_SLOT]
     xor eax, eax
     ret
 .big:
     bsr rcx, rdx
     lea r8, [rcx+1]
     cmp r8d, 64
-    je .k64
+    je .shift_64
     mov r9, rax
     mov ecx, 64
     sub ecx, r8d
@@ -964,15 +1105,15 @@ ldg_arith_uint128_to_double_convert:
     mov ecx, r8d
     shrd rax, rdx, cl
     test r9, r9
-    jz .conv
+    jz .convert
     or rax, 1
-    jmp .conv
-.k64:
+    jmp .convert
+.shift_64:
     test rax, rax
     mov rax, rdx
-    jz .conv
+    jz .convert
     or rax, 1
-.conv:
+.convert:
     mov rcx, rax
     and ecx, 1
     shr rax, 1
@@ -985,15 +1126,17 @@ ldg_arith_uint128_to_double_convert:
     movq xmm1, rcx
     mulsd xmm0, xmm1
     movq [r11], xmm0
+    ldmxcsr [ARITH_MXCSR_SLOT]
     xor eax, eax
     ret
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:
 
-global ldg_arith_double_to_uint128_convert
+FUNC_GLOBAL ldg_arith_double_to_uint128_convert
 ldg_arith_double_to_uint128_convert:
-    ARGS_LD_D1
+    ARGUMENT_LD_D1
     test r10, r10
     jz .null
     ucomisd xmm0, xmm0
@@ -1069,3 +1212,4 @@ ldg_arith_double_to_uint128_convert:
 .null:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
+.end:

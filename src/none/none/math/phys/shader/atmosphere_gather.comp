@@ -92,9 +92,9 @@ void quad_setup(uint idx0, uint idx1, uint idx2, uint idx3, double f0, double f1
 
 double trans_corner(uint idx_a, double frac_a, uint idx_v, double frac_v, uint bin)
 {
-    uint row_lo = (idx_a * view_cunt + idx_v) * bin_cunt;
-    uint row_hi = ((idx_a + 1u) * view_cunt + idx_v) * bin_cunt;
-    return (transmittance[row_lo + bin] * (1.0lf - frac_v) + transmittance[row_lo + bin_cunt + bin] * frac_v) * (1.0lf - frac_a) + (transmittance[row_hi + bin] * (1.0lf - frac_v) + transmittance[row_hi + bin_cunt + bin] * frac_v) * frac_a;
+    uint row_low = (idx_a * view_cunt + idx_v) * bin_cunt;
+    uint row_high = ((idx_a + 1u) * view_cunt + idx_v) * bin_cunt;
+    return (transmittance[row_low + bin] * (1.0lf - frac_v) + transmittance[row_low + bin_cunt + bin] * frac_v) * (1.0lf - frac_a) + (transmittance[row_high + bin] * (1.0lf - frac_v) + transmittance[row_high + bin_cunt + bin] * frac_v) * frac_a;
 }
 
 double ground_irr(double mu_s, uint bin)

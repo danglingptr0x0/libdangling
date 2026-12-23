@@ -76,11 +76,11 @@ static uint32_t stark_ext_st(stark_wr_cursor_t *curr, ldg_math_ext_t val)
 {
     uint32_t ret = LDG_ERR_AOK;
 
-    ret = stark_word_st(curr, val.lo);
+    ret = stark_word_st(curr, val.low);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return stark_word_st(curr, val.hi);
+    return stark_word_st(curr, val.high);
 }
 
 static uint32_t stark_blob_st(stark_wr_cursor_t *curr, const uint8_t *src, uint64_t len)
@@ -143,11 +143,11 @@ static uint32_t stark_ext_ld(stark_rd_cursor_t *curr, ldg_math_ext_t *out)
 {
     uint32_t ret = LDG_ERR_AOK;
 
-    ret = stark_elem_ld(curr, &out->lo);
+    ret = stark_elem_ld(curr, &out->low);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return stark_elem_ld(curr, &out->hi);
+    return stark_elem_ld(curr, &out->high);
 }
 
 static uint32_t stark_blob_ref_get(stark_rd_cursor_t *curr, uint64_t len, const uint8_t **out)
@@ -291,7 +291,7 @@ static uint32_t stark_ext_rd_ck(stark_rd_cursor_t *curr, const uint8_t *root, ui
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ldg_math_merkle_path_ck(root, &out_val->lo, LDG_MATH_EXT_DEGREE, pos, leaf_cunt, path, path_size);
+    return ldg_math_merkle_path_ck(root, &out_val->low, LDG_MATH_EXT_DEGREE, pos, leaf_cunt, path, path_size);
 }
 
 static uint32_t stark_deep_cum(const ldg_math_field_elem_t *lde, const stark_shape_t *shape, uint32_t col_cunt, ldg_math_field_elem_t shift, ldg_math_ext_t point, const ldg_math_ext_t *ood, ldg_math_ext_t *acc, ldg_math_field_elem_t *tmp, ldg_math_ext_t *tmp_ext, ldg_math_ext_t *deep_buff, uint64_t deep_need, ldg_math_ext_t delta, ldg_math_ext_t *pwr)
@@ -612,8 +612,8 @@ uint32_t ldg_math_stark_prove(const ldg_math_stark_conf_t *conf, ldg_math_air_ev
     ldg_math_field_elem_t *aux_lde = 0x0;
     ldg_math_field_elem_t *aux_trace = 0x0;
     ldg_math_field_elem_t *tmp = 0x0;
-    ldg_math_field_elem_t *lo = 0x0;
-    ldg_math_field_elem_t *hi = 0x0;
+    ldg_math_field_elem_t *low = 0x0;
+    ldg_math_field_elem_t *high = 0x0;
     ldg_math_field_elem_t *fold_buff = 0x0;
     ldg_math_field_elem_t *twiddle_domain = 0x0;
     ldg_math_field_elem_t *twiddle_domain_inverse = 0x0;
@@ -687,9 +687,9 @@ uint32_t ldg_math_stark_prove(const ldg_math_stark_conf_t *conf, ldg_math_air_ev
     aux_lde = lde + (shape.domain_cunt * conf->air.col_cunt);
     aux_trace = aux_lde + (shape.domain_cunt * conf->air.aux_col_cunt);
     tmp = aux_trace + (shape.trace_cunt * conf->air.aux_col_cunt);
-    lo = tmp + shape.domain_cunt;
-    hi = lo + shape.domain_cunt;
-    fold_buff = hi + shape.domain_cunt;
+    low = tmp + shape.domain_cunt;
+    high = low + shape.domain_cunt;
+    fold_buff = high + shape.domain_cunt;
     twiddle_domain = fold_buff + fold_need;
     twiddle_domain_inverse = twiddle_domain + (shape.domain_cunt / LDG_MATH_STARK_PAIR_STEP);
     twiddle_trace_inverse = twiddle_domain_inverse + (shape.domain_cunt / LDG_MATH_STARK_PAIR_STEP);
@@ -800,7 +800,7 @@ uint32_t ldg_math_stark_prove(const ldg_math_stark_conf_t *conf, ldg_math_air_ev
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_merkle_build(&comp[0].lo, shape.domain_cunt, LDG_MATH_EXT_DEGREE, node + comp_node_off, tree_size);
+    ret = ldg_math_merkle_build(&comp[0].low, shape.domain_cunt, LDG_MATH_EXT_DEGREE, node + comp_node_off, tree_size);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -846,22 +846,22 @@ uint32_t ldg_math_stark_prove(const ldg_math_stark_conf_t *conf, ldg_math_air_ev
 
     for (idx = 0; idx < shape.domain_cunt; idx++)
     {
-        lo[idx] = comp[idx].lo;
-        hi[idx] = comp[idx].hi;
+        low[idx] = comp[idx].low;
+        high[idx] = comp[idx].high;
     }
 
-    ret = ldg_math_ntt_coset_interpolate(lo, shape.log_domain, conf->air.coset_shift, twiddle_domain_inverse);
+    ret = ldg_math_ntt_coset_interpolate(low, shape.log_domain, conf->air.coset_shift, twiddle_domain_inverse);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_math_ntt_coset_interpolate(hi, shape.log_domain, conf->air.coset_shift, twiddle_domain_inverse);
+    ret = ldg_math_ntt_coset_interpolate(high, shape.log_domain, conf->air.coset_shift, twiddle_domain_inverse);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (idx = 0; idx < shape.domain_cunt; idx++)
     {
-        work_ext[idx].lo = lo[idx];
-        work_ext[idx].hi = hi[idx];
+        work_ext[idx].low = low[idx];
+        work_ext[idx].high = high[idx];
     }
 
     ret = ldg_math_proof_ext_coeff_evaluate_get(work_ext, shape.domain_cunt, ood_point, &ood_comp);
@@ -934,7 +934,7 @@ uint32_t ldg_math_stark_prove(const ldg_math_stark_conf_t *conf, ldg_math_air_ev
 
     for (layer = 0; layer < shape.layer_cunt; layer++)
     {
-        ret = ldg_math_merkle_build(&layer_arr[layer_off[layer]].lo, curr_cunt, LDG_MATH_EXT_DEGREE, node + node_off[layer], curr_cunt * LDG_MATH_STARK_TREE_FACTOR * LDG_MATH_MERKLE_NODE_SIZE);
+        ret = ldg_math_merkle_build(&layer_arr[layer_off[layer]].low, curr_cunt, LDG_MATH_EXT_DEGREE, node + node_off[layer], curr_cunt * LDG_MATH_STARK_TREE_FACTOR * LDG_MATH_MERKLE_NODE_SIZE);
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -1127,8 +1127,8 @@ uint32_t ldg_math_stark_verify(const ldg_math_stark_conf_t *conf, ldg_math_air_e
     const uint8_t *aux_root = 0x0;
     const uint8_t *comp_root = 0x0;
     const uint8_t *layer_root[LDG_MATH_STARK_LAYER_MAX] = LDG_ARR_ZERO_INIT;
-    const uint8_t *pair_path_lo = 0x0;
-    const uint8_t *pair_path_hi = 0x0;
+    const uint8_t *pair_path_low = 0x0;
+    const uint8_t *pair_path_high = 0x0;
     ldg_math_ext_t alpha[LDG_MATH_STARK_LAYER_MAX] = LDG_ARR_ZERO_INIT;
     ldg_math_ext_t challenge[LDG_MATH_AIR_CHALLENGE_MAX] = LDG_ARR_ZERO_INIT;
     ldg_math_ext_t ood_main_curr[LDG_MATH_AIR_COL_MAX] = LDG_ARR_ZERO_INIT;
@@ -1166,10 +1166,10 @@ uint32_t ldg_math_stark_verify(const ldg_math_stark_conf_t *conf, ldg_math_air_e
     ldg_math_ext_t vanish = LDG_STRUCT_ZERO_INIT;
     ldg_math_ext_t batched = LDG_STRUCT_ZERO_INIT;
     ldg_math_ext_t comp_val = LDG_STRUCT_ZERO_INIT;
-    ldg_math_ext_t pair_lo = LDG_STRUCT_ZERO_INIT;
-    ldg_math_ext_t pair_hi = LDG_STRUCT_ZERO_INIT;
+    ldg_math_ext_t pair_low = LDG_STRUCT_ZERO_INIT;
+    ldg_math_ext_t pair_high = LDG_STRUCT_ZERO_INIT;
     ldg_math_ext_t expected = LDG_STRUCT_ZERO_INIT;
-    ldg_math_ext_t folded = LDG_STRUCT_ZERO_INIT;
+    ldg_math_ext_t combined = LDG_STRUCT_ZERO_INIT;
     ldg_math_ext_t inverted_curr = LDG_STRUCT_ZERO_INIT;
     ldg_math_ext_t inverted_next = LDG_STRUCT_ZERO_INIT;
     ldg_math_field_elem_t trace_root_unity = 0;
@@ -1512,42 +1512,42 @@ uint32_t ldg_math_stark_verify(const ldg_math_stark_conf_t *conf, ldg_math_air_e
             idx = pos & (half - LDG_MATH_STARK_PREV_OFF);
             layer_path_size = (uint64_t)(shape.log_domain - layer) * LDG_MATH_MERKLE_NODE_SIZE;
 
-            ret = stark_ext_ld(&curr, &pair_lo);
+            ret = stark_ext_ld(&curr, &pair_low);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = stark_ext_ld(&curr, &pair_hi);
+            ret = stark_ext_ld(&curr, &pair_high);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = stark_blob_ref_get(&curr, layer_path_size, &pair_path_lo);
+            ret = stark_blob_ref_get(&curr, layer_path_size, &pair_path_low);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = stark_blob_ref_get(&curr, layer_path_size, &pair_path_hi);
+            ret = stark_blob_ref_get(&curr, layer_path_size, &pair_path_high);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = ldg_math_merkle_path_ck(layer_root[layer], &pair_lo.lo, LDG_MATH_EXT_DEGREE, idx, curr_cunt, pair_path_lo, layer_path_size);
+            ret = ldg_math_merkle_path_ck(layer_root[layer], &pair_low.low, LDG_MATH_EXT_DEGREE, idx, curr_cunt, pair_path_low, layer_path_size);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = ldg_math_merkle_path_ck(layer_root[layer], &pair_hi.lo, LDG_MATH_EXT_DEGREE, idx + half, curr_cunt, pair_path_hi, layer_path_size);
+            ret = ldg_math_merkle_path_ck(layer_root[layer], &pair_high.low, LDG_MATH_EXT_DEGREE, idx + half, curr_cunt, pair_path_high, layer_path_size);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            if (pos < half) { if (LDG_UNLIKELY(ldg_math_ext_eq_is(expected, pair_lo) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; } }
-            else { if (LDG_UNLIKELY(ldg_math_ext_eq_is(expected, pair_hi) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; } }
+            if (pos < half) { if (LDG_UNLIKELY(ldg_math_ext_eq_is(expected, pair_low) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; } }
+            else { if (LDG_UNLIKELY(ldg_math_ext_eq_is(expected, pair_high) != LDG_TRUTH_TRUE)) { return LDG_ERR_INVALID; } }
 
             ret = ldg_math_proof_domain_point_get(shape.log_domain - layer, layer_shift[layer], idx, &point);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ret = ldg_math_fri_ext_fold_pair_get(pair_lo, pair_hi, point, alpha[layer], &folded);
+            ret = ldg_math_fri_ext_fold_pair_get(pair_low, pair_high, point, alpha[layer], &combined);
 
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            expected = folded;
+            expected = combined;
             pos = idx;
             curr_cunt = half;
         }

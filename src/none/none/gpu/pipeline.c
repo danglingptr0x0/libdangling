@@ -5,7 +5,7 @@
 #include "state.h"
 #include <dangling/mem/alloc.h>
 
-typedef struct ldg_gpu_gfx_scratch
+typedef struct ldg_gpu_gfx_buff
 {
     VkShaderModuleCreateInfo vert_sm_info;
     VkShaderModuleCreateInfo frag_sm_info;
@@ -24,15 +24,15 @@ typedef struct ldg_gpu_gfx_scratch
     VkGraphicsPipelineCreateInfo gp_info;
     VkVertexInputBindingDescription binding;
     uint8_t pudding[4];
-} ldg_gpu_gfx_scratch_t;
+} ldg_gpu_gfx_buff_t;
 
 LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipeline_desc_t *desc, uint32_t *id)
 {
     ldg_gpu_ctx_t *ctx = (ldg_gpu_ctx_t *)vk;
-    ldg_mem_pool_t *scratch = 0x0;
-    ldg_gpu_gfx_scratch_t *vk_info = 0x0;
-    VkShaderModule vert_module = VK_NULL_HANDLE;
-    VkShaderModule frag_module = VK_NULL_HANDLE;
+    ldg_mem_pool_t *work_pool = 0x0;
+    ldg_gpu_gfx_buff_t *vk_info = 0x0;
+    VkShaderModule vert_mod = VK_NULL_HANDLE;
+    VkShaderModule frag_mod = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
     VkDevice dev = VK_NULL_HANDLE;
     uint32_t slot = UINT32_MAX;
@@ -61,23 +61,23 @@ LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipe
     rp_id = desc->renderpass_id;
     if (LDG_UNLIKELY(rp_id >= LDG_GPU_RENDERPASS_MAX || !ctx->renderpasses[rp_id].in_use)) { return LDG_ERR_GPU_RENDERPASS_NOT_FOUND; }
 
-    ret = ldg_mem_pool_create(0, 2048, &scratch);
+    ret = ldg_mem_pool_create(0, 2048, &work_pool);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, sizeof(ldg_gpu_gfx_scratch_t), (void **)&vk_info);
+    ret = ldg_mem_pool_alloc(work_pool, sizeof(ldg_gpu_gfx_buff_t), (void **)&vk_info);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mem_pool_destroy(&scratch);
+        ldg_mem_pool_destroy(&work_pool);
         return ret;
     }
 
-    *vk_info = (ldg_gpu_gfx_scratch_t) { .vert_sm_info = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO } };
+    *vk_info = (ldg_gpu_gfx_buff_t) { .vert_sm_info = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO } };
 
     dev = (VkDevice)ctx->dev;
     ret = ldg_mut_lock(&ctx->mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        ldg_mem_pool_destroy(&scratch);
+        ldg_mem_pool_destroy(&work_pool);
         return ret;
     }
 
@@ -90,7 +90,7 @@ LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipe
 
     if (LDG_UNLIKELY(slot == UINT32_MAX))
     {
-        ldg_mem_pool_destroy(&scratch);
+        ldg_mem_pool_destroy(&work_pool);
         LDG_GPU_UNLOCK_OR_WARN(ctx);
         return LDG_ERR_GPU_PIPELINE_FULL;
     }
@@ -98,9 +98,9 @@ LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipe
     vk_info->vert_sm_info.codeSize = (uint64_t)desc->vert.code_size;
     vk_info->vert_sm_info.pCode = desc->vert.code;
 
-    if (LDG_UNLIKELY(vkCreateShaderModule(dev, &vk_info->vert_sm_info, 0x0, &vert_module) != VK_SUCCESS))
+    if (LDG_UNLIKELY(vkCreateShaderModule(dev, &vk_info->vert_sm_info, 0x0, &vert_mod) != VK_SUCCESS))
     {
-        ldg_mem_pool_destroy(&scratch);
+        ldg_mem_pool_destroy(&work_pool);
         LDG_GPU_UNLOCK_OR_WARN(ctx);
         return LDG_ERR_GPU_GFX_PIPELINE_CREATE;
     }
@@ -109,22 +109,22 @@ LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipe
     vk_info->frag_sm_info.codeSize = (uint64_t)desc->frag.code_size;
     vk_info->frag_sm_info.pCode = desc->frag.code;
 
-    if (LDG_UNLIKELY(vkCreateShaderModule(dev, &vk_info->frag_sm_info, 0x0, &frag_module) != VK_SUCCESS))
+    if (LDG_UNLIKELY(vkCreateShaderModule(dev, &vk_info->frag_sm_info, 0x0, &frag_mod) != VK_SUCCESS))
     {
-        vkDestroyShaderModule(dev, vert_module, 0x0);
-        ldg_mem_pool_destroy(&scratch);
+        vkDestroyShaderModule(dev, vert_mod, 0x0);
+        ldg_mem_pool_destroy(&work_pool);
         LDG_GPU_UNLOCK_OR_WARN(ctx);
         return LDG_ERR_GPU_GFX_PIPELINE_CREATE;
     }
 
     vk_info->stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     vk_info->stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    vk_info->stages[0].module = vert_module;
+    vk_info->stages[0].module = vert_mod;
     vk_info->stages[0].pName = desc->vert.entry_name;
 
     vk_info->stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     vk_info->stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    vk_info->stages[1].module = frag_module;
+    vk_info->stages[1].module = frag_mod;
     vk_info->stages[1].pName = desc->frag.entry_name;
 
     vk_info->binding.binding = 0;
@@ -211,15 +211,15 @@ LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipe
 
     if (LDG_UNLIKELY(vkCreateGraphicsPipelines(dev, VK_NULL_HANDLE, 1, &vk_info->gp_info, 0x0, &pipeline) != VK_SUCCESS))
     {
-        vkDestroyShaderModule(dev, frag_module, 0x0);
-        vkDestroyShaderModule(dev, vert_module, 0x0);
-        ldg_mem_pool_destroy(&scratch);
+        vkDestroyShaderModule(dev, frag_mod, 0x0);
+        vkDestroyShaderModule(dev, vert_mod, 0x0);
+        ldg_mem_pool_destroy(&work_pool);
         LDG_GPU_UNLOCK_OR_WARN(ctx);
         return LDG_ERR_GPU_GFX_PIPELINE_CREATE;
     }
 
-    ctx->pipelines[slot].vert_module = (void *)vert_module;
-    ctx->pipelines[slot].frag_module = (void *)frag_module;
+    ctx->pipelines[slot].vert_mod = (void *)vert_mod;
+    ctx->pipelines[slot].frag_mod = (void *)frag_mod;
     ctx->pipelines[slot].layout = ctx->gfx_pipeline_layout;
     ctx->pipelines[slot].pipeline = (void *)pipeline;
     ctx->pipelines[slot].renderpass = ctx->renderpasses[rp_id].renderpass;
@@ -228,7 +228,7 @@ LDG_EXPORT uint32_t ldg_gpu_gfx_pipeline_create(void *vk, const ldg_gpu_gfx_pipe
 
     *id = slot;
 
-    ldg_mem_pool_destroy(&scratch);
+    ldg_mem_pool_destroy(&work_pool);
 
     return ldg_mut_unlock(&ctx->mut);
 }

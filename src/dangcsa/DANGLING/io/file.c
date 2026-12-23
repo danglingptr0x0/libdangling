@@ -430,7 +430,7 @@ uint32_t ldg_io_file_seek(ldg_io_file_t *handle, uint64_t offset, uint32_t whenc
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (whence == LDG_IO_SEEK_START) { tgt = offset; }
-    else if (whence == LDG_IO_SEEK_CURRENT) { tgt = slot->pos + offset; }
+    else if (whence == LDG_IO_SEEK_CURR) { tgt = slot->pos + offset; }
     else if (whence == LDG_IO_SEEK_END) { tgt = slot->width + offset; }
     else { return LDG_ERR_FUNC_ARG_INVALID; }
 

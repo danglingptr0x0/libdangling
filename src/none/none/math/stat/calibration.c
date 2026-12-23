@@ -78,7 +78,7 @@ static uint32_t calibration_binary_ck(const double *score, const uint8_t *label,
     return LDG_ERR_AOK;
 }
 
-static double calibration_platt_loss_get(const double *score, const uint8_t *label, uint32_t cunt, double slope, double offset, double hi_tgt, double lo_tgt)
+static double calibration_platt_loss_get(const double *score, const uint8_t *label, uint32_t cunt, double slope, double offset, double high_tgt, double low_tgt)
 {
     double logit = CALIBRATION_NONE;
     double goal = CALIBRATION_NONE;
@@ -88,7 +88,7 @@ static double calibration_platt_loss_get(const double *score, const uint8_t *lab
     while (idx < cunt)
     {
         logit = (slope * score[idx]) + offset;
-        goal = (label[idx] == LDG_TRUTH_TRUE) ? hi_tgt : lo_tgt;
+        goal = (label[idx] == LDG_TRUTH_TRUE) ? high_tgt : low_tgt;
         loss += (goal * calibration_softplus_get(-logit)) + ((CALIBRATION_FULL - goal) * calibration_softplus_get(logit));
         idx++;
     }
@@ -96,7 +96,7 @@ static double calibration_platt_loss_get(const double *score, const uint8_t *lab
     return loss;
 }
 
-static void calibration_platt_step_fill(const double *score, const uint8_t *label, uint32_t cunt, double slope, double offset, double hi_tgt, double lo_tgt, calibration_platt_step_t *out)
+static void calibration_platt_step_fill(const double *score, const uint8_t *label, uint32_t cunt, double slope, double offset, double high_tgt, double low_tgt, calibration_platt_step_t *out)
 {
     double share = CALIBRATION_NONE;
     double miss = CALIBRATION_NONE;
@@ -112,7 +112,7 @@ static void calibration_platt_step_fill(const double *score, const uint8_t *labe
     while (idx < cunt)
     {
         share = calibration_sigmoid_get((slope * score[idx]) + offset);
-        miss = share - ((label[idx] == LDG_TRUTH_TRUE) ? hi_tgt : lo_tgt);
+        miss = share - ((label[idx] == LDG_TRUTH_TRUE) ? high_tgt : low_tgt);
         weight = share * (CALIBRATION_FULL - share);
         out->grad_slope += miss * score[idx];
         out->grad_offset += miss;
@@ -123,7 +123,7 @@ static void calibration_platt_step_fill(const double *score, const uint8_t *labe
     }
 }
 
-static uint8_t calibration_platt_step_take(const double *score, const uint8_t *label, uint32_t cunt, double hi_tgt, double lo_tgt, const calibration_platt_step_t *step, ldg_math_stat_platt_t *fit)
+static uint8_t calibration_platt_step_take(const double *score, const uint8_t *label, uint32_t cunt, double high_tgt, double low_tgt, const calibration_platt_step_t *step, ldg_math_stat_platt_t *fit)
 {
     double span = (step->curve_slope * step->curve_offset) - (step->curve_cross * step->curve_cross);
     double mov_slope = -((step->curve_offset * step->grad_slope) - (step->curve_cross * step->grad_offset)) / span;
@@ -134,7 +134,7 @@ static uint8_t calibration_platt_step_take(const double *score, const uint8_t *l
 
     while (scale >= CALIBRATION_STEP_MIN)
     {
-        trial = calibration_platt_loss_get(score, label, cunt, fit->slope + (scale * mov_slope), fit->offset + (scale * mov_offset), hi_tgt, lo_tgt);
+        trial = calibration_platt_loss_get(score, label, cunt, fit->slope + (scale * mov_slope), fit->offset + (scale * mov_offset), high_tgt, low_tgt);
 
         if (trial < (fit->loss + (CALIBRATION_ARMIJO * scale * descent)))
         {
@@ -260,8 +260,8 @@ static uint32_t calibration_logit_ck(const double *logit, const uint32_t *label,
 uint32_t ldg_math_stat_platt_fit(const double *score, const uint8_t *label, uint32_t cunt, ldg_math_stat_platt_t *out)
 {
     calibration_platt_step_t step = LDG_STRUCT_ZERO_INIT;
-    double hi_tgt = CALIBRATION_NONE;
-    double lo_tgt = CALIBRATION_NONE;
+    double high_tgt = CALIBRATION_NONE;
+    double low_tgt = CALIBRATION_NONE;
     double pos = CALIBRATION_NONE;
     double neg = CALIBRATION_NONE;
     uint32_t pos_cunt = 0;
@@ -285,17 +285,17 @@ uint32_t ldg_math_stat_platt_fit(const double *score, const uint8_t *label, uint
 
     pos = (double)pos_cunt;
     neg = (double)(cunt - pos_cunt);
-    hi_tgt = (pos + CALIBRATION_PRIOR_ADD) / (pos + CALIBRATION_PRIOR_SPAN);
-    lo_tgt = CALIBRATION_PRIOR_ADD / (neg + CALIBRATION_PRIOR_SPAN);
+    high_tgt = (pos + CALIBRATION_PRIOR_ADD) / (pos + CALIBRATION_PRIOR_SPAN);
+    low_tgt = CALIBRATION_PRIOR_ADD / (neg + CALIBRATION_PRIOR_SPAN);
     out->offset = ldg_math_log_get((pos + CALIBRATION_PRIOR_ADD) / (neg + CALIBRATION_PRIOR_ADD));
-    out->loss = calibration_platt_loss_get(score, label, cunt, out->slope, out->offset, hi_tgt, lo_tgt);
+    out->loss = calibration_platt_loss_get(score, label, cunt, out->slope, out->offset, high_tgt, low_tgt);
 
     while (out->pass_cunt < CALIBRATION_PASS_MAX && advance_is && !out->converged_is)
     {
-        calibration_platt_step_fill(score, label, cunt, out->slope, out->offset, hi_tgt, lo_tgt, &step);
+        calibration_platt_step_fill(score, label, cunt, out->slope, out->offset, high_tgt, low_tgt, &step);
 
-        if (ldg_math_abs_get(step.grad_slope) < (CALIBRATION_GRAD_TOL * (double)cunt) && ldg_math_abs_get(step.grad_offset) < (CALIBRATION_GRAD_TOL * (double)cunt)) { out->converged_is = LDG_TRUTH_TRUE; }
-        else { advance_is = calibration_platt_step_take(score, label, cunt, hi_tgt, lo_tgt, &step, out); }
+        if (ldg_math_absolute_get(step.grad_slope) < (CALIBRATION_GRAD_TOL * (double)cunt) && ldg_math_absolute_get(step.grad_offset) < (CALIBRATION_GRAD_TOL * (double)cunt)) { out->converged_is = LDG_TRUTH_TRUE; }
+        else { advance_is = calibration_platt_step_take(score, label, cunt, high_tgt, low_tgt, &step, out); }
 
         out->pass_cunt++;
     }
@@ -316,7 +316,7 @@ uint32_t ldg_math_stat_platt_apply(const ldg_math_stat_platt_t *fit, double scor
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_stat_temperature_fit(const double *logit, const uint32_t *label, uint32_t row_cunt, uint32_t class_cunt, ldg_math_stat_temperature_t *out)
+uint32_t ldg_math_stat_temp_fit(const double *logit, const uint32_t *label, uint32_t row_cunt, uint32_t class_cunt, ldg_math_stat_temp_t *out)
 {
     calibration_scale_step_t step = LDG_STRUCT_ZERO_INIT;
     double scale = CALIBRATION_FULL;
@@ -339,7 +339,7 @@ uint32_t ldg_math_stat_temperature_fit(const double *logit, const uint32_t *labe
 
     while (out->pass_cunt < CALIBRATION_PASS_MAX && advance_is && !out->converged_is)
     {
-        if (ldg_math_abs_get(step.grad) < (CALIBRATION_GRAD_TOL * (double)row_cunt) || (step.curve > CALIBRATION_CURVE_MIN && ldg_math_abs_get(step.grad / step.curve) < (CALIBRATION_STEP_TOL * scale))) { out->converged_is = LDG_TRUTH_TRUE; }
+        if (ldg_math_absolute_get(step.grad) < (CALIBRATION_GRAD_TOL * (double)row_cunt) || (step.curve > CALIBRATION_CURVE_MIN && ldg_math_absolute_get(step.grad / step.curve) < (CALIBRATION_STEP_TOL * scale))) { out->converged_is = LDG_TRUTH_TRUE; }
         else { advance_is = calibration_scale_step_take(logit, label, row_cunt, class_cunt, &scale, &step); }
 
         out->pass_cunt++;
@@ -351,7 +351,7 @@ uint32_t ldg_math_stat_temperature_fit(const double *logit, const uint32_t *labe
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_stat_temperature_apply(const ldg_math_stat_temperature_t *fit, const double *logit, uint32_t class_cunt, double *dst, uint32_t cap)
+uint32_t ldg_math_stat_temp_apply(const ldg_math_stat_temp_t *fit, const double *logit, uint32_t class_cunt, double *dst, uint32_t cap)
 {
     double peak = CALIBRATION_NONE;
     double total = CALIBRATION_NONE;

@@ -5,18 +5,18 @@ static uint8_t kb_mod_mask_get(uint8_t key_id)
 {
     switch (key_id)
     {
-        case LDG_PROTO_KB_KEY_LEFT_SHIFT:
-            return LDG_PROTO_KB_MOD_LEFT_SHIFT;
-        case LDG_PROTO_KB_KEY_RIGHT_SHIFT:
-            return LDG_PROTO_KB_MOD_RIGHT_SHIFT;
-        case LDG_PROTO_KB_KEY_LEFT_CTRL:
-            return LDG_PROTO_KB_MOD_LEFT_CTRL;
-        case LDG_PROTO_KB_KEY_RIGHT_CTRL:
-            return LDG_PROTO_KB_MOD_RIGHT_CTRL;
-        case LDG_PROTO_KB_KEY_LEFT_ALT:
-            return LDG_PROTO_KB_MOD_LEFT_ALT;
-        case LDG_PROTO_KB_KEY_RIGHT_ALT:
-            return LDG_PROTO_KB_MOD_RIGHT_ALT;
+        case LDG_PROTO_KB_KEY_LHS_SHIFT:
+            return LDG_PROTO_KB_MOD_LHS_SHIFT;
+        case LDG_PROTO_KB_KEY_RHS_SHIFT:
+            return LDG_PROTO_KB_MOD_RHS_SHIFT;
+        case LDG_PROTO_KB_KEY_LHS_CTRL:
+            return LDG_PROTO_KB_MOD_LHS_CTRL;
+        case LDG_PROTO_KB_KEY_RHS_CTRL:
+            return LDG_PROTO_KB_MOD_RHS_CTRL;
+        case LDG_PROTO_KB_KEY_LHS_ALT:
+            return LDG_PROTO_KB_MOD_LHS_ALT;
+        case LDG_PROTO_KB_KEY_RHS_ALT:
+            return LDG_PROTO_KB_MOD_RHS_ALT;
         default:
             return 0;
     }

@@ -122,7 +122,7 @@ uint32_t ldg_math_phys_dt_tick_get(const ldg_math_phys_ctx_t *ctx, double *out);
 uint32_t ldg_math_phys_region_probe_get(const ldg_math_phys_ctx_t *ctx, uint32_t region, const double *pos, double *out);
 uint32_t ldg_math_phys_em_port_capture(ldg_math_phys_ctx_t *ctx, uint32_t region);
 uint32_t ldg_math_phys_em_port_gpu_pack(const ldg_math_phys_ctx_t *ctx, uint32_t region, uint32_t *out_word, double *out_val, const double **out_pattern, uint64_t *out_pattern_cunt, uint32_t *out_pm_cunt);
-uint32_t ldg_math_phys_em_port_batch_push(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *span, uint64_t span_ticks);
+uint32_t ldg_math_phys_em_port_batch_push(ldg_math_phys_ctx_t *ctx, uint32_t region, const double *span, uint64_t span_tick_cunt);
 uint32_t ldg_math_phys_atmosphere_compute_solve(ldg_math_phys_ctx_t *ctx);
 uint32_t ldg_math_phys_atmosphere_vol_compute_get(const ldg_math_phys_ctx_t *ctx, const ldg_math_phys_atmosphere_vol_desc_t *desc, double *out_transmittance, double *out_inscatter);
 uint32_t ldg_math_phys_atmosphere_cpu_solve(ldg_math_phys_ctx_t *ctx);

@@ -2,7 +2,6 @@
 #include <dangling/sched/sched.h>
 #include <dangling/math/math.h>
 #include <dangling/time/time.h>
-#include <dangling/arch/fence.h>
 #include <dangling/arch/atomic.h>
 #include <dangling/core/arith.h>
 #include <dangling/core/err.h>
@@ -36,7 +35,7 @@ static uint32_t sched_worker_idle_wait(ldg_sched_ctx_t *ctx, uint32_t seen)
     ret = ldg_mut_lock(&ctx->work_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    while (ret == LDG_ERR_AOK && !LDG_RD_ONCE(ctx->exec_stop) && LDG_LD_ACQUIRE(ctx->work_seq) == seen) { ret = ldg_cond_wait(&ctx->work_cond, &ctx->work_mut); }
+    while (ret == LDG_ERR_AOK && !ldg_atomic_uint32_ld_get(&ctx->exec_stop) && ldg_atomic_uint32_ld_get(&ctx->work_seq) == seen) { ret = ldg_cond_wait(&ctx->work_cond, &ctx->work_mut); }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
@@ -55,7 +54,7 @@ static uint32_t sched_cond_bcast(ldg_sched_ctx_t *ctx, ldg_cond_t *cond, uint8_t
     ret = ldg_mut_lock(&ctx->work_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (work_is == LDG_TRUTH_TRUE) { LDG_ST_RELEASE(ctx->work_seq, ctx->work_seq + LDG_SCHED_STEP); }
+    if (work_is == LDG_TRUTH_TRUE) { ldg_atomic_uint32_st_set(&ctx->work_seq, ctx->work_seq + LDG_SCHED_STEP); }
 
     ret = ldg_cond_bcast(cond);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
@@ -75,12 +74,12 @@ static uint32_t sched_drain_wait(ldg_sched_ctx_t *ctx)
     ret = ldg_mut_lock(&ctx->work_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    while (ret == LDG_ERR_AOK && LDG_LD_ACQUIRE(ctx->active_jobs) != 0) { ret = ldg_cond_timedwait(&ctx->done_cond, &ctx->work_mut, LDG_SCHED_DRAIN_WAIT_MS); }
+    while (ret == LDG_ERR_AOK && ldg_atomic_uint32_ld_get(&ctx->active_jobs) != 0) { ret = ldg_cond_timedwait(&ctx->done_cond, &ctx->work_mut, LDG_SCHED_DRAIN_WAIT_MS); }
 
     ret = ldg_mut_unlock(&ctx->work_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_LD_ACQUIRE(ctx->active_jobs) != 0) { return LDG_ERR_TIMEOUT; }
+    if (ldg_atomic_uint32_ld_get(&ctx->active_jobs) != 0) { return LDG_ERR_TIMEOUT; }
 
     return LDG_ERR_AOK;
 }
@@ -92,7 +91,7 @@ static uint64_t sched_spin_wait_ms_get(ldg_sched_ctx_t *ctx)
     uint64_t wait = LDG_SCHED_SPIN_WAIT_MS_MIN;
     uint64_t tick = ctx->conf.timer_tick_ns / LDG_NS_PER_MS;
 
-    if (ctx->fixed_accumulator < LDG_MS_PER_SEC) { gap = LDG_MS_PER_SEC - ctx->fixed_accumulator; }
+    if (ctx->fixed_cum < LDG_MS_PER_SEC) { gap = LDG_MS_PER_SEC - ctx->fixed_cum; }
 
     if (rate > 0) { wait = (gap + rate - LDG_SCHED_STEP) / rate; }
 
@@ -112,11 +111,11 @@ static uint32_t sched_spin_idle_wait(ldg_sched_ctx_t *ctx, uint64_t wait_ms)
     ret = ldg_mut_lock(&ctx->work_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_LD_ACQUIRE(ctx->spin_wake) != LDG_TRUTH_TRUE && !LDG_RD_ONCE(ctx->should_stop)) { ret = ldg_cond_timedwait(&ctx->spin_cond, &ctx->work_mut, wait_ms); }
+    if (ldg_atomic_uint32_ld_get(&ctx->spin_wake) != LDG_TRUTH_TRUE && !ldg_atomic_uint32_ld_get(&ctx->should_stop)) { ret = ldg_cond_timedwait(&ctx->spin_cond, &ctx->work_mut, wait_ms); }
 
     if (ret == LDG_ERR_TIMEOUT) { ret = LDG_ERR_AOK; }
 
-    LDG_ST_RELEASE(ctx->spin_wake, LDG_TRUTH_FALSE);
+    ldg_atomic_uint32_st_set(&ctx->spin_wake, LDG_TRUTH_FALSE);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
@@ -135,7 +134,7 @@ static uint32_t sched_spin_wake(ldg_sched_ctx_t *ctx)
     ret = ldg_mut_lock(&ctx->work_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    LDG_ST_RELEASE(ctx->spin_wake, LDG_TRUTH_TRUE);
+    ldg_atomic_uint32_st_set(&ctx->spin_wake, LDG_TRUTH_TRUE);
 
     ret = ldg_cond_bcast(&ctx->spin_cond);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
@@ -223,10 +222,10 @@ static uint32_t sched_worker_loop(uint32_t worker_id, void *arg)
 
     ctx = (ldg_sched_ctx_t *)arg;
 
-    while (!LDG_RD_ONCE(ctx->exec_stop))
+    while (!ldg_atomic_uint32_ld_get(&ctx->exec_stop))
     {
         got = LDG_TRUTH_FALSE;
-        seen = LDG_LD_ACQUIRE(ctx->work_seq);
+        seen = ldg_atomic_uint32_ld_get(&ctx->work_seq);
 
         for (scan = 0; scan < ctx->conf.worker_cunt; scan++)
         {
@@ -248,14 +247,14 @@ static uint32_t sched_worker_loop(uint32_t worker_id, void *arg)
 
         ret = ldg_sched_job_run(&ctx->job_pool, job, &res);
 
-        if (ret == LDG_ERR_AOK && ctx->conf.est_strat == LDG_SCHED_EST_STRAT_BAYES && res == LDG_SCHED_JOB_RES_DONE)
+        if (ret == LDG_ERR_AOK && ctx->conf.estimate_strat == LDG_SCHED_ESTIMATE_STRAT_BAYES && res == LDG_SCHED_JOB_RES_DONE)
         {
             job_idx = job - LDG_SCHED_STEP;
             ret = ldg_math_stat_bayes_observe(&ctx->bayes, ctx->job_pool.jobs[job_idx].job_class, (double)ctx->job_pool.jobs[job_idx].actual_duration);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("sched: bayes observe failed"); }
         }
 
-        if (LDG_SUB_FETCH(ctx->active_jobs, LDG_SCHED_STEP) == 0)
+        if (ldg_atomic_uint32_sub_get(&ctx->active_jobs, LDG_SCHED_STEP) == LDG_SCHED_STEP)
         {
             ret = sched_cond_bcast(ctx, &ctx->done_cond, LDG_TRUTH_FALSE);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -272,13 +271,13 @@ LDG_EXPORT uint32_t ldg_sched_conf_default_get(ldg_sched_conf_t *conf)
     if (LDG_UNLIKELY(ldg_mem_zero(conf, sizeof(ldg_sched_conf_t)) != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
 
     conf->fixed_rate = LDG_SCHED_FIXED_RATE;
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_FRAME_DEADLINE_NUM_DEFAULT, LDG_SCHED_FRAME_DEADLINE_DEN_DEFAULT, &conf->spin_budget) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_FRAME_DEADLINE_NUM_DEFAULT, LDG_SCHED_FRAME_DEADLINE_DENOMINATOR_DEFAULT, &conf->spin_budget) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_CRIT_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_CRIT_DEN_DEFAULT, &conf->plot_weight_crit) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_CRIT_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_CRIT_DENOMINATOR_DEFAULT, &conf->plot_weight_crit) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_REMAINING_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_REMAINING_DEN_DEFAULT, &conf->plot_weight_remaining) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_REMAINING_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_REMAINING_DENOMINATOR_DEFAULT, &conf->plot_weight_remaining) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
-    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_DEADLINE_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_DEADLINE_DEN_DEFAULT, &conf->plot_weight_deadline) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(ldg_math_rational_set(LDG_SCHED_PLOT_WEIGHT_DEADLINE_NUM_DEFAULT, LDG_SCHED_PLOT_WEIGHT_DEADLINE_DENOMINATOR_DEFAULT, &conf->plot_weight_deadline) != LDG_ERR_AOK)) { return LDG_ERR_MATH_VAL_INVALID; }
 
     conf->svm_cost = LDG_SCHED_SVM_COST_DEFAULT;
     conf->svm_epsilon = LDG_SCHED_SVM_EPSILON_DEFAULT;
@@ -288,7 +287,7 @@ LDG_EXPORT uint32_t ldg_sched_conf_default_get(ldg_sched_conf_t *conf)
     conf->bayes_prior_beta = LDG_MATH_STAT_BAYES_PRIOR_BETA_DEFAULT;
     conf->bayes_risk_k = LDG_MATH_STAT_BAYES_RISK_K_DEFAULT;
     conf->timer_tick_ns = LDG_NS_PER_MS;
-    conf->est_strat = LDG_SCHED_EST_STRAT_MANUAL;
+    conf->estimate_strat = LDG_SCHED_ESTIMATE_STRAT_MANUAL;
     conf->prio_cb = 0x0;
     conf->worker_cunt = LDG_SCHED_WORKER_CUNT_DEFAULT;
     conf->tracing_en = LDG_TRUTH_TRUE;
@@ -310,7 +309,7 @@ static uint32_t sched_init_unwind(ldg_sched_ctx_t *ctx, uint32_t stage, uint32_t
 
     if (stage >= LDG_SCHED_INIT_STAGE_POOL)
     {
-        LDG_WR_ONCE(ctx->exec_stop, LDG_TRUTH_TRUE);
+        ldg_atomic_uint32_st_set(&ctx->exec_stop, LDG_TRUTH_TRUE);
 
         sched_unwind_log(LDG_LOGGING_LVL_WARN, "wake", sched_cond_bcast(ctx, &ctx->work_cond, LDG_TRUTH_TRUE));
 
@@ -434,7 +433,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_init(ldg_sched_ctx_t *ctx, const ldg_sched_con
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return sched_init_unwind(ctx, LDG_SCHED_INIT_STAGE_POOL, deque_cunt, ret); }
     }
 
-    ctx->fixed_accumulator = 0;
+    ctx->fixed_cum = 0;
     ctx->should_stop = 0;
     ctx->is_init = LDG_TRUTH_TRUE;
 
@@ -460,7 +459,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_shutdown(ldg_sched_ctx_t *ctx)
 
     if (ctx->conf.worker_cunt >= 2)
     {
-        LDG_WR_ONCE(ctx->exec_stop, LDG_TRUTH_TRUE);
+        ldg_atomic_uint32_st_set(&ctx->exec_stop, LDG_TRUTH_TRUE);
         ret = sched_cond_bcast(ctx, &ctx->work_cond, LDG_TRUTH_TRUE);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -504,7 +503,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_spin(ldg_sched_ctx_t *ctx)
     ret = ldg_sched_ctx_event_emit(ctx, ctx->phase_events[LDG_SCHED_PHASE_START]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    while (!LDG_RD_ONCE(ctx->should_stop))
+    while (!ldg_atomic_uint32_ld_get(&ctx->should_stop))
     {
         ldg_time_tick(&ctx->time_ctx);
 
@@ -521,11 +520,11 @@ LDG_EXPORT uint32_t ldg_sched_ctx_spin(ldg_sched_ctx_t *ctx)
         ret = ldg_sched_ctx_event_emit(ctx, ctx->phase_events[LDG_SCHED_PHASE_SPIN_BEGIN]);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        ctx->fixed_accumulator += spin_dt * (uint64_t)ctx->conf.fixed_rate;
+        ctx->fixed_cum += spin_dt * (uint64_t)ctx->conf.fixed_rate;
 
         busy = LDG_TRUTH_FALSE;
 
-        while (ctx->fixed_accumulator >= LDG_MS_PER_SEC)
+        while (ctx->fixed_cum >= LDG_MS_PER_SEC)
         {
             busy = LDG_TRUTH_TRUE;
             step_ctx.dt = LDG_SCHED_STEP_DT_NONE;
@@ -536,7 +535,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_spin(ldg_sched_ctx_t *ctx)
             ret = ldg_sched_ctx_event_ctx_emit(ctx, ctx->phase_events[LDG_SCHED_PHASE_FIXED_STEP], &step_ctx, (uint64_t)sizeof(step_ctx));
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-            ctx->fixed_accumulator -= LDG_MS_PER_SEC;
+            ctx->fixed_cum -= LDG_MS_PER_SEC;
         }
 
         ret = ldg_sched_job_done_reclaim(&ctx->job_pool, &reclaimed);
@@ -584,19 +583,19 @@ LDG_EXPORT uint32_t ldg_sched_ctx_stop(ldg_sched_ctx_t *ctx)
 
     if (LDG_UNLIKELY(ctx->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    LDG_WR_ONCE(ctx->should_stop, LDG_TRUTH_TRUE);
+    ldg_atomic_uint32_st_set(&ctx->should_stop, LDG_TRUTH_TRUE);
 
     return sched_spin_wake(ctx);
 }
 
-static uint32_t sched_ctx_est_apply(ldg_sched_ctx_t *ctx)
+static uint32_t sched_ctx_estimate_apply(ldg_sched_ctx_t *ctx)
 {
-    double est = 0.0;
+    double estimate = 0.0;
     uint32_t idx = 0;
     uint32_t ret = 0;
     uint8_t state = 0;
 
-    if (ctx->conf.est_strat != LDG_SCHED_EST_STRAT_BAYES) { return LDG_ERR_AOK; }
+    if (ctx->conf.estimate_strat != LDG_SCHED_ESTIMATE_STRAT_BAYES) { return LDG_ERR_AOK; }
 
     for (idx = 0; idx < LDG_SCHED_JOB_MAX; idx++)
     {
@@ -605,11 +604,11 @@ static uint32_t sched_ctx_est_apply(ldg_sched_ctx_t *ctx)
 
         if (ctx->job_pool.jobs[idx].job_class >= LDG_MATH_STAT_BAYES_KIND_MAX) { continue; }
 
-        ret = ldg_math_stat_bayes_proj(&ctx->bayes, ctx->job_pool.jobs[idx].job_class, &est);
+        ret = ldg_math_stat_bayes_proj(&ctx->bayes, ctx->job_pool.jobs[idx].job_class, &estimate);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        ctx->job_pool.jobs[idx].est_duration = LDG_SCHED_DURATION_NONE;
-        if (est > 0.0) { ctx->job_pool.jobs[idx].est_duration = (uint64_t)est; }
+        ctx->job_pool.jobs[idx].estimate_duration = LDG_SCHED_DURATION_NONE;
+        if (estimate > 0.0) { ctx->job_pool.jobs[idx].estimate_duration = (uint64_t)estimate; }
     }
 
     return LDG_ERR_AOK;
@@ -637,7 +636,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_drain(ldg_sched_ctx_t *ctx)
 
     if (ctx->conf.worker_cunt < LDG_SCHED_MULTI_WORKER_MIN)
     {
-        ret = sched_ctx_est_apply(ctx);
+        ret = sched_ctx_estimate_apply(ctx);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         ret = ldg_sched_job_plot(&ctx->job_pool, ctx->astar, ctx->job_order, (uint64_t)LDG_SCHED_JOB_MAX, &order_cunt);
@@ -648,7 +647,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_drain(ldg_sched_ctx_t *ctx)
             ret = ldg_sched_job_run(&ctx->job_pool, ctx->job_order[idx], &res);
             if (ret != LDG_ERR_AOK) { continue; }
 
-            if (ctx->conf.est_strat == LDG_SCHED_EST_STRAT_BAYES && res == LDG_SCHED_JOB_RES_DONE)
+            if (ctx->conf.estimate_strat == LDG_SCHED_ESTIMATE_STRAT_BAYES && res == LDG_SCHED_JOB_RES_DONE)
             {
                 job_idx = ctx->job_order[idx] - LDG_SCHED_STEP;
                 ret = ldg_math_stat_bayes_observe(&ctx->bayes, ctx->job_pool.jobs[job_idx].job_class, (double)ctx->job_pool.jobs[job_idx].actual_duration);
@@ -671,7 +670,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_drain(ldg_sched_ctx_t *ctx)
 
         if (LDG_UNLIKELY(now < start || now - start > (uint64_t)INT64_MAX)) { return LDG_ERR_TIMEOUT; }
 
-        ret = ldg_math_rational_set((int64_t)(now - start), LDG_MATH_RATIONAL_WHOLE_DEN, &elapsed);
+        ret = ldg_math_rational_set((int64_t)(now - start), LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, &elapsed);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         ret = ldg_math_rational_cmp(&elapsed, &ctx->job_pool.frame_deadline, &ord);
@@ -679,7 +678,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_drain(ldg_sched_ctx_t *ctx)
 
         if (ord != LDG_ARITH_ORD_LT) { return LDG_ERR_TIMEOUT; }
 
-        ret = sched_ctx_est_apply(ctx);
+        ret = sched_ctx_estimate_apply(ctx);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         ret = ldg_sched_job_plot(&ctx->job_pool, ctx->astar, ctx->job_order, (uint64_t)LDG_SCHED_JOB_MAX, &order_cunt);
@@ -700,14 +699,14 @@ LDG_EXPORT uint32_t ldg_sched_ctx_drain(ldg_sched_ctx_t *ctx)
 
         if (wave_cunt == 0) { break; }
 
-        LDG_FETCH_ADD(ctx->active_jobs, (uint32_t)wave_cunt);
+        ldg_atomic_uint32_add_get(&ctx->active_jobs, (uint32_t)wave_cunt);
 
         for (idx = 0; idx < wave_cunt; idx++)
         {
             ret = ldg_sched_worker_deque_push(&ctx->worker_deques[0], ctx->job_order[idx]);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
             {
-                LDG_FETCH_SUB(ctx->active_jobs, LDG_SCHED_STEP);
+                ldg_atomic_uint32_sub_get(&ctx->active_jobs, LDG_SCHED_STEP);
                 LDG_ERRLOG_ERR("sched: drain wave push failed; job dropped");
             }
         }
@@ -863,20 +862,20 @@ LDG_EXPORT uint32_t ldg_sched_ctx_job_deadline_set(ldg_sched_ctx_t *ctx, ldg_sch
     return ldg_sched_job_deadline_set(&ctx->job_pool, id, deadline);
 }
 
-LDG_EXPORT uint32_t ldg_sched_ctx_est_strat_set(ldg_sched_ctx_t *ctx, uint32_t est_strat)
+LDG_EXPORT uint32_t ldg_sched_ctx_estimate_strat_set(ldg_sched_ctx_t *ctx, uint32_t estimate_strat)
 {
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(ctx->is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
-    if (LDG_UNLIKELY(est_strat >= LDG_SCHED_EST_STRAT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(estimate_strat >= LDG_SCHED_ESTIMATE_STRAT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ctx->conf.est_strat = est_strat;
+    ctx->conf.estimate_strat = estimate_strat;
 
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_sched_ctx_est_strat_get(ldg_sched_ctx_t *ctx, uint32_t *out)
+LDG_EXPORT uint32_t ldg_sched_ctx_estimate_strat_get(ldg_sched_ctx_t *ctx, uint32_t *out)
 {
     if (LDG_UNLIKELY(!ctx || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -884,7 +883,7 @@ LDG_EXPORT uint32_t ldg_sched_ctx_est_strat_get(ldg_sched_ctx_t *ctx, uint32_t *
 
     *out = 0;
 
-    *out = ctx->conf.est_strat;
+    *out = ctx->conf.estimate_strat;
 
     return LDG_ERR_AOK;
 }

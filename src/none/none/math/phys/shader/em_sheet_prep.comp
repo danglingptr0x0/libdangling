@@ -21,8 +21,8 @@ struct face_desc
     double ca_mod;
     double cb_mod;
     double inv_dual;
-    double inv_lo;
-    double inv_hi;
+    double inv_low;
+    double inv_high;
     uint cell;
     uint sheet_idx;
     uint normal_axis;

@@ -3,7 +3,6 @@
 #include <setupapi.h>
 
 #define LDG_IO_SERIAL_NO_FLAG 0
-#define LDG_IO_SERIAL_PROBE_MAX 256
 #define LDG_IO_SERIAL_WIDE_MAX 128
 #define LDG_IO_SERIAL_MB_NO_FLAG 0
 #define LDG_IO_SERIAL_MB_NULL_TERM (-1)
@@ -212,11 +211,13 @@ uint32_t ldg_io_serial_port_list(ldg_io_serial_port_t *out, uint64_t cap, uint64
     uint64_t len = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     info_set = SetupDiGetClassDevsW(&ports_class, 0x0, 0x0, DIGCF_PRESENT);
     if (LDG_UNLIKELY(info_set == INVALID_HANDLE_VALUE)) { return LDG_ERR_NOT_FOUND; }
@@ -229,6 +230,12 @@ uint32_t ldg_io_serial_port_list(ldg_io_serial_port_t *out, uint64_t cap, uint64
         if (ret != LDG_ERR_AOK) { continue; }
 
         if (ldg_str_fmt(path, LDG_IO_SERIAL_PATH_MAX, &len, "\\\\.\\%.32s", name) != LDG_ERR_AOK) { continue; }
+
+        if (!out)
+        {
+            found += LDG_IO_SERIAL_STEP;
+            continue;
+        }
 
         ret = ldg_mem_secure_cpy(out[found].path, path, len + LDG_STR_TERM_SIZE);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))

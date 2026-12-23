@@ -22,8 +22,8 @@ static uint32_t swapchain_depth_create(ldg_gpu_ctx_t *ctx, ldg_gpu_swapchain_ent
 
     img_info.imageType = VK_IMAGE_TYPE_2D;
     img_info.format = depth_vk;
-    img_info.extent.width = sc->w;
-    img_info.extent.height = sc->h;
+    img_info.extent.width = sc->width;
+    img_info.extent.height = sc->height;
     img_info.extent.depth = 1;
     img_info.mipLevels = 1;
     img_info.arrayLayers = 1;
@@ -101,14 +101,14 @@ static uint32_t swapchain_depth_destroy(ldg_gpu_swapchain_entry_t *sc, VkDevice 
 
 static uint32_t swapchain_fbos_destroy(ldg_gpu_swapchain_entry_t *sc, VkDevice dev)
 {
-    uint32_t i = 0;
+    uint32_t idx = 0;
 
     if (LDG_UNLIKELY(!sc)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    for (i = 0; i < sc->img_cunt && i < LDG_GPU_SWAPCHAIN_IMG_MAX; i++) { if (sc->imgs[i].fbo)
+    for (idx = 0; idx < sc->img_cunt && idx < LDG_GPU_SWAPCHAIN_IMG_MAX; idx++) { if (sc->imgs[idx].fbo)
         {
-            vkDestroyFramebuffer(dev, (VkFramebuffer)sc->imgs[i].fbo, 0x0);
-            sc->imgs[i].fbo = 0x0;
+            vkDestroyFramebuffer(dev, (VkFramebuffer)sc->imgs[idx].fbo, 0x0);
+            sc->imgs[idx].fbo = 0x0;
         }
     }
     sc->cached_renderpass_id = UINT32_MAX;
@@ -117,14 +117,14 @@ static uint32_t swapchain_fbos_destroy(ldg_gpu_swapchain_entry_t *sc, VkDevice d
 
 static uint32_t swapchain_img_views_destroy(ldg_gpu_swapchain_entry_t *sc, VkDevice dev)
 {
-    uint32_t i = 0;
+    uint32_t idx = 0;
 
     if (LDG_UNLIKELY(!sc)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    for (i = 0; i < sc->img_cunt && i < LDG_GPU_SWAPCHAIN_IMG_MAX; i++) { if (sc->imgs[i].img_view)
+    for (idx = 0; idx < sc->img_cunt && idx < LDG_GPU_SWAPCHAIN_IMG_MAX; idx++) { if (sc->imgs[idx].img_view)
         {
-            vkDestroyImageView(dev, (VkImageView)sc->imgs[i].img_view, 0x0);
-            sc->imgs[i].img_view = 0x0;
+            vkDestroyImageView(dev, (VkImageView)sc->imgs[idx].img_view, 0x0);
+            sc->imgs[idx].img_view = 0x0;
         }
     }
 
@@ -137,7 +137,7 @@ static uint32_t swapchain_img_views_create(ldg_gpu_swapchain_entry_t *sc, VkDevi
     VkImageViewCreateInfo view_info = { .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
     uint32_t img_cunt = LDG_GPU_SWAPCHAIN_IMG_MAX;
     VkFormat color_vk = VK_FORMAT_UNDEFINED;
-    uint32_t i = 0;
+    uint32_t idx = 0;
 
     if (LDG_UNLIKELY(vkGetSwapchainImagesKHR(dev, vk_sc, &img_cunt, imgs) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
 
@@ -146,10 +146,10 @@ static uint32_t swapchain_img_views_create(ldg_gpu_swapchain_entry_t *sc, VkDevi
     sc->img_cunt = img_cunt;
     color_vk = (VkFormat)ldg_gpu_fmt_to_vk(sc->color_fmt);
 
-    for (i = 0; i < img_cunt; i++)
+    for (idx = 0; idx < img_cunt; idx++)
     {
         view_info = (VkImageViewCreateInfo) { .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
-        view_info.image = imgs[i];
+        view_info.image = imgs[idx];
         view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
         view_info.format = color_vk;
         view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -158,7 +158,7 @@ static uint32_t swapchain_img_views_create(ldg_gpu_swapchain_entry_t *sc, VkDevi
         view_info.subresourceRange.baseArrayLayer = 0;
         view_info.subresourceRange.layerCount = 1;
 
-        if (LDG_UNLIKELY(vkCreateImageView(dev, &view_info, 0x0, (VkImageView *)&sc->imgs[i].img_view) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
+        if (LDG_UNLIKELY(vkCreateImageView(dev, &view_info, 0x0, (VkImageView *)&sc->imgs[idx].img_view) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
     }
 
     return LDG_ERR_AOK;
@@ -169,21 +169,21 @@ static uint32_t swapchain_sync_create(ldg_gpu_ctx_t *ctx, ldg_gpu_swapchain_entr
     VkSemaphoreCreateInfo sem_info = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     VkFenceCreateInfo fence_info = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
     VkCommandBufferAllocateInfo cmd_alloc = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
-    uint32_t i = 0;
+    uint32_t idx = 0;
     fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
     cmd_alloc.commandPool = (VkCommandPool)ctx->cmd_pool;
     cmd_alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     cmd_alloc.commandBufferCount = 1;
 
-    for (i = 0; i < LDG_GPU_FRAME_IN_FLIGHT; i++)
+    for (idx = 0; idx < LDG_GPU_FRAME_IN_FLIGHT; idx++)
     {
-        if (LDG_UNLIKELY(vkCreateSemaphore(dev, &sem_info, 0x0, (VkSemaphore *)&sc->frame_sync[i].img_available_sem) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
+        if (LDG_UNLIKELY(vkCreateSemaphore(dev, &sem_info, 0x0, (VkSemaphore *)&sc->frame_sync[idx].img_avail_sem) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
 
-        if (LDG_UNLIKELY(vkCreateSemaphore(dev, &sem_info, 0x0, (VkSemaphore *)&sc->frame_sync[i].render_finished_sem) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
+        if (LDG_UNLIKELY(vkCreateSemaphore(dev, &sem_info, 0x0, (VkSemaphore *)&sc->frame_sync[idx].render_finished_sem) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
 
-        if (LDG_UNLIKELY(vkCreateFence(dev, &fence_info, 0x0, (VkFence *)&sc->frame_sync[i].in_flight_fence) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
+        if (LDG_UNLIKELY(vkCreateFence(dev, &fence_info, 0x0, (VkFence *)&sc->frame_sync[idx].in_flight_fence) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
 
-        if (LDG_UNLIKELY(vkAllocateCommandBuffers(dev, &cmd_alloc, (VkCommandBuffer *)&sc->frame_sync[i].cmd_buff) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
+        if (LDG_UNLIKELY(vkAllocateCommandBuffers(dev, &cmd_alloc, (VkCommandBuffer *)&sc->frame_sync[idx].cmd_buff) != VK_SUCCESS)) { return LDG_ERR_GPU_SWAPCHAIN_CREATE; }
     }
 
     return LDG_ERR_AOK;
@@ -207,7 +207,7 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_create(void *vk, const ldg_gpu_swapchain_d
     VkColorSpaceKHR chosen_color_space = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
     uint32_t img_cunt = 0;
     uint32_t ret = 0;
-    uint32_t i = 0;
+    uint32_t idx = 0;
 
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -242,9 +242,9 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_create(void *vk, const ldg_gpu_swapchain_d
         return LDG_ERR_GPU_SWAPCHAIN_CREATE;
     }
 
-    for (i = 0; i < LDG_GPU_SWAPCHAIN_MAX; i++) { if (!ctx->swapchains[i].in_use)
+    for (idx = 0; idx < LDG_GPU_SWAPCHAIN_MAX; idx++) { if (!ctx->swapchains[idx].in_use)
         {
-            slot = i;
+            slot = idx;
             break;
         }
     }
@@ -269,10 +269,10 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_create(void *vk, const ldg_gpu_swapchain_d
 
     chosen_vk_fmt = surf_fmts[0].format;
     chosen_color_space = surf_fmts[0].colorSpace;
-    for (i = 0; i < fmt_cunt; i++) { if (surf_fmts[i].format == VK_FORMAT_B8G8R8A8_SRGB && surf_fmts[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+    for (idx = 0; idx < fmt_cunt; idx++) { if (surf_fmts[idx].format == VK_FORMAT_B8G8R8A8_SRGB && surf_fmts[idx].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
         {
-            chosen_vk_fmt = surf_fmts[i].format;
-            chosen_color_space = surf_fmts[i].colorSpace;
+            chosen_vk_fmt = surf_fmts[idx].format;
+            chosen_color_space = surf_fmts[idx].colorSpace;
             break;
         }
     }
@@ -289,8 +289,8 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_create(void *vk, const ldg_gpu_swapchain_d
     sc_info.minImageCount = img_cunt;
     sc_info.imageFormat = chosen_vk_fmt;
     sc_info.imageColorSpace = chosen_color_space;
-    sc_info.imageExtent.width = desc->w;
-    sc_info.imageExtent.height = desc->h;
+    sc_info.imageExtent.width = desc->width;
+    sc_info.imageExtent.height = desc->height;
     sc_info.imageArrayLayers = 1;
     sc_info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     sc_info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
@@ -308,13 +308,13 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_create(void *vk, const ldg_gpu_swapchain_d
     ctx->swapchains[slot] = (ldg_gpu_swapchain_entry_t)LDG_STRUCT_ZERO_INIT;
     ctx->swapchains[slot].vk_swapchain = (void *)vk_sc;
     ctx->swapchains[slot].surface_id = desc->surface_id;
-    ctx->swapchains[slot].w = desc->w;
-    ctx->swapchains[slot].h = desc->h;
+    ctx->swapchains[slot].width = desc->width;
+    ctx->swapchains[slot].height = desc->height;
     ctx->swapchains[slot].color_fmt = chosen_fmt;
     ctx->swapchains[slot].depth_fmt = desc->depth_fmt;
     ctx->swapchains[slot].present_mode = desc->present_mode;
     ctx->swapchains[slot].cached_renderpass_id = UINT32_MAX;
-    ctx->swapchains[slot].current_frame_idx = 0;
+    ctx->swapchains[slot].curr_frame_idx = 0;
     ctx->swapchains[slot].in_use = 1;
 
     ret = swapchain_img_views_create(&ctx->swapchains[slot], dev, vk_sc);
@@ -358,8 +358,8 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_create(void *vk, const ldg_gpu_swapchain_d
 
     out->id = slot;
     out->img_cunt = ctx->swapchains[slot].img_cunt;
-    out->w = desc->w;
-    out->h = desc->h;
+    out->width = desc->width;
+    out->height = desc->height;
 
     return ldg_mut_unlock(&ctx->mut);
 }
@@ -370,7 +370,7 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_destroy(void *vk, uint32_t swapchain_id)
     VkDevice dev = VK_NULL_HANDLE;
     ldg_gpu_swapchain_entry_t *sc = 0x0;
     uint32_t ret = 0;
-    uint32_t i = 0;
+    uint32_t idx = 0;
 
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -395,15 +395,15 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_destroy(void *vk, uint32_t swapchain_id)
         return LDG_ERR_GPU_SWAPCHAIN_NOT_FOUND;
     }
 
-    for (i = 0; i < LDG_GPU_FRAME_IN_FLIGHT; i++)
+    for (idx = 0; idx < LDG_GPU_FRAME_IN_FLIGHT; idx++)
     {
-        if (sc->frame_sync[i].in_flight_fence) { vkDestroyFence(dev, (VkFence)sc->frame_sync[i].in_flight_fence, 0x0); }
+        if (sc->frame_sync[idx].in_flight_fence) { vkDestroyFence(dev, (VkFence)sc->frame_sync[idx].in_flight_fence, 0x0); }
 
-        if (sc->frame_sync[i].img_available_sem) { vkDestroySemaphore(dev, (VkSemaphore)sc->frame_sync[i].img_available_sem, 0x0); }
+        if (sc->frame_sync[idx].img_avail_sem) { vkDestroySemaphore(dev, (VkSemaphore)sc->frame_sync[idx].img_avail_sem, 0x0); }
 
-        if (sc->frame_sync[i].render_finished_sem) { vkDestroySemaphore(dev, (VkSemaphore)sc->frame_sync[i].render_finished_sem, 0x0); }
+        if (sc->frame_sync[idx].render_finished_sem) { vkDestroySemaphore(dev, (VkSemaphore)sc->frame_sync[idx].render_finished_sem, 0x0); }
 
-        if (sc->frame_sync[i].cmd_buff) { vkFreeCommandBuffers(dev, (VkCommandPool)ctx->cmd_pool, 1, (VkCommandBuffer *)&sc->frame_sync[i].cmd_buff); }
+        if (sc->frame_sync[idx].cmd_buff) { vkFreeCommandBuffers(dev, (VkCommandPool)ctx->cmd_pool, 1, (VkCommandBuffer *)&sc->frame_sync[idx].cmd_buff); }
     }
 
     if (LDG_UNLIKELY(swapchain_fbos_destroy(sc, dev) != LDG_ERR_AOK)) { LDG_ERRLOG_WARN("framebuffers destroy failed"); }
@@ -497,8 +497,8 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_recreate(void *vk, uint32_t swapchain_id, 
     vkDestroySwapchainKHR(dev, old_sc, 0x0);
 
     sc->vk_swapchain = (void *)new_sc;
-    sc->w = new_w;
-    sc->h = new_h;
+    sc->width = new_w;
+    sc->height = new_h;
 
     ret = swapchain_img_views_create(sc, dev, new_sc);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
@@ -553,9 +553,9 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_img_acquire(void *vk, uint32_t swapchain_i
         return LDG_ERR_GPU_SWAPCHAIN_NOT_FOUND;
     }
 
-    fidx = sc->current_frame_idx;
+    fidx = sc->curr_frame_idx;
     in_flight = (VkFence)sc->frame_sync[fidx].in_flight_fence;
-    img_avail = (VkSemaphore)sc->frame_sync[fidx].img_available_sem;
+    img_avail = (VkSemaphore)sc->frame_sync[fidx].img_avail_sem;
 
     if (LDG_UNLIKELY(vkWaitForFences(dev, 1, &in_flight, VK_TRUE, UINT64_MAX) != VK_SUCCESS))
     {
@@ -613,7 +613,7 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_present(void *vk, uint32_t swapchain_id, u
         return LDG_ERR_GPU_SWAPCHAIN_NOT_FOUND;
     }
 
-    fidx = sc->current_frame_idx;
+    fidx = sc->curr_frame_idx;
     vk_sc = (VkSwapchainKHR)sc->vk_swapchain;
     render_finished = (VkSemaphore)sc->frame_sync[fidx].render_finished_sem;
     present_info.waitSemaphoreCount = 1;
@@ -624,7 +624,7 @@ LDG_EXPORT uint32_t ldg_gpu_swapchain_present(void *vk, uint32_t swapchain_id, u
 
     res = vkQueuePresentKHR((VkQueue)ctx->queue, &present_info);
 
-    sc->current_frame_idx = (fidx + 1) % LDG_GPU_FRAME_IN_FLIGHT;
+    sc->curr_frame_idx = (fidx + 1) % LDG_GPU_FRAME_IN_FLIGHT;
 
     LDG_GPU_UNLOCK_OR_WARN(ctx);
 

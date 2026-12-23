@@ -23,7 +23,7 @@
 #define LDG_FMT_BMP_OFF_RES_Y 42U
 #define LDG_FMT_BMP_PLANE_CUNT 1U
 #define LDG_FMT_BMP_COMPRESSION_RGB 0U
-#define LDG_FMT_BMP_PIXEL_PER_METER 2835U
+#define LDG_FMT_BMP_PXL_PER_METER 2835U
 #define LDG_FMT_BMP_ROW_ALIGN 4U
 #define LDG_FMT_BMP_ALPHA_OPAQUE 0xFFU
 #define LDG_FMT_BMP_DIM_MAX ((uint32_t)INT32_MAX)
@@ -84,7 +84,7 @@ uint32_t ldg_fmt_bmp_encode(const uint8_t *src, uint32_t width, uint32_t height,
     uint64_t total = 0;
     uint64_t row_size = 0;
     uint64_t pos = 0;
-    uint32_t pixel_size = 0;
+    uint32_t pxl_size = 0;
     uint32_t row = 0;
     uint32_t col = 0;
     uint32_t ret = 0;
@@ -116,10 +116,10 @@ uint32_t ldg_fmt_bmp_encode(const uint8_t *src, uint32_t width, uint32_t height,
     bmp_le16_put(dst, LDG_FMT_BMP_OFF_BPP, bpp);
     bmp_le32_put(dst, LDG_FMT_BMP_OFF_COMPRESSION, LDG_FMT_BMP_COMPRESSION_RGB);
     bmp_le32_put(dst, LDG_FMT_BMP_OFF_IMG_SIZE, (uint32_t)(total - LDG_FMT_BMP_HDR_SIZE));
-    bmp_le32_put(dst, LDG_FMT_BMP_OFF_RES_X, LDG_FMT_BMP_PIXEL_PER_METER);
-    bmp_le32_put(dst, LDG_FMT_BMP_OFF_RES_Y, LDG_FMT_BMP_PIXEL_PER_METER);
+    bmp_le32_put(dst, LDG_FMT_BMP_OFF_RES_X, LDG_FMT_BMP_PXL_PER_METER);
+    bmp_le32_put(dst, LDG_FMT_BMP_OFF_RES_Y, LDG_FMT_BMP_PXL_PER_METER);
 
-    pixel_size = bpp / LDG_BYTE_BITS;
+    pxl_size = bpp / LDG_BYTE_BITS;
 
     for (row = 0; row < height; row++)
     {
@@ -135,7 +135,7 @@ uint32_t ldg_fmt_bmp_encode(const uint8_t *src, uint32_t width, uint32_t height,
 
             if (bpp == LDG_FMT_BMP_BPP_RGBA) { dst_row[pos + LDG_FMT_BMP_ALPHA_IDX] = (uint8_t)LDG_FMT_BMP_ALPHA_OPAQUE; }
 
-            pos += pixel_size;
+            pos += pxl_size;
         }
     }
 

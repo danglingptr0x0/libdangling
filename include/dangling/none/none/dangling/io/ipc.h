@@ -30,18 +30,14 @@ typedef struct ldg_io_ipc
 
 typedef struct ldg_io_ipc_name
 {
-    char text[LDG_IO_IPC_NAME_MAX];
+    char txt[LDG_IO_IPC_NAME_MAX];
 } ldg_io_ipc_name_t;
 
-/* Linux binds an abstract AF_UNIX address consisting of a zero byte followed by the name bytes. */
-/* The kernel releases the address when the last reference to the bound socket closes. There is no socket file, file mode, or stale path to replace. */
 LDG_EXPORT uint32_t ldg_io_ipc_listen(const char *name, ldg_io_ipc_t *out);
 LDG_EXPORT uint32_t ldg_io_ipc_accept(ldg_io_ipc_t *listener, ldg_io_ipc_t *out);
 LDG_EXPORT uint32_t ldg_io_ipc_connect(const char *name, ldg_io_ipc_t *out);
-/* Windows supplies the pipe client or server PID and sets uid and gid to UINT32_MAX. uid_eq_is compares user SIDs there. */
 LDG_EXPORT uint32_t ldg_io_ipc_proc_info_get(const ldg_io_ipc_t *ipc, ldg_io_ipc_proc_info_t *out);
 LDG_EXPORT uint8_t ldg_io_ipc_uid_eq_is(const ldg_io_ipc_t *ipc);
-/* A zero timeout polls once. A pending accept, readable data, or a hangup sets ready for that endpoint. */
 LDG_EXPORT uint32_t ldg_io_ipc_poll(const ldg_io_ipc_t *ipc, uint32_t cunt, uint64_t timeout, uint8_t *ready);
 LDG_EXPORT uint32_t ldg_io_ipc_peek(ldg_io_ipc_t *ipc, uint64_t *out_avail);
 LDG_EXPORT uint32_t ldg_io_ipc_rd(ldg_io_ipc_t *ipc, ldg_byte_t *dst, uint64_t cap, uint64_t *out_got);

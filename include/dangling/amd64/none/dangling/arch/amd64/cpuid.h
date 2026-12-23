@@ -32,7 +32,7 @@ typedef struct ldg_cpuid_feat
     uint32_t rdseed : 1;
     uint32_t bmi1 : 1;
     uint32_t bmi2 : 1;
-    uint32_t popcnt : 1;
+    uint32_t pop_cunt : 1;
     uint32_t fma : 1;
     uint32_t f16c : 1;
     uint32_t cx8 : 1;
@@ -49,7 +49,7 @@ typedef enum ldg_cpuid_topology_kind
     LDG_CPUID_TOPOLOGY_KIND_NONE = 0,
     LDG_CPUID_TOPOLOGY_KIND_SMT,
     LDG_CPUID_TOPOLOGY_KIND_CORE,
-    LDG_CPUID_TOPOLOGY_KIND_MODULE,
+    LDG_CPUID_TOPOLOGY_KIND_MOD,
     LDG_CPUID_TOPOLOGY_KIND_TILE,
     LDG_CPUID_TOPOLOGY_KIND_DIE,
     LDG_CPUID_TOPOLOGY_KIND_DIE_GROUP,
@@ -71,7 +71,7 @@ typedef struct ldg_cpuid_topology
     uint32_t apic_id;
     uint32_t smt_id;
     uint32_t core_id;
-    uint32_t package_id;
+    uint32_t pkg_id;
     uint32_t leaf;
 } ldg_cpuid_topology_t;
 
@@ -96,6 +96,5 @@ LDG_EXPORT uint32_t ldg_cpuid_max_leaf_get(void);
 LDG_EXPORT uint32_t ldg_cpuid_max_ext_leaf_get(void);
 
 LDG_EXPORT uint32_t ldg_cpu_core_id_get(void);
-LDG_EXPORT void ldg_cpu_relax(void);
 
 #endif

@@ -88,12 +88,12 @@ void main()
             for (probe_idx = 0u; probe_idx < probe_cunt; probe_idx++)
             {
                 uint base = corner[probe_idx];
-                double lo_val = pressure(base) + (pressure(base + 1) - pressure(base)) * frac_x[probe_idx];
-                double hi_val = pressure(base + stride_y) + (pressure(base + stride_y + 1) - pressure(base + stride_y)) * frac_x[probe_idx];
-                double front = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
-                lo_val = pressure(base + stride_z) + (pressure(base + stride_z + 1) - pressure(base + stride_z)) * frac_x[probe_idx];
-                hi_val = pressure(base + stride_z + stride_y) + (pressure(base + stride_z + stride_y + 1) - pressure(base + stride_z + stride_y)) * frac_x[probe_idx];
-                double back = lo_val + (hi_val - lo_val) * frac_y[probe_idx];
+                double low_val = pressure(base) + (pressure(base + 1) - pressure(base)) * frac_x[probe_idx];
+                double high_val = pressure(base + stride_y) + (pressure(base + stride_y + 1) - pressure(base + stride_y)) * frac_x[probe_idx];
+                double front = low_val + (high_val - low_val) * frac_y[probe_idx];
+                low_val = pressure(base + stride_z) + (pressure(base + stride_z + 1) - pressure(base + stride_z)) * frac_x[probe_idx];
+                high_val = pressure(base + stride_z + stride_y) + (pressure(base + stride_z + stride_y + 1) - pressure(base + stride_z + stride_y)) * frac_x[probe_idx];
+                double back = low_val + (high_val - low_val) * frac_y[probe_idx];
                 tap_ring[tick * 8 + probe_idx] = front + (back - front) * frac_z[probe_idx];
             }
         }

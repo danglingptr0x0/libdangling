@@ -19,29 +19,29 @@
 typedef enum ldg_hw_sensor_group
 {
     LDG_HW_SENSOR_GROUP_NONE = 0,
-    LDG_HW_SENSOR_GROUP_TEMPERATURE = 0x1,
+    LDG_HW_SENSOR_GROUP_TEMP = 0x1,
     LDG_HW_SENSOR_GROUP_VOLTAGE = 0x2,
     LDG_HW_SENSOR_GROUP_CURRENT = 0x4,
-    LDG_HW_SENSOR_GROUP_POWER = 0x8,
+    LDG_HW_SENSOR_GROUP_PWR = 0x8,
     LDG_HW_SENSOR_GROUP_FAN = 0x10,
     LDG_HW_SENSOR_GROUP_FREQ = 0x20,
-    LDG_HW_SENSOR_GROUP_CLOCK = 0x40,
+    LDG_HW_SENSOR_GROUP_CLK = 0x40,
     LDG_HW_SENSOR_GROUP_AUDIO = 0x80,
-    LDG_HW_SENSOR_GROUP_ALL = LDG_HW_SENSOR_GROUP_TEMPERATURE | LDG_HW_SENSOR_GROUP_VOLTAGE | LDG_HW_SENSOR_GROUP_CURRENT | LDG_HW_SENSOR_GROUP_POWER | LDG_HW_SENSOR_GROUP_FAN | LDG_HW_SENSOR_GROUP_FREQ | LDG_HW_SENSOR_GROUP_CLOCK | LDG_HW_SENSOR_GROUP_AUDIO
+    LDG_HW_SENSOR_GROUP_ALL = LDG_HW_SENSOR_GROUP_TEMP | LDG_HW_SENSOR_GROUP_VOLTAGE | LDG_HW_SENSOR_GROUP_CURRENT | LDG_HW_SENSOR_GROUP_PWR | LDG_HW_SENSOR_GROUP_FAN | LDG_HW_SENSOR_GROUP_FREQ | LDG_HW_SENSOR_GROUP_CLK | LDG_HW_SENSOR_GROUP_AUDIO
 } ldg_hw_sensor_group_t;
 
 typedef struct ldg_hw_sensor
 {
     uint64_t stamp;
 
-    double clock_drift;
-    double clock_jitter;
+    double clk_drift;
+    double clk_jitter;
     double audio_drift;
 
-    uint32_t cpu_temperature;
-    uint32_t board_temperature;
-    uint32_t dimm_temperature;
-    uint32_t gpu_temperature;
+    uint32_t cpu_temp;
+    uint32_t board_temp;
+    uint32_t dimm_temp;
+    uint32_t gpu_temp;
 
     uint32_t core_voltage;
     uint32_t board_voltage;
@@ -51,9 +51,9 @@ typedef struct ldg_hw_sensor
     uint32_t core_current;
     uint32_t gpu_current;
 
-    uint32_t package_power;
-    uint32_t dimm_power;
-    uint32_t gpu_power;
+    uint32_t pkg_pwr;
+    uint32_t dimm_pwr;
+    uint32_t gpu_pwr;
 
     uint32_t mic_noise_floor;
     uint32_t fan_cunt;

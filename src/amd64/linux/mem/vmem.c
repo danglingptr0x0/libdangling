@@ -1,6 +1,5 @@
 #include <stdint.h>
 #include <errno.h>
-#include <unistd.h>
 #include <sys/uio.h>
 
 #include <dangling/mem/vmem.h>
@@ -71,8 +70,6 @@ uint32_t ldg_mem_vmem_flush(const ldg_sys_proc_t *proc, uint64_t addr, uint64_t 
     if (LDG_UNLIKELY(len == 0 || addr + len < addr)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
-
-    if (proc->pid == (uint32_t)getpid()) { __builtin___clear_cache((char *)(uintptr_t)addr, (char *)(uintptr_t)(addr + len)); }
 
     return LDG_ERR_AOK;
 }

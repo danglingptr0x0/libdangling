@@ -14,7 +14,7 @@ LDG_EXPORT uint32_t ldg_sys_mem_avail_get(uint64_t *out);
 #define LDG_SYS_CPU_CACHE_L2 2
 #define LDG_SYS_CPU_CACHE_L3 3
 
-LDG_EXPORT uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t level, uint64_t *out);
+LDG_EXPORT uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t lvl, uint64_t *out);
 LDG_EXPORT uint32_t ldg_sys_cpu_class_get(uint32_t cpu_idx, uint32_t *out);
 LDG_EXPORT uint32_t ldg_sys_env_get(const char *name, char *buff, uint64_t buff_size);
 LDG_EXPORT uint32_t ldg_sys_env_set(const char *name, const char *val);
@@ -25,7 +25,7 @@ LDG_EXPORT uint32_t ldg_sys_url_scheme_reg(const char *scheme, const char *exec_
 LDG_EXPORT uint32_t ldg_sys_secret_set(const char *app, const char *key, const char *secret);
 LDG_EXPORT uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_t out_size);
 
-#define LDG_SYS_MEDIA_TEXT_MAX 256
+#define LDG_SYS_MEDIA_TXT_MAX 256
 
 typedef enum ldg_sys_media_status
 {
@@ -39,10 +39,10 @@ typedef enum ldg_sys_media_status
 
 typedef struct ldg_sys_media_info
 {
-    char title[LDG_SYS_MEDIA_TEXT_MAX];
-    char artist[LDG_SYS_MEDIA_TEXT_MAX];
-    char album[LDG_SYS_MEDIA_TEXT_MAX];
-    char player[LDG_SYS_MEDIA_TEXT_MAX];
+    char title[LDG_SYS_MEDIA_TXT_MAX];
+    char artist[LDG_SYS_MEDIA_TXT_MAX];
+    char album[LDG_SYS_MEDIA_TXT_MAX];
+    char player[LDG_SYS_MEDIA_TXT_MAX];
     uint64_t change;
     uint64_t len;
     uint64_t pos;
@@ -76,15 +76,15 @@ typedef struct ldg_sys_kb
 
 LDG_EXPORT uint32_t ldg_sys_kb_list(ldg_sys_kb_t *out, uint32_t cap, uint32_t *out_cunt);
 
-typedef enum ldg_sys_notify_level
+typedef enum ldg_sys_notify_lvl
 {
-    LDG_SYS_NOTIFY_LEVEL_LOW = 0,
-    LDG_SYS_NOTIFY_LEVEL_NORMAL,
-    LDG_SYS_NOTIFY_LEVEL_CRIT
-} ldg_sys_notify_level_t;
+    LDG_SYS_NOTIFY_LVL_LOW = 0,
+    LDG_SYS_NOTIFY_LVL_NORMAL,
+    LDG_SYS_NOTIFY_LVL_CRIT
+} ldg_sys_notify_lvl_t;
 
-LDG_EXPORT uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out_id);
-LDG_EXPORT uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level);
+LDG_EXPORT uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_lvl_t lvl, uint64_t *out_id);
+LDG_EXPORT uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_lvl_t lvl);
 LDG_EXPORT uint32_t ldg_sys_notify_close(uint64_t id);
 LDG_EXPORT uint32_t ldg_sys_notify_icon_set(const char *path);
 LDG_EXPORT uint32_t ldg_sys_notify_tray_icon_set(const char *path);

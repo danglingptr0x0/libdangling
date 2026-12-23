@@ -236,9 +236,9 @@ uint32_t ldg_str_char_last_find(const char *str, char tgt, uint64_t max, uint64_
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_str_substring_find(const char *text, const char *pattern, uint64_t max, uint64_t *out_idx)
+uint32_t ldg_str_substring_find(const char *txt, const char *pattern, uint64_t max, uint64_t *out_idx)
 {
-    uint64_t text_len = 0;
+    uint64_t txt_len = 0;
     uint64_t pattern_len = 0;
     uint64_t start = 0;
     uint64_t idx = 0;
@@ -247,9 +247,9 @@ uint32_t ldg_str_substring_find(const char *text, const char *pattern, uint64_t 
 
     *out_idx = UINT64_MAX;
 
-    if (LDG_UNLIKELY(!text || !pattern)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt || !pattern)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    while (text_len < max && text[text_len] != LDG_STR_TERM) { text_len++; }
+    while (txt_len < max && txt[txt_len] != LDG_STR_TERM) { txt_len++; }
 
     while (pattern[pattern_len] != LDG_STR_TERM) { pattern_len++; }
 
@@ -260,11 +260,11 @@ uint32_t ldg_str_substring_find(const char *text, const char *pattern, uint64_t 
         return LDG_ERR_AOK;
     }
 
-    if (pattern_len > text_len) { return LDG_ERR_NOT_FOUND; }
+    if (pattern_len > txt_len) { return LDG_ERR_NOT_FOUND; }
 
-    for (start = 0; start <= (text_len - pattern_len); start++)
+    for (start = 0; start <= (txt_len - pattern_len); start++)
     {
-        for (idx = 0; idx < pattern_len; idx++) { if (text[start + idx] != pattern[idx]) { break; } }
+        for (idx = 0; idx < pattern_len; idx++) { if (txt[start + idx] != pattern[idx]) { break; } }
 
         if (idx == pattern_len)
         {
@@ -396,7 +396,7 @@ uint32_t ldg_str_tok_get(const char *str, const char *delimiter, uint64_t *curso
     return LDG_ERR_AOK;
 }
 
-static void str_overlap_copy(char *dst, const char *src, uint64_t len)
+static void str_overlap_cpy(char *dst, const char *src, uint64_t len)
 {
     uint64_t idx = 0;
 
@@ -415,25 +415,25 @@ static void str_overlap_copy(char *dst, const char *src, uint64_t len)
     }
 }
 
-uint32_t ldg_str_rbrcpy(char *dst, const char *src, uint64_t abssize)
+uint32_t ldg_str_rbrcpy(char *dst, const char *src, uint64_t dst_size)
 {
     uint64_t src_len = 0;
     uint8_t overlap = 0;
 
-    if (LDG_UNLIKELY(!dst || !src || abssize == 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!dst || !src || dst_size == 0)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    while (src_len < abssize && src[src_len] != LDG_STR_TERM && (uint8_t)src[src_len] <= LDG_ASCII_MAX) { src_len++; }
-    if (LDG_UNLIKELY(src_len >= abssize)) { return LDG_ERR_STR_TRUNC; }
+    while (src_len < dst_size && src[src_len] != LDG_STR_TERM && (uint8_t)src[src_len] <= LDG_ASCII_MAX) { src_len++; }
+    if (LDG_UNLIKELY(src_len >= dst_size)) { return LDG_ERR_STR_TRUNC; }
 
     if (LDG_UNLIKELY(src[src_len] != LDG_STR_TERM)) { return LDG_ERR_STR_INVALID; }
 
-    overlap = (dst < src + src_len) && (src < dst + abssize);
+    overlap = (dst < src + src_len) && (src < dst + dst_size);
 
     if (src_len == 0) { overlap = LDG_TRUTH_FALSE; }
-    else if (overlap) { str_overlap_copy(dst, src, src_len); }
+    else if (overlap) { str_overlap_cpy(dst, src, src_len); }
     else if (ldg_mem_secure_cpy(dst, src, src_len) != LDG_ERR_AOK) { return LDG_ERR_MEM_BAD; }
 
-    if (LDG_UNLIKELY(ldg_mem_secure_zero(dst + src_len, abssize - src_len) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
+    if (LDG_UNLIKELY(ldg_mem_secure_zero(dst + src_len, dst_size - src_len) != LDG_ERR_AOK)) { return LDG_ERR_MEM_BAD; }
 
     return overlap ? LDG_ERR_STR_OVERLAP : LDG_ERR_AOK;
 }
@@ -453,15 +453,15 @@ uint32_t ldg_byte_to_hex(byte_t val, char out[3])
 
 uint32_t ldg_dword_to_hex(dword_t val, char *buff)
 {
-    uint32_t i = 0;
+    uint32_t idx = 0;
     byte_t nipple = 0;
 
     if (LDG_UNLIKELY(!buff)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    for (i = 0; i < 8; i++)
+    for (idx = 0; idx < 8; idx++)
     {
-        nipple = (val >> ((7 - i) * 4)) & 0xF;
-        buff[i] = (char)((nipple < 10) ? ('0' + nipple) : ('A' + nipple - 10));
+        nipple = (val >> ((7 - idx) * 4)) & 0xF;
+        buff[idx] = (char)((nipple < 10) ? ('0' + nipple) : ('A' + nipple - 10));
     }
 
     buff[8] = '\0';
@@ -494,15 +494,15 @@ uint32_t ldg_str_to_dec(const char *str, dword_t *out)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_hex_to_nipple(char c, byte_t *nipple)
+uint32_t ldg_hex_to_nipple(char digit, byte_t *nipple)
 {
     if (LDG_UNLIKELY(!nipple)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *nipple = 0;
 
-    if (c >= '0' && c <= '9') { *nipple = (byte_t)(c - '0'); }
-    else if (c >= 'A' && c <= 'F') { *nipple = (byte_t)(c - 'A' + 10); }
-    else if (c >= 'a' && c <= 'f') { *nipple = (byte_t)(c - 'a' + 10); }
+    if (digit >= '0' && digit <= '9') { *nipple = (byte_t)(digit - '0'); }
+    else if (digit >= 'A' && digit <= 'F') { *nipple = (byte_t)(digit - 'A' + 10); }
+    else if (digit >= 'a' && digit <= 'f') { *nipple = (byte_t)(digit - 'a' + 10); }
     else { return LDG_ERR_FUNC_ARG_INVALID; }
 
     return LDG_ERR_AOK;
@@ -535,7 +535,7 @@ uint32_t ldg_hex_to_dword(const char *str, dword_t *out)
 
 uint32_t ldg_hex_to_bytes(const char *hex, byte_t *out, uint64_t max)
 {
-    uint64_t i = 0;
+    uint64_t idx = 0;
     byte_t high = 0;
     byte_t low = 0;
 
@@ -543,17 +543,17 @@ uint32_t ldg_hex_to_bytes(const char *hex, byte_t *out, uint64_t max)
 
     if (LDG_UNLIKELY(max == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    while (*hex && *(hex + 1) && i < max)
+    while (*hex && *(hex + 1) && idx < max)
     {
         if (ldg_hex_to_nipple(*hex, &high) != LDG_ERR_AOK) { break; }
 
         if (ldg_hex_to_nipple(*(hex + 1), &low) != LDG_ERR_AOK) { break; }
 
-        out[i++] = (uint8_t)((high << 4) | low);
+        out[idx++] = (uint8_t)((high << 4) | low);
         hex += 2;
     }
 
-    while (i < max) { out[i++] = 0; }
+    while (idx < max) { out[idx++] = 0; }
 
     return LDG_ERR_AOK;
 }

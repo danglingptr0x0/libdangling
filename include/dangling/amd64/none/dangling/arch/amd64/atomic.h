@@ -1,21 +1,29 @@
 #ifndef LDG_ARCH_AMD64_ATOMIC_H
 #define LDG_ARCH_AMD64_ATOMIC_H
 
-#define LDG_RD_ONCE(x) __atomic_load_n(&(x), __ATOMIC_RELAXED)
-#define LDG_WR_ONCE(x, val) __atomic_store_n(&(x), (val), __ATOMIC_RELAXED)
+#include <stdint.h>
+#include <dangling/core/macros.h>
 
-#define LDG_RD_ONCE_AGGREGATE(x) ({ typeof(x) __v; __atomic_load(&(x), &__v, __ATOMIC_RELAXED); __v; })
-#define LDG_WR_ONCE_AGGREGATE(x, val) do { typeof(x) __w = (val); __atomic_store(&(x), &__w, __ATOMIC_RELAXED); } while (0)
+LDG_EXPORT uint8_t ldg_atomic_uint8_ld_get(const volatile uint8_t *obj);
+LDG_EXPORT void ldg_atomic_uint8_st_set(volatile uint8_t *obj, uint8_t val);
+LDG_EXPORT uint8_t ldg_atomic_uint8_cas_is(volatile uint8_t *obj, uint8_t *expected, uint8_t desired);
+LDG_EXPORT uint8_t ldg_atomic_uint8_add_get(volatile uint8_t *obj, uint8_t val);
+LDG_EXPORT uint8_t ldg_atomic_uint8_sub_get(volatile uint8_t *obj, uint8_t val);
 
-#define LDG_LD_ACQUIRE(x) __atomic_load_n(&(x), __ATOMIC_ACQUIRE)
-#define LDG_ST_RELEASE(x, val) __atomic_store_n(&(x), (val), __ATOMIC_RELEASE)
+LDG_EXPORT uint32_t ldg_atomic_uint32_ld_get(const volatile uint32_t *obj);
+LDG_EXPORT void ldg_atomic_uint32_st_set(volatile uint32_t *obj, uint32_t val);
+LDG_EXPORT uint8_t ldg_atomic_uint32_cas_is(volatile uint32_t *obj, uint32_t *expected, uint32_t desired);
+LDG_EXPORT uint32_t ldg_atomic_uint32_add_get(volatile uint32_t *obj, uint32_t val);
+LDG_EXPORT uint32_t ldg_atomic_uint32_sub_get(volatile uint32_t *obj, uint32_t val);
 
-#define LDG_FETCH_ADD(x, val) __atomic_fetch_add(&(x), (val), __ATOMIC_SEQ_CST)
-#define LDG_FETCH_SUB(x, val) __atomic_fetch_sub(&(x), (val), __ATOMIC_SEQ_CST)
-#define LDG_ADD_FETCH(x, val) __atomic_add_fetch(&(x), (val), __ATOMIC_SEQ_CST)
-#define LDG_SUB_FETCH(x, val) __atomic_sub_fetch(&(x), (val), __ATOMIC_SEQ_CST)
+LDG_EXPORT uint64_t ldg_atomic_uint64_ld_get(const volatile uint64_t *obj);
+LDG_EXPORT void ldg_atomic_uint64_st_set(volatile uint64_t *obj, uint64_t val);
+LDG_EXPORT uint8_t ldg_atomic_uint64_cas_is(volatile uint64_t *obj, uint64_t *expected, uint64_t desired);
+LDG_EXPORT uint64_t ldg_atomic_uint64_add_get(volatile uint64_t *obj, uint64_t val);
+LDG_EXPORT uint64_t ldg_atomic_uint64_sub_get(volatile uint64_t *obj, uint64_t val);
 
-#define LDG_CAS(ptr, expected, desired) __atomic_compare_exchange_n((ptr), (expected), (desired), 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)
-#define LDG_CAS_WEAK(ptr, expected, desired) __atomic_compare_exchange_n((ptr), (expected), (desired), 1, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)
+LDG_EXPORT uintptr_t ldg_atomic_uintptr_ld_get(const volatile uintptr_t *obj);
+LDG_EXPORT void ldg_atomic_uintptr_st_set(volatile uintptr_t *obj, uintptr_t val);
+LDG_EXPORT uint8_t ldg_atomic_uintptr_cas_is(volatile uintptr_t *obj, uintptr_t *expected, uintptr_t desired);
 
 #endif

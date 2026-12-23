@@ -24,7 +24,7 @@
 #define LDG_HASH_BLAKE2B_PARAM_BASE 0x0000000001010000ULL
 #define LDG_HASH_BLAKE2B_FINAL_MASK 0xFFFFFFFFFFFFFFFFULL
 #define LDG_HASH_BLAKE2B_CUNTR_LANE 12
-#define LDG_HASH_BLAKE2B_CUNTR_HI_LANE 13
+#define LDG_HASH_BLAKE2B_CUNTR_HIGH_LANE 13
 #define LDG_HASH_BLAKE2B_FINAL_LANE 14
 
 #define LDG_HASH_BLAKE2B_IV_A 0x6A09E667F3BCC908ULL
@@ -103,8 +103,8 @@ static void blake2b_compress(ldg_hash_blake2b_t *ctx, uint8_t final_is)
 
     blake2b_iv_fill(work + LDG_HASH_BLAKE2B_LANE_CUNT);
 
-    work[LDG_HASH_BLAKE2B_CUNTR_LANE] ^= ctx->cuntr_lo;
-    work[LDG_HASH_BLAKE2B_CUNTR_HI_LANE] ^= ctx->cuntr_hi;
+    work[LDG_HASH_BLAKE2B_CUNTR_LANE] ^= ctx->cuntr_low;
+    work[LDG_HASH_BLAKE2B_CUNTR_HIGH_LANE] ^= ctx->cuntr_high;
 
     if (final_is == LDG_TRUTH_TRUE) { work[LDG_HASH_BLAKE2B_FINAL_LANE] ^= LDG_HASH_BLAKE2B_FINAL_MASK; }
 
@@ -134,8 +134,8 @@ uint32_t ldg_hash_blake2b_init(ldg_hash_blake2b_t *ctx)
 
     blake2b_iv_fill(ctx->lane);
     ctx->lane[0] ^= LDG_HASH_BLAKE2B_PARAM_BASE ^ (uint64_t)LDG_HASH_BLAKE2B_OUT_SIZE;
-    ctx->cuntr_lo = 0;
-    ctx->cuntr_hi = 0;
+    ctx->cuntr_low = 0;
+    ctx->cuntr_high = 0;
     ctx->blk_len = 0;
 
     for (idx = 0; idx < LDG_HASH_BLAKE2B_BLK_SIZE; idx++) { ctx->blk[idx] = 0; }
@@ -161,9 +161,9 @@ uint32_t ldg_hash_blake2b_update(ldg_hash_blake2b_t *ctx, const uint8_t *src, ui
     {
         if (ctx->blk_len == LDG_HASH_BLAKE2B_BLK_SIZE)
         {
-            ctx->cuntr_lo += LDG_HASH_BLAKE2B_BLK_SIZE;
+            ctx->cuntr_low += LDG_HASH_BLAKE2B_BLK_SIZE;
 
-            if (ctx->cuntr_lo < LDG_HASH_BLAKE2B_BLK_SIZE) { ctx->cuntr_hi++; }
+            if (ctx->cuntr_low < LDG_HASH_BLAKE2B_BLK_SIZE) { ctx->cuntr_high++; }
 
             blake2b_compress(ctx, LDG_TRUTH_FALSE);
             ctx->blk_len = 0;
@@ -189,9 +189,9 @@ uint32_t ldg_hash_blake2b_finish(ldg_hash_blake2b_t *ctx, uint8_t *out)
 
     if (LDG_UNLIKELY(!ctx || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    ctx->cuntr_lo += ctx->blk_len;
+    ctx->cuntr_low += ctx->blk_len;
 
-    if (ctx->cuntr_lo < ctx->blk_len) { ctx->cuntr_hi++; }
+    if (ctx->cuntr_low < ctx->blk_len) { ctx->cuntr_high++; }
 
     for (idx = ctx->blk_len; idx < LDG_HASH_BLAKE2B_BLK_SIZE; idx++) { ctx->blk[idx] = 0; }
 

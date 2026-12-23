@@ -11,7 +11,7 @@
 #define LDG_IO_PTY_NO_FLAG 0
 #define LDG_IO_PTY_UNLOCK 0
 #define LDG_IO_PTY_CHILD 0
-#define LDG_IO_PTY_CTTY_ARG 0
+#define LDG_IO_PTY_CTTY_ARGUMENT 0
 #define LDG_IO_PTY_ENV_OVERWRITE 1
 #define LDG_IO_PTY_STDIN_FD 0
 #define LDG_IO_PTY_STDOUT_FD 1
@@ -83,7 +83,7 @@ __attribute__((noreturn)) static void pty_child_enter(const ldg_io_pty_conf_t *c
 {
     if (setsid() == LDG_IO_PTY_SYSCALL_FAIL) { _exit(LDG_IO_PTY_EXEC_FAIL); }
 
-    if (ioctl(slave, TIOCSCTTY, LDG_IO_PTY_CTTY_ARG) == LDG_IO_PTY_SYSCALL_FAIL) { _exit(LDG_IO_PTY_EXEC_FAIL); }
+    if (ioctl(slave, TIOCSCTTY, LDG_IO_PTY_CTTY_ARGUMENT) == LDG_IO_PTY_SYSCALL_FAIL) { _exit(LDG_IO_PTY_EXEC_FAIL); }
 
     if (dup2(slave, LDG_IO_PTY_STDIN_FD) == LDG_IO_PTY_SYSCALL_FAIL) { _exit(LDG_IO_PTY_EXEC_FAIL); }
 

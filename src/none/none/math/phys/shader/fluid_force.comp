@@ -2,9 +2,9 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) buffer vel_z_blk
+layout(std430, binding = 0) buffer velocity_z_blk
 {
-    double vel_z[];
+    double velocity_z[];
 };
 layout(std430, binding = 1) readonly buffer param_blk
 {
@@ -27,5 +27,5 @@ void main()
     uint idx_z = gl_GlobalInvocationID.z;
     if (idx_x >= nx || idx_y >= ny || idx_z >= nz + 1u) { return; }
 
-    vel_z[(idx_z * ny + idx_y) * nx + idx_x] += gravity * dt;
+    velocity_z[(idx_z * ny + idx_y) * nx + idx_x] += gravity * dt;
 }

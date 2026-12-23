@@ -672,7 +672,7 @@ uint32_t ldg_math_stat_trait_dist_get(const ldg_math_stat_trait_table_t *table, 
     while (trait < table->trait_cunt)
     {
         gap = trait_norm_get(table->desc + trait, trait_express(table->desc + trait, allele_a)) - trait_norm_get(table->desc + trait, trait_express(table->desc + trait, allele_b));
-        sum += ldg_math_abs_get(gap);
+        sum += ldg_math_absolute_get(gap);
         allele_a += LDG_MATH_STAT_TRAIT_ALLELE_CUNT;
         allele_b += LDG_MATH_STAT_TRAIT_ALLELE_CUNT;
         trait++;
@@ -689,7 +689,7 @@ uint32_t ldg_math_stat_trait_stat_get(const ldg_math_stat_trait_table_t *table, 
     double mean = TRAIT_NONE;
     double diff = TRAIT_NONE;
     double sum = TRAIT_NONE;
-    double sq = TRAIT_NONE;
+    double square = TRAIT_NONE;
     uint32_t row = 0;
     uint32_t ret = trait_init_ck(table);
 
@@ -722,14 +722,14 @@ uint32_t ldg_math_stat_trait_stat_get(const ldg_math_stat_trait_table_t *table, 
         if (table->alive[row] == LDG_TRUTH_TRUE)
         {
             diff = trait_express(desc, trait_allele_ptr(table, row, trait)) - mean;
-            sq += diff * diff;
+            square += diff * diff;
         }
 
         row++;
     }
 
     *out_mean = mean;
-    *out_var = sq / (double)table->row_cunt;
+    *out_var = square / (double)table->row_cunt;
 
     return LDG_ERR_AOK;
 }

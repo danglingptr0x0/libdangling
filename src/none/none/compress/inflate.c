@@ -16,30 +16,30 @@ typedef struct inflate_state
 {
     const uint8_t *in;
     uint8_t *out;
-    uint64_t inlen;
-    uint64_t incnt;
-    uint64_t outlen;
-    uint64_t outcnt;
-    uint32_t bitbuff;
-    uint32_t bitcnt;
+    uint64_t in_len;
+    uint64_t in_cunt;
+    uint64_t out_len;
+    uint64_t out_cunt;
+    uint32_t bit_buff;
+    uint32_t bit_cunt;
 } inflate_state_t;
 
 static uint32_t inflate_bits(inflate_state_t *st, uint32_t need, uint32_t *out_val)
 {
     uint32_t val = 0;
 
-    val = st->bitbuff;
-    while (st->bitcnt < need)
+    val = st->bit_buff;
+    while (st->bit_cunt < need)
     {
-        if (LDG_UNLIKELY(st->incnt >= st->inlen)) { return LDG_ERR_INVALID; }
+        if (LDG_UNLIKELY(st->in_cunt >= st->in_len)) { return LDG_ERR_INVALID; }
 
-        val |= (uint32_t)st->in[st->incnt] << st->bitcnt;
-        st->incnt++;
-        st->bitcnt += 8;
+        val |= (uint32_t)st->in[st->in_cunt] << st->bit_cunt;
+        st->in_cunt++;
+        st->bit_cunt += 8;
     }
 
-    st->bitbuff = val >> need;
-    st->bitcnt -= need;
+    st->bit_buff = val >> need;
+    st->bit_cunt -= need;
     *out_val = val & (((uint32_t)1 << need) - 1);
     return LDG_ERR_AOK;
 }
@@ -135,10 +135,10 @@ static uint32_t inflate_codes(inflate_state_t *st, const uint16_t *len_cunt, con
 
         if (sym < 256)
         {
-            if (LDG_UNLIKELY(st->outcnt >= st->outlen)) { return LDG_ERR_BOUNDS; }
+            if (LDG_UNLIKELY(st->out_cunt >= st->out_len)) { return LDG_ERR_BOUNDS; }
 
-            st->out[st->outcnt] = (uint8_t)sym;
-            st->outcnt++;
+            st->out[st->out_cunt] = (uint8_t)sym;
+            st->out_cunt++;
         }
         else if (sym > 256)
         {
@@ -159,14 +159,14 @@ static uint32_t inflate_codes(inflate_state_t *st, const uint16_t *len_cunt, con
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             dist = (uint64_t)dist_base[sym] + extra;
-            if (LDG_UNLIKELY(dist > st->outcnt)) { return LDG_ERR_INVALID; }
+            if (LDG_UNLIKELY(dist > st->out_cunt)) { return LDG_ERR_INVALID; }
 
             while (len > 0)
             {
-                if (LDG_UNLIKELY(st->outcnt >= st->outlen)) { return LDG_ERR_BOUNDS; }
+                if (LDG_UNLIKELY(st->out_cunt >= st->out_len)) { return LDG_ERR_BOUNDS; }
 
-                st->out[st->outcnt] = st->out[st->outcnt - dist];
-                st->outcnt++;
+                st->out[st->out_cunt] = st->out[st->out_cunt - dist];
+                st->out_cunt++;
                 len--;
             }
         }
@@ -180,28 +180,28 @@ static uint32_t inflate_stored(inflate_state_t *st)
     uint32_t len = 0;
     uint32_t nlen = 0;
 
-    st->bitbuff = 0;
-    st->bitcnt = 0;
+    st->bit_buff = 0;
+    st->bit_cunt = 0;
 
-    if (LDG_UNLIKELY(st->incnt + 4 > st->inlen)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(st->in_cunt + 4 > st->in_len)) { return LDG_ERR_INVALID; }
 
-    len = (uint32_t)st->in[st->incnt];
-    len |= (uint32_t)st->in[st->incnt + 1] << 8;
-    nlen = (uint32_t)st->in[st->incnt + 2];
-    nlen |= (uint32_t)st->in[st->incnt + 3] << 8;
-    st->incnt += 4;
+    len = (uint32_t)st->in[st->in_cunt];
+    len |= (uint32_t)st->in[st->in_cunt + 1] << 8;
+    nlen = (uint32_t)st->in[st->in_cunt + 2];
+    nlen |= (uint32_t)st->in[st->in_cunt + 3] << 8;
+    st->in_cunt += 4;
 
     if (LDG_UNLIKELY((len ^ 0xFFFF) != nlen)) { return LDG_ERR_INVALID; }
 
-    if (LDG_UNLIKELY(st->incnt + len > st->inlen)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(st->in_cunt + len > st->in_len)) { return LDG_ERR_INVALID; }
 
     while (len > 0)
     {
-        if (LDG_UNLIKELY(st->outcnt >= st->outlen)) { return LDG_ERR_BOUNDS; }
+        if (LDG_UNLIKELY(st->out_cunt >= st->out_len)) { return LDG_ERR_BOUNDS; }
 
-        st->out[st->outcnt] = st->in[st->incnt];
-        st->outcnt++;
-        st->incnt++;
+        st->out[st->out_cunt] = st->in[st->in_cunt];
+        st->out_cunt++;
+        st->in_cunt++;
         len--;
     }
 
@@ -364,8 +364,8 @@ static uint32_t inflate_dynamic(inflate_state_t *st, uint16_t *len_cunt, uint16_
 
 static uint32_t inflate_adler32(const uint8_t *data, uint64_t len)
 {
-    uint32_t lo = 1;
-    uint32_t hi = 0;
+    uint32_t low = 1;
+    uint32_t high = 0;
     uint64_t idx = 0;
     uint64_t remain = 0;
     uint64_t block = 0;
@@ -379,17 +379,17 @@ static uint32_t inflate_adler32(const uint8_t *data, uint64_t len)
 
         for (inner = 0; inner < block; inner++)
         {
-            lo += (uint32_t)data[idx];
-            hi += lo;
+            low += (uint32_t)data[idx];
+            high += low;
             idx++;
         }
 
-        lo %= LDG_INFLATE_ADLER_BASE;
-        hi %= LDG_INFLATE_ADLER_BASE;
+        low %= LDG_INFLATE_ADLER_BASE;
+        high %= LDG_INFLATE_ADLER_BASE;
         remain -= block;
     }
 
-    return (hi << 16) | lo;
+    return (high << 16) | low;
 }
 
 LDG_EXPORT uint32_t ldg_compress_inflate(const uint8_t *src, uint64_t src_len, uint8_t *dst, uint64_t dst_cap, uint64_t *out_len)
@@ -424,13 +424,13 @@ LDG_EXPORT uint32_t ldg_compress_inflate(const uint8_t *src, uint64_t src_len, u
     if (LDG_UNLIKELY((flg & 0x20) != 0)) { return LDG_ERR_INVALID; }
 
     state.in = src;
-    state.inlen = src_len - 4;
-    state.incnt = 2;
+    state.in_len = src_len - 4;
+    state.in_cunt = 2;
     state.out = dst;
-    state.outlen = dst_cap;
-    state.outcnt = 0;
-    state.bitbuff = 0;
-    state.bitcnt = 0;
+    state.out_len = dst_cap;
+    state.out_cunt = 0;
+    state.bit_buff = 0;
+    state.bit_cunt = 0;
 
     do
     {
@@ -448,10 +448,10 @@ LDG_EXPORT uint32_t ldg_compress_inflate(const uint8_t *src, uint64_t src_len, u
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     } while (bfinal == 0);
 
-    computed = inflate_adler32(dst, state.outcnt);
+    computed = inflate_adler32(dst, state.out_cunt);
     stored_adler = ((uint32_t)src[src_len - 4] << 24) | ((uint32_t)src[src_len - 3] << 16) | ((uint32_t)src[src_len - 2] << 8) | (uint32_t)src[src_len - 1];
     if (LDG_UNLIKELY(computed != stored_adler)) { return LDG_ERR_INVALID; }
 
-    *out_len = state.outcnt;
+    *out_len = state.out_cunt;
     return LDG_ERR_AOK;
 }

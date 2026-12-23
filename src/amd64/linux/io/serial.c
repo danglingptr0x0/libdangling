@@ -8,7 +8,7 @@
 #define LDG_IO_SERIAL_SYSCALL_FAIL (-1)
 #define LDG_IO_SERIAL_NO_FLAG 0
 #define LDG_IO_SERIAL_PROBE_MAX 32
-#define LDG_IO_SERIAL_PREFIX_CUNT 4
+#define LDG_IO_SERIAL_PREFIX_CUNT 3
 #define LDG_IO_SERIAL_STEP 1
 #define LDG_IO_SERIAL_SYSFS_MAX 256
 #define LDG_IO_SERIAL_ATTR_MAX 96
@@ -217,7 +217,7 @@ uint32_t ldg_io_serial_conf_default_get(ldg_io_serial_conf_t *out)
 
 uint32_t ldg_io_serial_port_list(ldg_io_serial_port_t *out, uint64_t cap, uint64_t *out_cunt)
 {
-    const char *const prefix[LDG_IO_SERIAL_PREFIX_CUNT] = { "/dev/ttyS", "/dev/ttyUSB", "/dev/ttyACM", "/dev/ttyAMA" };
+    const char *const prefix[LDG_IO_SERIAL_PREFIX_CUNT] = { "/dev/ttyUSB", "/dev/ttyACM", "/dev/ttyAMA" };
     char path[LDG_IO_SERIAL_PATH_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t found = 0;
     uint64_t group = 0;
@@ -225,11 +225,13 @@ uint32_t ldg_io_serial_port_list(ldg_io_serial_port_t *out, uint64_t cap, uint64
     uint64_t len = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     for (group = 0; group < LDG_IO_SERIAL_PREFIX_CUNT; group++)
     {
@@ -238,6 +240,12 @@ uint32_t ldg_io_serial_port_list(ldg_io_serial_port_t *out, uint64_t cap, uint64
             if (ldg_str_fmt(path, LDG_IO_SERIAL_PATH_MAX, &len, "%.16s%u32", prefix[group], (uint32_t)idx) != LDG_ERR_AOK) { continue; }
 
             if (access(path, F_OK) != 0) { continue; }
+
+            if (!out)
+            {
+                found += LDG_IO_SERIAL_STEP;
+                continue;
+            }
 
             ret = ldg_mem_secure_cpy(out[found].path, path, len + LDG_STR_TERM_SIZE);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -286,7 +294,8 @@ uint32_t ldg_io_serial_open(const char *path, const ldg_io_serial_conf_t *conf, 
     ret = serial_termios_apply(fd, conf);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        close(fd);
+        if (LDG_UNLIKELY(close(fd) != 0)) { return LDG_ERR_IO_CLOSE; }
+
         return ret;
     }
 

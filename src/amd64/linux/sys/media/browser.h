@@ -3,6 +3,6 @@
 
 #include <stdint.h>
 
-uint8_t ldg_sys_media_browser_is(const char *instance, const char *desktop_entry, const char *identity);
+uint8_t ldg_sys_media_browser_is(const char *inst, const char *desktop_entry, const char *ident);
 
 #endif

@@ -26,7 +26,7 @@ typedef struct sys_secret_ctx
     sd_bus_message *alias;
     const char *owner;
     const char *item;
-    const char *session;
+    const char *sesh;
     const char *collection;
     uint8_t locked;
     uint8_t pudding[7];
@@ -40,7 +40,7 @@ static void secret_close(sys_secret_ctx_t *ctx)
     ctx->bus = sd_bus_close_unref(ctx->bus);
 }
 
-static uint32_t secret_bus_res(int32_t status, sd_bus_error *error, uint32_t fallback)
+static uint32_t secret_bus_res(int32_t status, sd_bus_error *err, uint32_t fallback)
 {
     uint32_t res = LDG_ERR_AOK;
     uint32_t code = 0;
@@ -49,16 +49,16 @@ static uint32_t secret_bus_res(int32_t status, sd_bus_error *error, uint32_t fal
     {
         res = fallback;
         code = -(uint32_t)status;
-        if (sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.IsLocked") || sd_bus_error_has_name(error, SD_BUS_ERROR_ACCESS_DENIED) || sd_bus_error_has_name(error, SD_BUS_ERROR_INTERACTIVE_AUTHORIZATION_REQUIRED) || code == EACCES || code == EPERM) { res = LDG_ERR_DENIED; }
-        else if (sd_bus_error_has_name(error, SD_BUS_ERROR_SERVICE_UNKNOWN) || sd_bus_error_has_name(error, SD_BUS_ERROR_NAME_HAS_NO_OWNER) || sd_bus_error_has_name(error, SD_BUS_ERROR_DISCONNECTED) || sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.NoSession") || code == ENOTCONN || code == ECONNRESET || code == EPIPE) { res = LDG_ERR_IO_OPEN; }
+        if (sd_bus_error_has_name(err, "org.freedesktop.Secret.Error.IsLocked") || sd_bus_error_has_name(err, SD_BUS_ERROR_ACCESS_DENIED) || sd_bus_error_has_name(err, SD_BUS_ERROR_INTERACTIVE_AUTHORIZATION_REQUIRED) || code == EACCES || code == EPERM) { res = LDG_ERR_DENIED; }
+        else if (sd_bus_error_has_name(err, SD_BUS_ERROR_SERVICE_UNKNOWN) || sd_bus_error_has_name(err, SD_BUS_ERROR_NAME_HAS_NO_OWNER) || sd_bus_error_has_name(err, SD_BUS_ERROR_DISCONNECTED) || sd_bus_error_has_name(err, "org.freedesktop.Secret.Error.NoSession") || code == ENOTCONN || code == ECONNRESET || code == EPIPE) { res = LDG_ERR_IO_OPEN; }
         else if (code == ETIMEDOUT) { res = LDG_ERR_TIMEOUT; }
         else if (code == ENOMEM) { res = LDG_ERR_ALLOC_NULL; }
         else if (code == EMSGSIZE || code == E2BIG) { res = LDG_ERR_OVERFLOW; }
-        else if (sd_bus_error_has_name(error, SD_BUS_ERROR_NOT_SUPPORTED)) { res = LDG_ERR_UNSUPPORTED; }
-        else if (fallback != LDG_ERR_IO_OPEN && (sd_bus_error_has_name(error, "org.freedesktop.Secret.Error.NoSuchObject") || sd_bus_error_has_name(error, SD_BUS_ERROR_UNKNOWN_OBJECT))) { res = LDG_ERR_NOT_FOUND; }
+        else if (sd_bus_error_has_name(err, SD_BUS_ERROR_NOT_SUPPORTED)) { res = LDG_ERR_UNSUPPORTED; }
+        else if (fallback != LDG_ERR_IO_OPEN && (sd_bus_error_has_name(err, "org.freedesktop.Secret.Error.NoSuchObject") || sd_bus_error_has_name(err, SD_BUS_ERROR_UNKNOWN_OBJECT))) { res = LDG_ERR_NOT_FOUND; }
     }
 
-    sd_bus_error_free(error);
+    sd_bus_error_free(err);
     return res;
 }
 
@@ -72,15 +72,15 @@ static uint32_t secret_item_next(sys_secret_ctx_t *ctx)
 
 static uint32_t secret_search(sys_secret_ctx_t *ctx, const char *app, const char *key)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     const char *locked = 0x0;
     int32_t status = 0;
     uint32_t res = 0;
 
     if (LDG_UNLIKELY(sd_bus_open_user(&ctx->bus) < 0)) { return LDG_ERR_IO_OPEN; }
 
-    status = sd_bus_call_method(ctx->bus, SECRET_SERVICE, SECRET_PATH, SECRET_INTERFACE, "SearchItems", &error, &ctx->matches, "a{ss}", SECRET_ATTR_CUNT, "app", app, "key", key);
-    res = secret_bus_res(status, &error, LDG_ERR_IO_OPEN);
+    status = sd_bus_call_method(ctx->bus, SECRET_SERVICE, SECRET_PATH, SECRET_INTERFACE, "SearchItems", &err, &ctx->matches, "a{ss}", SECRET_ATTR_CUNT, "app", app, "key", key);
+    res = secret_bus_res(status, &err, LDG_ERR_IO_OPEN);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     ctx->owner = sd_bus_message_get_sender(ctx->matches);
@@ -99,13 +99,13 @@ static uint32_t secret_search(sys_secret_ctx_t *ctx, const char *app, const char
 
 static uint32_t secret_collection_access_ck(sys_secret_ctx_t *ctx, const char *path)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     int32_t locked = 0;
     int32_t status = 0;
     uint32_t res = 0;
 
-    status = sd_bus_get_property_trivial(ctx->bus, ctx->owner, path, SECRET_COLLECTION, "Locked", &error, 'b', &locked);
-    res = secret_bus_res(status, &error, LDG_ERR_IO_OPEN);
+    status = sd_bus_get_property_trivial(ctx->bus, ctx->owner, path, SECRET_COLLECTION, "Locked", &err, 'b', &locked);
+    res = secret_bus_res(status, &err, LDG_ERR_IO_OPEN);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     if (locked) { return LDG_ERR_DENIED; }
@@ -115,14 +115,14 @@ static uint32_t secret_collection_access_ck(sys_secret_ctx_t *ctx, const char *p
 
 static uint32_t secret_collections_access_ck(sys_secret_ctx_t *ctx)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     sd_bus_message *reply = 0x0;
     const char *path = 0x0;
     int32_t status = 0;
     uint32_t res = 0;
 
-    status = sd_bus_get_property(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "Collections", &error, &reply, "ao");
-    res = secret_bus_res(status, &error, LDG_ERR_IO_OPEN);
+    status = sd_bus_get_property(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "Collections", &err, &reply, "ao");
+    res = secret_bus_res(status, &err, LDG_ERR_IO_OPEN);
     if (res == LDG_ERR_AOK && sd_bus_message_enter_container(reply, 'a', "o") <= 0) { res = LDG_ERR_IO_FMT; }
 
     while (res == LDG_ERR_AOK)
@@ -140,12 +140,12 @@ static uint32_t secret_collections_access_ck(sys_secret_ctx_t *ctx)
 
 static uint32_t secret_default_get(sys_secret_ctx_t *ctx)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     int32_t status = 0;
     uint32_t res = 0;
 
-    status = sd_bus_call_method(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "ReadAlias", &error, &ctx->alias, "s", "default");
-    res = secret_bus_res(status, &error, LDG_ERR_IO_OPEN);
+    status = sd_bus_call_method(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "ReadAlias", &err, &ctx->alias, "s", "default");
+    res = secret_bus_res(status, &err, LDG_ERR_IO_OPEN);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     if (LDG_UNLIKELY(sd_bus_message_read(ctx->alias, "o", &ctx->collection) <= 0)) { return LDG_ERR_IO_FMT; }
@@ -155,18 +155,18 @@ static uint32_t secret_default_get(sys_secret_ctx_t *ctx)
     return secret_collection_access_ck(ctx, ctx->collection);
 }
 
-static uint32_t secret_session_open(sys_secret_ctx_t *ctx)
+static uint32_t secret_sesh_open(sys_secret_ctx_t *ctx)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     const char *output = 0x0;
     int32_t status = 0;
     uint32_t res = 0;
 
-    status = sd_bus_call_method(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "OpenSession", &error, &ctx->negotiation, "sv", SECRET_PLAIN, "s", "");
-    res = secret_bus_res(status, &error, LDG_ERR_IO_OPEN);
+    status = sd_bus_call_method(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "OpenSession", &err, &ctx->negotiation, "sv", SECRET_PLAIN, "s", "");
+    res = secret_bus_res(status, &err, LDG_ERR_IO_OPEN);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    if (LDG_UNLIKELY(sd_bus_message_read(ctx->negotiation, "vo", "s", &output, &ctx->session) <= 0 || output[0] || strcmp(ctx->session, SECRET_ROOT) == 0)) { return LDG_ERR_IO_FMT; }
+    if (LDG_UNLIKELY(sd_bus_message_read(ctx->negotiation, "vo", "s", &output, &ctx->sesh) <= 0 || output[0] || strcmp(ctx->sesh, SECRET_ROOT) == 0)) { return LDG_ERR_IO_FMT; }
 
     return LDG_ERR_AOK;
 }
@@ -174,13 +174,13 @@ static uint32_t secret_session_open(sys_secret_ctx_t *ctx)
 static uint32_t secret_delete(sys_secret_ctx_t *ctx)
 {
     sd_bus_message *reply = 0x0;
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     const char *prompt = 0x0;
     int32_t status = 0;
     uint32_t res = 0;
 
-    status = sd_bus_call_method(ctx->bus, ctx->owner, ctx->item, SECRET_ITEM, "Delete", &error, &reply, "");
-    res = secret_bus_res(status, &error, LDG_ERR_IO_WR);
+    status = sd_bus_call_method(ctx->bus, ctx->owner, ctx->item, SECRET_ITEM, "Delete", &err, &reply, "");
+    res = secret_bus_res(status, &err, LDG_ERR_IO_WR);
     if (res == LDG_ERR_AOK) { if (sd_bus_message_read(reply, "o", &prompt) <= 0) { res = LDG_ERR_IO_FMT; }
         else if (strcmp(prompt, SECRET_ROOT) != 0) { res = LDG_ERR_DENIED; } }
     else if (res == LDG_ERR_NOT_FOUND) { res = LDG_ERR_AOK; }
@@ -204,14 +204,14 @@ static uint32_t secret_created_get(sd_bus_message *reply, const char **path)
 
 static uint32_t secret_default_create(sys_secret_ctx_t *ctx)
 {
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     int32_t status = 0;
     uint32_t res = 0;
 
     ctx->collection = 0x0;
     ctx->alias = sd_bus_message_unref(ctx->alias);
-    status = sd_bus_call_method(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "CreateCollection", &error, &ctx->alias, "a{sv}s", SECRET_COLLECTION_PROP_CUNT, SECRET_COLLECTION ".Label", "s", "Default", "default");
-    res = secret_bus_res(status, &error, LDG_ERR_IO_OPEN);
+    status = sd_bus_call_method(ctx->bus, ctx->owner, SECRET_PATH, SECRET_INTERFACE, "CreateCollection", &err, &ctx->alias, "a{sv}s", SECRET_COLLECTION_PROP_CUNT, SECRET_COLLECTION ".Label", "s", "Default", "default");
+    res = secret_bus_res(status, &err, LDG_ERR_IO_OPEN);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
     return secret_created_get(ctx->alias, &ctx->collection);
@@ -221,7 +221,7 @@ static uint32_t secret_wr(sys_secret_ctx_t *ctx, const char *app, const char *ke
 {
     sd_bus_message *req = 0x0;
     sd_bus_message *reply = 0x0;
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     const char *item = 0x0;
     int32_t status = 0;
     uint32_t res = 0;
@@ -235,7 +235,7 @@ static uint32_t secret_wr(sys_secret_ctx_t *ctx, const char *app, const char *ke
 
     if (status >= 0) { status = sd_bus_message_open_container(req, 'r', SECRET_FIELDS); }
 
-    if (status >= 0) { status = sd_bus_message_append(req, "oay", ctx->session, 0U); }
+    if (status >= 0) { status = sd_bus_message_append(req, "oay", ctx->sesh, 0U); }
 
     if (status >= 0) { status = sd_bus_message_append_array(req, 'y', secret, strlen(secret)); }
 
@@ -245,9 +245,9 @@ static uint32_t secret_wr(sys_secret_ctx_t *ctx, const char *app, const char *ke
 
     if (status >= 0 && !ctx->item) { status = sd_bus_message_append(req, "b", 1); }
 
-    if (status >= 0) { status = sd_bus_call(ctx->bus, req, 0, &error, &reply); }
+    if (status >= 0) { status = sd_bus_call(ctx->bus, req, 0, &err, &reply); }
 
-    res = secret_bus_res(status, &error, LDG_ERR_IO_WR);
+    res = secret_bus_res(status, &err, LDG_ERR_IO_WR);
     if (res == LDG_ERR_AOK && !ctx->item) { res = secret_created_get(reply, &item); }
 
     sd_bus_message_unref(reply);
@@ -269,7 +269,7 @@ uint32_t ldg_sys_secret_set(const char *app, const char *key, const char *secret
 
     if (res == LDG_ERR_AOK && secret[0] && !ctx.item) { res = secret_default_get(&ctx); }
 
-    if (res == LDG_ERR_AOK && secret[0]) { res = secret_session_open(&ctx); }
+    if (res == LDG_ERR_AOK && secret[0]) { res = secret_sesh_open(&ctx); }
 
     if (res == LDG_ERR_AOK && secret[0] && !ctx.item)
     {
@@ -289,7 +289,7 @@ uint32_t ldg_sys_secret_set(const char *app, const char *key, const char *secret
     return res;
 }
 
-static uint32_t secret_cpy(sd_bus_message *reply, const char *session, char *out, uint64_t cap)
+static uint32_t secret_cpy(sd_bus_message *reply, const char *sesh, char *out, uint64_t cap)
 {
     const char *path = 0x0;
     const void *data = 0x0;
@@ -298,7 +298,7 @@ static uint32_t secret_cpy(sd_bus_message *reply, const char *session, char *out
 
     if (LDG_UNLIKELY(sd_bus_message_sensitive(reply) < 0 || !sd_bus_message_has_signature(reply, "(" SECRET_FIELDS ")"))) { return LDG_ERR_IO_FMT; }
 
-    if (LDG_UNLIKELY(sd_bus_message_enter_container(reply, 'r', SECRET_FIELDS) <= 0 || sd_bus_message_read(reply, "o", &path) <= 0 || strcmp(session, path) != 0)) { return LDG_ERR_IO_FMT; }
+    if (LDG_UNLIKELY(sd_bus_message_enter_container(reply, 'r', SECRET_FIELDS) <= 0 || sd_bus_message_read(reply, "o", &path) <= 0 || strcmp(sesh, path) != 0)) { return LDG_ERR_IO_FMT; }
 
     if (LDG_UNLIKELY(sd_bus_message_read_array(reply, 'y', &data, &len) <= 0 || len)) { return LDG_ERR_IO_FMT; }
 
@@ -324,7 +324,7 @@ uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_
 {
     sys_secret_ctx_t ctx = LDG_STRUCT_ZERO_INIT;
     sd_bus_message *reply = 0x0;
-    sd_bus_error error = SD_BUS_ERROR_NULL;
+    sd_bus_error err = SD_BUS_ERROR_NULL;
     int32_t status = 0;
     uint32_t res = 0;
 
@@ -343,13 +343,13 @@ uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_
         if (res == LDG_ERR_AOK) { res = LDG_ERR_NOT_FOUND; }
     }
 
-    if (res == LDG_ERR_AOK) { res = secret_session_open(&ctx); }
+    if (res == LDG_ERR_AOK) { res = secret_sesh_open(&ctx); }
 
     if (res == LDG_ERR_AOK)
     {
-        status = sd_bus_call_method(ctx.bus, ctx.owner, ctx.item, SECRET_ITEM, "GetSecret", &error, &reply, "o", ctx.session);
-        res = secret_bus_res(status, &error, LDG_ERR_IO_RD);
-        if (res == LDG_ERR_AOK) { res = secret_cpy(reply, ctx.session, out, out_size); }
+        status = sd_bus_call_method(ctx.bus, ctx.owner, ctx.item, SECRET_ITEM, "GetSecret", &err, &reply, "o", ctx.sesh);
+        res = secret_bus_res(status, &err, LDG_ERR_IO_RD);
+        if (res == LDG_ERR_AOK) { res = secret_cpy(reply, ctx.sesh, out, out_size); }
     }
 
     sd_bus_message_unref(reply);

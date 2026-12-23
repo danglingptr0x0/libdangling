@@ -30,7 +30,7 @@ static uint32_t astar_alloc_rational(uint64_t cunt, ldg_math_rational_t **out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t astar_alloc_u64(uint64_t cunt, uint64_t **out)
+static uint32_t astar_alloc_uint64(uint64_t cunt, uint64_t **out)
 {
     void *tmp = 0x0;
     uint32_t ret = 0;
@@ -43,7 +43,7 @@ static uint32_t astar_alloc_u64(uint64_t cunt, uint64_t **out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t astar_alloc_u8(uint64_t cunt, uint8_t **out)
+static uint32_t astar_alloc_uint8(uint64_t cunt, uint8_t **out)
 {
     void *tmp = 0x0;
     uint32_t ret = 0;
@@ -83,7 +83,7 @@ static uint32_t astar_heur_eval(ldg_math_astar_heur_cb_t heur_cb, uint64_t node,
 {
     uint32_t ret = 0;
 
-    if (!heur_cb) { return ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, out); }
+    if (!heur_cb) { return ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, out); }
 
     ret = heur_cb(node, goal, user_ctx, out);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -213,7 +213,7 @@ static uint32_t astar_search_rst(ldg_math_astar_ctx_t *ctx, uint64_t start, uint
     }
     ctx->heap_cunt = 0;
 
-    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, &start_g);
+    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, &start_g);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = astar_heur_eval(heur_cb, start, goal, user_ctx, &ctx->h_score[start]);
@@ -332,35 +332,35 @@ LDG_EXPORT uint32_t ldg_math_astar_ctx_create(uint64_t max_nodes, uint64_t max_d
         return ret;
     }
 
-    ret = astar_alloc_u64(max_nodes, &ctx->came_from);
+    ret = astar_alloc_uint64(max_nodes, &ctx->came_from);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         astar_ctx_destroy_internal(ctx);
         return ret;
     }
 
-    ret = astar_alloc_u64(max_nodes, &ctx->heap);
+    ret = astar_alloc_uint64(max_nodes, &ctx->heap);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         astar_ctx_destroy_internal(ctx);
         return ret;
     }
 
-    ret = astar_alloc_u64(max_nodes, &ctx->heap_pos);
+    ret = astar_alloc_uint64(max_nodes, &ctx->heap_pos);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         astar_ctx_destroy_internal(ctx);
         return ret;
     }
 
-    ret = astar_alloc_u64(max_degree, &ctx->nbr_buff);
+    ret = astar_alloc_uint64(max_degree, &ctx->nbr_buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         astar_ctx_destroy_internal(ctx);
         return ret;
     }
 
-    ret = astar_alloc_u8(max_nodes, &ctx->state);
+    ret = astar_alloc_uint8(max_nodes, &ctx->state);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         astar_ctx_destroy_internal(ctx);
@@ -396,7 +396,7 @@ LDG_EXPORT uint32_t ldg_math_astar_solve(ldg_math_astar_ctx_t *ctx, uint64_t sta
     if (LDG_UNLIKELY(!ctx || !succ_cb || !path_out || !path_cunt || !total_cost)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *path_cunt = 0;
-    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, total_cost);
+    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, total_cost);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(start >= ctx->max_nodes || goal >= ctx->max_nodes)) { return LDG_ERR_BOUNDS; }
@@ -472,14 +472,14 @@ LDG_EXPORT uint32_t ldg_math_astar_traverse(ldg_math_astar_ctx_t *ctx, uint64_t 
     if (LDG_UNLIKELY(!ctx || !succ_cb || !order_out || !order_cunt || !total_cost)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *order_cunt = 0;
-    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, total_cost);
+    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, total_cost);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(start >= ctx->max_nodes)) { return LDG_ERR_BOUNDS; }
 
     if (LDG_UNLIKELY(order_cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, &max_g);
+    ret = ldg_math_rational_set(LDG_MATH_ASTAR_COST_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, &max_g);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = astar_search_rst(ctx, start, UINT64_MAX, heur_cb, user_ctx);

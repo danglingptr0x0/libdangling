@@ -8,7 +8,7 @@
 
 #define LAYER_SEQUENCE_POOL_PARAM_CUNT 0
 #define LAYER_SEQUENCE_POOL_NODE_PER_STEP 4
-#define LAYER_SEQUENCE_POOL_TOKEN_ELEM 2
+#define LAYER_SEQUENCE_POOL_TOK_ELEM 2
 #define LAYER_SEQUENCE_HD_W 0
 #define LAYER_SEQUENCE_HD_B 1
 #define LAYER_SEQUENCE_HD_PARAM_CUNT 2
@@ -28,7 +28,7 @@ uint32_t ldg_math_stat_layer_sequence_pool_shape_set(ldg_math_stat_layer_t *laye
     layer->param_cunt = LAYER_SEQUENCE_POOL_PARAM_CUNT;
     layer->state_len = 0;
     layer->node_per_step = LAYER_SEQUENCE_POOL_NODE_PER_STEP;
-    layer->elem_per_row = ((uintptr_t)LAYER_SEQUENCE_POOL_TOKEN_ELEM * (uintptr_t)layer->in_dim) + seq + dim;
+    layer->elem_per_row = ((uintptr_t)LAYER_SEQUENCE_POOL_TOK_ELEM * (uintptr_t)layer->in_dim) + seq + dim;
     layer->work_per_row = seq;
 
     return LDG_ERR_AOK;

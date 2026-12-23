@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(dangling VERSION 11.0.0 LANGUAGES C ASM_NASM)
+project(dangling VERSION 12.0.0 LANGUAGES C ASM_NASM)
 
 list(APPEND CMAKE_MODULE_PATH "$ENV{HOME}/.config/cmake")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -55,7 +55,7 @@ if(LDG_ARCH STREQUAL "i386")
     set(LDG_WITH_FMT OFF)
     set(LDG_WITH_GPU OFF)
     set(CMAKE_ASM_NASM_OBJECT_FORMAT elf32)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -m32 -masm=intel -march=i386 -mno-mmx -mno-sse -mno-sse2 -ffreestanding -fno-pie -fno-pic -fno-stack-protector -fno-stack-clash-protection -fcf-protection=none -fno-analyzer -fno-builtin -fshort-enums -fpack-struct=1 -fno-omit-frame-pointer -fno-strict-aliasing -fno-delete-null-pointer-checks -fno-common -U_POSIX_C_SOURCE -U_FORTIFY_SOURCE")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -m32 -masm=intel -march=i386 -mno-mmx -mno-sse -mno-sse2 -ffreestanding -fPIC -fno-stack-protector -fno-stack-clash-protection -fcf-protection=none -fno-analyzer -fno-builtin -fshort-enums -fpack-struct=1 -fno-omit-frame-pointer -fno-strict-aliasing -fno-delete-null-pointer-checks -fno-common -U_POSIX_C_SOURCE -U_FORTIFY_SOURCE")
 elseif(LDG_ARCH STREQUAL "dangcsa")
     set(LDG_PLATFORM "DANGLING")
     set(LDG_WITH_AUDIO OFF)
@@ -69,6 +69,9 @@ elseif(LDG_ARCH STREQUAL "dangcsa")
     get_directory_property(LDG_DIR_DEFS COMPILE_DEFINITIONS)
     list(REMOVE_ITEM LDG_DIR_DEFS _POSIX_C_SOURCE=200809L)
     set_directory_properties(PROPERTIES COMPILE_DEFINITIONS "${LDG_DIR_DEFS}")
+    if(NOT CMAKE_C_COMPILER_TARGET STREQUAL "dangcsa64")
+        message(FATAL_ERROR "dangcsa build needs CMAKE_C_COMPILER_TARGET=dangcsa64; got: '${CMAKE_C_COMPILER_TARGET}'")
+    endif()
     set(CMAKE_ASM_COMPILER_TARGET ${CMAKE_C_COMPILER_TARGET})
     enable_language(ASM)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -208,7 +211,6 @@ if(LDG_PLATFORM STREQUAL "windows")
         message(FATAL_ERROR "windows target needs the Windows SDK winrt headers for system media control; set LDG_WINRT_INCLUDE_DIR to the directory holding windows.media.control.h")
     endif()
     if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
-        # GCC needs MinGW's roapi.h before the SDK copy, which embeds a pragma inside an enum.
         set_property(SOURCE ${LDG_PLATFORM_DIR}/sys/media.c APPEND PROPERTY COMPILE_OPTIONS -idirafter "${LDG_WINRT_INCLUDE_DIR}")
     else()
         list(APPEND LDG_OPT_INCLUDE_DIRS ${LDG_WINRT_INCLUDE_DIR})
@@ -324,7 +326,11 @@ set(LDG_SOURCES
         src/none/none/math/stark.c
         src/none/none/hash/blake2b.c
         src/none/none/hash/poseidon2.c
+        src/none/none/hash/crc32.c
+        src/none/none/hash/adler32.c
         src/none/none/time/cal.c
+        src/none/none/time/month.c
+        src/none/none/sys/machine.c
         src/none/none/io/ln.c
         src/none/none/logging/logging.c
         src/none/none/sort/sort.c
@@ -369,6 +375,9 @@ if(NOT LDG_ARCH STREQUAL "i386")
         src/none/none/shell/hist.c
         src/none/none/fmt/svg.c
         src/none/none/fmt/bmp.c
+        src/none/none/fmt/tga.c
+        src/none/none/fmt/png.c
+        src/none/none/fmt/gif.c
         src/none/none/math/sparse.c
         src/none/none/math/sparse_lu.c
         src/none/none/math/krylov.c
@@ -464,10 +473,10 @@ endif()
 if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
     list(APPEND LDG_SOURCES
         src/none/none/store/disk.c
-        src/amd64/none/store/crc.c
         src/none/none/store/table.c
         src/none/none/store/journal.c
         ${LDG_PLATFORM_DIR}/store/disk.c
+        src/amd64/none/store/crc.c
         ${LDG_PLATFORM_DIR}/thread/sync.c
         ${LDG_PLATFORM_DIR}/thread/pool.c
         ${LDG_PLATFORM_DIR}/thread/spsc.c
@@ -480,6 +489,7 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         ${LDG_PLATFORM_DIR}/io/file.c
         ${LDG_PLATFORM_DIR}/io/dir.c
         ${LDG_PLATFORM_DIR}/io/path.c
+        src/none/none/io/serial.c
         ${LDG_PLATFORM_DIR}/io/serial.c
         ${LDG_PLATFORM_DIR}/io/hid.c
         ${LDG_PLATFORM_DIR}/io/midi.c
@@ -488,6 +498,8 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         ${LDG_PLATFORM_DIR}/sys/entropy.c
         ${LDG_PLATFORM_DIR}/sys/tty.c
         ${LDG_PLATFORM_DIR}/sys/info.c
+        src/amd64/none/sys/machine.c
+        ${LDG_PLATFORM_DIR}/sys/machine.c
         ${LDG_PLATFORM_DIR}/sys/kb.c
         ${LDG_PLATFORM_DIR}/sys/proc.c
         ${LDG_PLATFORM_DIR}/sys/cpuset.c
@@ -505,8 +517,11 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         ${LDG_PLATFORM_DIR}/sys/mod.c
         ${LDG_PLATFORM_DIR}/thread/ref.c
         ${LDG_PLATFORM_DIR}/thread/trap.c
+        src/none/none/runtime/il2cpp.c
+        src/none/none/runtime/unity.c
+        src/none/none/runtime/lua.c
+        src/none/none/runtime/java.c
     )
-    set_source_files_properties(src/amd64/none/store/crc.c PROPERTIES COMPILE_OPTIONS "-msse4.2")
     if(LDG_PLATFORM STREQUAL "linux")
         list(APPEND LDG_SOURCES
             ${LDG_PLATFORM_DIR}/sys/media/media.c
@@ -521,6 +536,7 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
 elseif(LDG_PLATFORM STREQUAL "DANGLING")
     list(APPEND LDG_SOURCES
         ${LDG_PLATFORM_DIR}/mem/alloc.c
+        ${LDG_PLATFORM_DIR}/sys/machine.c
         src/none/none/mem/slab.c
     )
     if(LDG_ARCH STREQUAL "i386")
@@ -540,21 +556,31 @@ elseif(LDG_PLATFORM STREQUAL "DANGLING")
             ${LDG_PLATFORM_DIR}/io/dir.c
             ${LDG_PLATFORM_DIR}/io/path.c
             ${LDG_PLATFORM_DIR}/sys/rst.asm
+            ${LDG_PLATFORM_DIR}/arch/fence.asm
+            ${LDG_PLATFORM_DIR}/arch/cpu.asm
+            ${LDG_PLATFORM_DIR}/arch/atomic.asm
         )
-        set_source_files_properties(${LDG_PLATFORM_DIR}/sys/rst.asm PROPERTIES LANGUAGE ASM COMPILE_OPTIONS "-x;assembler")
+        set_source_files_properties(${LDG_PLATFORM_DIR}/sys/rst.asm ${LDG_PLATFORM_DIR}/arch/fence.asm ${LDG_PLATFORM_DIR}/arch/cpu.asm ${LDG_PLATFORM_DIR}/arch/atomic.asm PROPERTIES LANGUAGE ASM COMPILE_OPTIONS "-x;assembler")
     endif()
 endif()
 
 if(LDG_ARCH STREQUAL "amd64")
     set(LDG_ARCH_SOURCES
-        ${LDG_PLATFORM_DIR}/arch/mem_secure.asm
-        ${LDG_PLATFORM_DIR}/arch/time_tsc.asm
+        ${LDG_PLATFORM_DIR}/mem/secure.asm
+        ${LDG_PLATFORM_DIR}/time/tsc.asm
         ${LDG_PLATFORM_DIR}/arch/syscall.asm
         ${LDG_PLATFORM_DIR}/arch/cpuid.asm
         ${LDG_PLATFORM_DIR}/arch/arith.asm
         ${LDG_PLATFORM_DIR}/arch/call.asm
+        ${LDG_PLATFORM_DIR}/arch/fence.asm
+        ${LDG_PLATFORM_DIR}/arch/cpu.asm
+        ${LDG_PLATFORM_DIR}/arch/prefetch.asm
+        ${LDG_PLATFORM_DIR}/arch/atomic.asm
+        ${LDG_PLATFORM_DIR}/store/crc.asm
     )
     set_source_files_properties(${LDG_ARCH_SOURCES} PROPERTIES LANGUAGE ASM_NASM)
+    set_source_files_properties(${LDG_PLATFORM_DIR}/arch/atomic.asm PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/amd64/atomic.inc)
+    set_source_files_properties(${LDG_PLATFORM_DIR}/arch/arith.asm PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/amd64/arith_uint128_256.inc)
     if(LDG_PLATFORM STREQUAL "windows")
         set(CMAKE_ASM_NASM_FLAGS "${CMAKE_ASM_NASM_FLAGS} -f win64")
     else()
@@ -565,8 +591,10 @@ elseif(LDG_ARCH STREQUAL "i386")
     set(LDG_ARCH_SOURCES
         src/none/none/mem/secure.c
         ${LDG_PLATFORM_DIR}/arch/arith.asm
+        ${LDG_PLATFORM_DIR}/arch/cpuid.asm
+        ${LDG_PLATFORM_DIR}/arch/cpu.asm
     )
-    set_source_files_properties(${LDG_PLATFORM_DIR}/arch/arith.asm PROPERTIES LANGUAGE ASM_NASM)
+    set_source_files_properties(${LDG_PLATFORM_DIR}/arch/arith.asm ${LDG_PLATFORM_DIR}/arch/cpuid.asm ${LDG_PLATFORM_DIR}/arch/cpu.asm PROPERTIES LANGUAGE ASM_NASM)
     set(CMAKE_ASM_NASM_FLAGS "${CMAKE_ASM_NASM_FLAGS} -f elf32")
 else()
     set(LDG_ARCH_SOURCES src/none/none/mem/secure.c)
@@ -612,6 +640,7 @@ foreach(LDG_TARGET ${LDG_TARGETS})
         target_link_options(${LDG_TARGET} PRIVATE
             -Wl,--version-script=${LDG_VERSION_SCRIPT}
             -Wl,--as-needed
+            -Wl,-z,noexecstack
         )
     endif()
 

@@ -47,7 +47,7 @@ static double density_kernel_get(double diff, double bandwidth)
     double ratio = diff / bandwidth;
     double exponent = DENSITY_EXPONENT_SCALE * ratio * ratio;
 
-    if (exponent < LDG_MATH_EXP_ARG_MIN) { return DENSITY_NONE; }
+    if (exponent < LDG_MATH_EXP_ARGUMENT_MIN) { return DENSITY_NONE; }
 
     return ldg_math_exp_get(exponent);
 }

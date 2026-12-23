@@ -6,29 +6,29 @@ layout(std430, binding = 0) buffer particle_blk
 {
     double particle[];
 };
-layout(std430, binding = 1) readonly buffer vel_x_blk
+layout(std430, binding = 1) readonly buffer velocity_x_blk
 {
-    double vel_x[];
+    double velocity_x[];
 };
-layout(std430, binding = 2) readonly buffer vel_y_blk
+layout(std430, binding = 2) readonly buffer velocity_y_blk
 {
-    double vel_y[];
+    double velocity_y[];
 };
-layout(std430, binding = 3) readonly buffer vel_z_blk
+layout(std430, binding = 3) readonly buffer velocity_z_blk
 {
-    double vel_z[];
+    double velocity_z[];
 };
-layout(std430, binding = 4) readonly buffer vel_x_old_blk
+layout(std430, binding = 4) readonly buffer velocity_x_old_blk
 {
-    double vel_x_old[];
+    double velocity_x_old[];
 };
-layout(std430, binding = 5) readonly buffer vel_y_old_blk
+layout(std430, binding = 5) readonly buffer velocity_y_old_blk
 {
-    double vel_y_old[];
+    double velocity_y_old[];
 };
-layout(std430, binding = 6) readonly buffer vel_z_old_blk
+layout(std430, binding = 6) readonly buffer velocity_z_old_blk
 {
-    double vel_z_old[];
+    double velocity_z_old[];
 };
 layout(std430, binding = 7) readonly buffer mask_blk
 {
@@ -60,7 +60,7 @@ layout(std430, binding = 9) readonly buffer ball_blk
     double ball_x;
     double ball_y;
     double ball_z;
-    double ball_vel;
+    double ball_velocity;
 };
 
 const double FLIP_RATIO = 0.9;
@@ -100,11 +100,11 @@ double grid_sample(uint comp, double coord_x, double coord_y, double coord_z, ui
                 double val = 0.0;
                 if (from_old == 1u)
                 {
-                    val = (comp == 0u) ? vel_x_old[slot] : ((comp == 1u) ? vel_y_old[slot] : vel_z_old[slot]);
+                    val = (comp == 0u) ? velocity_x_old[slot] : ((comp == 1u) ? velocity_y_old[slot] : velocity_z_old[slot]);
                 }
                 else
                 {
-                    val = (comp == 0u) ? vel_x[slot] : ((comp == 1u) ? vel_y[slot] : vel_z[slot]);
+                    val = (comp == 0u) ? velocity_x[slot] : ((comp == 1u) ? velocity_y[slot] : velocity_z[slot]);
                 }
 
                 acc += weight * val;
@@ -120,7 +120,7 @@ void main()
     if (idx >= particle_cunt) { return; }
 
     double inv_spacing = 1.0 / spacing;
-    double vel_limit = 0.45 * spacing / dt;
+    double velocity_limit = 0.45 * spacing / dt;
     double pos_x = particle[idx * 6u];
     double pos_y = particle[idx * 6u + 1u];
     double pos_z = particle[idx * 6u + 2u];
@@ -133,22 +133,22 @@ void main()
     double par_x = FLIP_RATIO * (particle[idx * 6u + 3u] + new_x - old_x) + (1.0 - FLIP_RATIO) * new_x;
     double par_y = FLIP_RATIO * (particle[idx * 6u + 4u] + new_y - old_y) + (1.0 - FLIP_RATIO) * new_y;
     double par_z = FLIP_RATIO * (particle[idx * 6u + 5u] + new_z - old_z) + (1.0 - FLIP_RATIO) * new_z;
-    par_x = clamp(par_x, 0.0 - vel_limit, vel_limit);
-    par_y = clamp(par_y, 0.0 - vel_limit, vel_limit);
-    par_z = clamp(par_z, 0.0 - vel_limit, vel_limit);
+    par_x = clamp(par_x, 0.0 - velocity_limit, velocity_limit);
+    par_y = clamp(par_y, 0.0 - velocity_limit, velocity_limit);
+    par_z = clamp(par_z, 0.0 - velocity_limit, velocity_limit);
     double mid_x = pos_x + 0.5 * dt * new_x;
     double mid_y = pos_y + 0.5 * dt * new_y;
     double mid_z = pos_z + 0.5 * dt * new_z;
-    double mid_vel_x = grid_sample(0u, mid_x * inv_spacing, mid_y * inv_spacing - 0.5, mid_z * inv_spacing - 0.5, 0u);
-    double mid_vel_y = grid_sample(1u, mid_x * inv_spacing - 0.5, mid_y * inv_spacing, mid_z * inv_spacing - 0.5, 0u);
-    double mid_vel_z = grid_sample(2u, mid_x * inv_spacing - 0.5, mid_y * inv_spacing - 0.5, mid_z * inv_spacing, 0u);
-    double next_x = pos_x + dt * mid_vel_x;
-    double next_y = pos_y + dt * mid_vel_y;
-    double next_z = pos_z + dt * mid_vel_z;
-    double lo_bound = 1.001 * spacing;
-    next_x = clamp(next_x, lo_bound, (double(nx) - 1.001) * spacing);
-    next_y = clamp(next_y, lo_bound, (double(ny) - 1.001) * spacing);
-    next_z = clamp(next_z, lo_bound, (double(nz) - 1.001) * spacing);
+    double mid_velocity_x = grid_sample(0u, mid_x * inv_spacing, mid_y * inv_spacing - 0.5, mid_z * inv_spacing - 0.5, 0u);
+    double mid_velocity_y = grid_sample(1u, mid_x * inv_spacing - 0.5, mid_y * inv_spacing, mid_z * inv_spacing - 0.5, 0u);
+    double mid_velocity_z = grid_sample(2u, mid_x * inv_spacing - 0.5, mid_y * inv_spacing - 0.5, mid_z * inv_spacing, 0u);
+    double next_x = pos_x + dt * mid_velocity_x;
+    double next_y = pos_y + dt * mid_velocity_y;
+    double next_z = pos_z + dt * mid_velocity_z;
+    double low_bound = 1.001 * spacing;
+    next_x = clamp(next_x, low_bound, (double(nx) - 1.001) * spacing);
+    next_y = clamp(next_y, low_bound, (double(ny) - 1.001) * spacing);
+    next_z = clamp(next_z, low_bound, (double(nz) - 1.001) * spacing);
     uint cell_x = uint(next_x * inv_spacing);
     uint cell_y = uint(next_y * inv_spacing);
     uint cell_z = uint(next_z * inv_spacing);
@@ -176,11 +176,11 @@ void main()
             next_x = ball_x + delta_x / dist * shell;
             next_y = ball_y + delta_y / dist * shell;
             next_z = ball_z + delta_z / dist * shell;
-            next_x = clamp(next_x, lo_bound, (double(nx) - 1.001) * spacing);
-            next_y = clamp(next_y, lo_bound, (double(ny) - 1.001) * spacing);
-            next_z = clamp(next_z, lo_bound, (double(nz) - 1.001) * spacing);
-            par_z += ball_vel;
-            par_z = clamp(par_z, 0.0 - vel_limit, vel_limit);
+            next_x = clamp(next_x, low_bound, (double(nx) - 1.001) * spacing);
+            next_y = clamp(next_y, low_bound, (double(ny) - 1.001) * spacing);
+            next_z = clamp(next_z, low_bound, (double(nz) - 1.001) * spacing);
+            par_z += ball_velocity;
+            par_z = clamp(par_z, 0.0 - velocity_limit, velocity_limit);
         }
     }
 

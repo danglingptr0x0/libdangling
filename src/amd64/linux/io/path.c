@@ -134,11 +134,11 @@ uint8_t ldg_io_path_exists_is(const char *path)
     return LDG_TRUTH_MAYBE;
 }
 
-uint32_t ldg_io_link_create(const char *target, const char *link_path)
+uint32_t ldg_io_link_create(const char *tgt, const char *link_path)
 {
-    if (LDG_UNLIKELY(!target || !link_path)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!tgt || !link_path)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(symlink(target, link_path) < 0)) { return ldg_io_path_errno_translate(); }
+    if (LDG_UNLIKELY(symlink(tgt, link_path) < 0)) { return ldg_io_path_errno_translate(); }
 
     return LDG_ERR_AOK;
 }
@@ -507,10 +507,10 @@ uint32_t ldg_io_path_state_get(char *buff, uint64_t buff_size)
 
 uint32_t ldg_io_path_resolve(const char *path, char *buff, uint64_t buff_size)
 {
-    ldg_mem_pool_t *scratch = 0x0;
+    ldg_mem_pool_t *work_pool = 0x0;
     char *resolved = 0x0;
     char *component = 0x0;
-    char *link_target = 0x0;
+    char *link_tgt = 0x0;
     char *tmp = 0x0;
     uint64_t rpos = 0;
     uint64_t ppos = 0;
@@ -528,27 +528,27 @@ uint32_t ldg_io_path_resolve(const char *path, char *buff, uint64_t buff_size)
 
     if (LDG_UNLIKELY(memset(buff, 0, (uint64_t)buff_size) != buff)) { return LDG_ERR_MEM_BAD; }
 
-    ret = ldg_mem_pool_create(0, (uint64_t)PATH_MAX * 4, &scratch);
+    ret = ldg_mem_pool_create(0, (uint64_t)PATH_MAX * 4, &work_pool);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, (uint64_t)PATH_MAX, (void **)&resolved);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    ret = ldg_mem_pool_alloc(work_pool, (uint64_t)PATH_MAX, (void **)&resolved);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, (uint64_t)PATH_MAX, (void **)&component);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    ret = ldg_mem_pool_alloc(work_pool, (uint64_t)PATH_MAX, (void **)&component);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, (uint64_t)PATH_MAX, (void **)&link_target);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    ret = ldg_mem_pool_alloc(work_pool, (uint64_t)PATH_MAX, (void **)&link_tgt);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, (uint64_t)PATH_MAX, (void **)&tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    ret = ldg_mem_pool_alloc(work_pool, (uint64_t)PATH_MAX, (void **)&tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
     plen = (uint64_t)strnlen(path, PATH_MAX);
-    if (LDG_UNLIKELY(plen == 0)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_STR_EMPTY; }
+    if (LDG_UNLIKELY(plen == 0)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_STR_EMPTY; }
 
     if (path[0] != '/')
     {
-        if (LDG_UNLIKELY(!getcwd(resolved, PATH_MAX))) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_IO_RD; }
+        if (LDG_UNLIKELY(!getcwd(resolved, PATH_MAX))) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_IO_RD; }
 
         rpos = (uint64_t)strnlen(resolved, PATH_MAX);
     }
@@ -583,57 +583,57 @@ uint32_t ldg_io_path_resolve(const char *path, char *buff, uint64_t buff_size)
 
         if (rpos > 1)
         {
-            if (LDG_UNLIKELY(rpos >= PATH_MAX - 1)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_OVERFLOW; }
+            if (LDG_UNLIKELY(rpos >= PATH_MAX - 1)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_OVERFLOW; }
 
             resolved[rpos] = '/';
             rpos++;
         }
 
-        if (LDG_UNLIKELY(rpos + clen >= PATH_MAX)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_OVERFLOW; }
+        if (LDG_UNLIKELY(rpos + clen >= PATH_MAX)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_OVERFLOW; }
 
-        if (LDG_UNLIKELY(ldg_mem_secure_cpy(resolved + rpos, component, (uint64_t)clen) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+        if (LDG_UNLIKELY(ldg_mem_secure_cpy(resolved + rpos, component, (uint64_t)clen) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
         rpos += clen;
         resolved[rpos] = LDG_STR_TERM;
 
-        if (LDG_UNLIKELY(memset(&st, 0, sizeof(st)) != &st)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+        if (LDG_UNLIKELY(memset(&st, 0, sizeof(st)) != &st)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
-        if (LDG_UNLIKELY(lstat(resolved, &st) < 0)) { ldg_mem_pool_destroy(&scratch); return ldg_io_path_errno_translate(); }
+        if (LDG_UNLIKELY(lstat(resolved, &st) < 0)) { ldg_mem_pool_destroy(&work_pool); return ldg_io_path_errno_translate(); }
 
         if (S_ISLNK(st.st_mode))
         {
             symlink_depth++;
-            if (LDG_UNLIKELY(symlink_depth > 40)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_IO_RD; }
+            if (LDG_UNLIKELY(symlink_depth > 40)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_IO_RD; }
 
-            if (LDG_UNLIKELY(ldg_mem_secure_zero(link_target, (uint64_t)PATH_MAX) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+            if (LDG_UNLIKELY(ldg_mem_secure_zero(link_tgt, (uint64_t)PATH_MAX) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
-            link_res = (int64_t)readlink(resolved, link_target, (uint64_t)PATH_MAX - LDG_STR_TERM_SIZE);
-            if (LDG_UNLIKELY(link_res < 0)) { ldg_mem_pool_destroy(&scratch); return ldg_io_path_errno_translate(); }
+            link_res = (int64_t)readlink(resolved, link_tgt, (uint64_t)PATH_MAX - LDG_STR_TERM_SIZE);
+            if (LDG_UNLIKELY(link_res < 0)) { ldg_mem_pool_destroy(&work_pool); return ldg_io_path_errno_translate(); }
 
-            if (LDG_UNLIKELY((uint64_t)link_res >= (uint64_t)PATH_MAX - LDG_STR_TERM_SIZE)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_OVERFLOW; }
+            if (LDG_UNLIKELY((uint64_t)link_res >= (uint64_t)PATH_MAX - LDG_STR_TERM_SIZE)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_OVERFLOW; }
 
-            if (LDG_UNLIKELY(ldg_str_len_get(link_target, (uint64_t)PATH_MAX, &llen) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+            if (LDG_UNLIKELY(ldg_str_len_get(link_tgt, (uint64_t)PATH_MAX, &llen) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
             if (ppos < plen)
             {
-                if (LDG_UNLIKELY(llen + LDG_IO_PATH_SEP_LEN + (plen - ppos) >= PATH_MAX)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_OVERFLOW; }
+                if (LDG_UNLIKELY(llen + LDG_IO_PATH_SEP_LEN + (plen - ppos) >= PATH_MAX)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_OVERFLOW; }
 
-                link_target[llen] = '/';
-                if (LDG_UNLIKELY(ldg_mem_secure_cpy(link_target + llen + LDG_IO_PATH_SEP_LEN, path + ppos, plen - ppos) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+                link_tgt[llen] = '/';
+                if (LDG_UNLIKELY(ldg_mem_secure_cpy(link_tgt + llen + LDG_IO_PATH_SEP_LEN, path + ppos, plen - ppos) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
                 llen += LDG_IO_PATH_SEP_LEN + (plen - ppos);
-                link_target[llen] = LDG_STR_TERM;
+                link_tgt[llen] = LDG_STR_TERM;
             }
 
-            if (LDG_UNLIKELY(memset(tmp, LDG_STR_TERM, PATH_MAX) != tmp)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+            if (LDG_UNLIKELY(memset(tmp, LDG_STR_TERM, PATH_MAX) != tmp)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
-            if (LDG_UNLIKELY(ldg_mem_secure_cpy(tmp, link_target, llen) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return LDG_ERR_MEM_BAD; }
+            if (LDG_UNLIKELY(ldg_mem_secure_cpy(tmp, link_tgt, llen) != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return LDG_ERR_MEM_BAD; }
 
             path = tmp;
             plen = (uint64_t)strnlen(tmp, PATH_MAX);
             ppos = 0;
 
-            if (link_target[0] == '/')
+            if (link_tgt[0] == '/')
             {
                 resolved[0] = '/';
                 rpos = 1;
@@ -648,14 +648,14 @@ uint32_t ldg_io_path_resolve(const char *path, char *buff, uint64_t buff_size)
     resolved[rpos] = LDG_STR_TERM;
 
     ret = ldg_str_rbrcpy(buff, resolved, buff_size);
-    ldg_mem_pool_destroy(&scratch);
+    ldg_mem_pool_destroy(&work_pool);
 
     return ret;
 }
 
 uint32_t ldg_io_path_expand(const char *path, char *buff, uint64_t buff_size)
 {
-    ldg_mem_pool_t *scratch = 0x0;
+    ldg_mem_pool_t *work_pool = 0x0;
     char *home = 0x0;
     uint32_t ret = 0;
 
@@ -669,24 +669,24 @@ uint32_t ldg_io_path_expand(const char *path, char *buff, uint64_t buff_size)
 
     if (path[1] != LDG_STR_TERM && path[1] != '/') { return ldg_io_path_normalize(path, buff, buff_size); }
 
-    ret = ldg_mem_pool_create(0, (uint64_t)PATH_MAX, &scratch);
+    ret = ldg_mem_pool_create(0, (uint64_t)PATH_MAX, &work_pool);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, (uint64_t)PATH_MAX, (void **)&home);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    ret = ldg_mem_pool_alloc(work_pool, (uint64_t)PATH_MAX, (void **)&home);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
     ret = ldg_io_path_user_get(home, PATH_MAX);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
     if (path[1] == LDG_STR_TERM)
     {
         ret = ldg_io_path_normalize(home, buff, buff_size);
-        ldg_mem_pool_destroy(&scratch);
+        ldg_mem_pool_destroy(&work_pool);
         return ret;
     }
 
     ret = ldg_io_path_join(home, path + 2, buff, buff_size);
-    ldg_mem_pool_destroy(&scratch);
+    ldg_mem_pool_destroy(&work_pool);
 
     return ret;
 }

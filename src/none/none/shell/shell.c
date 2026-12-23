@@ -15,15 +15,15 @@
 
 #define SHELL_POOL_ALLOC_CUNT 11
 #define SHELL_HIST_BUFF_CUNT 2
-#define SHELL_ARG_BUFF_FACTOR 2
-#define SHELL_EXEC_BUFF_CUNT (SHELL_ARG_BUFF_FACTOR + 1)
+#define SHELL_ARGUMENT_BUFF_FACTOR 2
+#define SHELL_EXEC_BUFF_CUNT (SHELL_ARGUMENT_BUFF_FACTOR + 1)
 #define SHELL_STACK_TOP_OFF 1
 #define SHELL_AOK_LEAF_CUNT 1
 #define SHELL_PLAIN_ITEM_CUNT 1
 #define SHELL_CMD_NAME_CUNT 1
 #define SHELL_WORD_FIRST_CUNT 1
-#define SHELL_ARG_CUNT_NONE 0
-#define SHELL_NAME_ARG_CUNT 1
+#define SHELL_ARGUMENT_CUNT_NONE 0
+#define SHELL_NAME_ARGUMENT_CUNT 1
 #define SHELL_SPAN_NONE 0
 #define SHELL_PREV_OFF 1
 #define SHELL_VAR_BRACE_AT 1
@@ -104,11 +104,11 @@ typedef enum shell_expr_kind
     SHELL_EXPR_KIND_CUNT
 } shell_expr_kind_t;
 
-static uint32_t shell_len_get(const char *text, uint32_t cap)
+static uint32_t shell_len_get(const char *txt, uint32_t cap)
 {
     uint32_t len = 0;
 
-    while (len < cap && text[len] != LDG_STR_TERM) { len++; }
+    while (len < cap && txt[len] != LDG_STR_TERM) { len++; }
 
     return len;
 }
@@ -138,11 +138,11 @@ static uint8_t shell_name_valid_is(const char *name, uint32_t len)
     return LDG_TRUTH_TRUE;
 }
 
-static uint8_t shell_span_eq_is(const char *name, const char *text, uint32_t len)
+static uint8_t shell_span_eq_is(const char *name, const char *txt, uint32_t len)
 {
     uint32_t idx = 0;
 
-    for (idx = 0; idx < len; idx++) { if (name[idx] == LDG_STR_TERM || name[idx] != text[idx]) { return LDG_TRUTH_FALSE; } }
+    for (idx = 0; idx < len; idx++) { if (name[idx] == LDG_STR_TERM || name[idx] != txt[idx]) { return LDG_TRUTH_FALSE; } }
 
     return (name[len] == LDG_STR_TERM) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 }
@@ -156,36 +156,36 @@ static uint8_t shell_quote_next_get(uint8_t quote, char ch)
     return quote;
 }
 
-static uint32_t shell_word_end_get(const char *text, uint32_t len, uint32_t pos)
+static uint32_t shell_word_end_get(const char *txt, uint32_t len, uint32_t pos)
 {
     uint8_t quote = SHELL_QUOTE_NONE;
 
     while (pos < len)
     {
-        if (quote == SHELL_QUOTE_NONE && (shell_space_is(text[pos]) == LDG_TRUTH_TRUE || text[pos] == SHELL_CH_PAREN_OPEN || text[pos] == SHELL_CH_PAREN_CLOSE || text[pos] == SHELL_CH_STMT_END)) { break; }
+        if (quote == SHELL_QUOTE_NONE && (shell_space_is(txt[pos]) == LDG_TRUTH_TRUE || txt[pos] == SHELL_CH_PAREN_OPEN || txt[pos] == SHELL_CH_PAREN_CLOSE || txt[pos] == SHELL_CH_STMT_END)) { break; }
 
-        quote = shell_quote_next_get(quote, text[pos]);
+        quote = shell_quote_next_get(quote, txt[pos]);
         pos++;
     }
 
     return pos;
 }
 
-static uint32_t shell_word_kind_get(const char *text, uint32_t len)
+static uint32_t shell_word_kind_get(const char *txt, uint32_t len)
 {
-    if (shell_span_eq_is(LDG_SHELL_WORD_NOT, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_NOT; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_NOT, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_NOT; }
 
-    if (shell_span_eq_is(LDG_SHELL_WORD_AND, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_AND; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_AND, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_AND; }
 
-    if (shell_span_eq_is(LDG_SHELL_WORD_XOR, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_XOR; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_XOR, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_XOR; }
 
-    if (shell_span_eq_is(LDG_SHELL_WORD_OR, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_OR; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_OR, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_OR; }
 
-    if (shell_span_eq_is(LDG_SHELL_WORD_IMPLIES, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_IMPL; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_IMPLIES, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_IMPL; }
 
-    if (shell_span_eq_is(LDG_SHELL_WORD_IFF, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_IFF; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_IFF, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_IFF; }
 
-    if (shell_span_eq_is(LDG_SHELL_WORD_AOK, text, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_AOK_OPEN; }
+    if (shell_span_eq_is(LDG_SHELL_WORD_AOK, txt, len) == LDG_TRUTH_TRUE) { return SHELL_EXPR_AOK_OPEN; }
 
     return SHELL_EXPR_LEAF;
 }
@@ -199,16 +199,16 @@ static uint32_t shell_slot_find(const char *names, uint32_t max, const char *nam
     return LDG_SHELL_SEL_NONE;
 }
 
-static uint32_t shell_pair_set(char *names, char *texts, uint32_t max, uint32_t text_cap, const char *name, const char *text)
+static uint32_t shell_pair_set(char *names, char *txts, uint32_t max, uint32_t txt_cap, const char *name, const char *txt)
 {
     uint32_t name_len = shell_len_get(name, LDG_SHELL_NAME_CAP);
-    uint32_t text_len = shell_len_get(text, text_cap);
+    uint32_t txt_len = shell_len_get(txt, txt_cap);
     uint32_t slot = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(shell_name_valid_is(name, name_len) != LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(text_len >= text_cap)) { return LDG_ERR_OVERFLOW; }
+    if (LDG_UNLIKELY(txt_len >= txt_cap)) { return LDG_ERR_OVERFLOW; }
 
     slot = shell_slot_find(names, max, name, name_len);
     if (slot == LDG_SHELL_SEL_NONE) { for (slot = 0; slot < max; slot++) { if (names[(uint64_t)slot * LDG_SHELL_NAME_CAP] == LDG_STR_TERM) { break; } } }
@@ -218,7 +218,7 @@ static uint32_t shell_pair_set(char *names, char *texts, uint32_t max, uint32_t 
     ret = ldg_mem_cpy(names + (uint64_t)slot * LDG_SHELL_NAME_CAP, name, (uint64_t)name_len + LDG_STR_TERM_SIZE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ldg_mem_cpy(texts + (uint64_t)slot * text_cap, text, (uint64_t)text_len + LDG_STR_TERM_SIZE);
+    return ldg_mem_cpy(txts + (uint64_t)slot * txt_cap, txt, (uint64_t)txt_len + LDG_STR_TERM_SIZE);
 }
 
 static uint32_t shell_pair_unset(char *names, uint32_t max, const char *name)
@@ -232,11 +232,11 @@ static uint32_t shell_pair_unset(char *names, uint32_t max, const char *name)
     return LDG_ERR_AOK;
 }
 
-static uint32_t shell_cmd_span_find(const ldg_shell_t *shell, const char *text, uint32_t len)
+static uint32_t shell_cmd_span_find(const ldg_shell_t *shell, const char *txt, uint32_t len)
 {
     uint32_t idx = 0;
 
-    for (idx = 0; idx < shell->cmd_cunt; idx++) { if (shell_span_eq_is(shell->cmd[idx].name, text, len) == LDG_TRUTH_TRUE) { return idx; } }
+    for (idx = 0; idx < shell->cmd_cunt; idx++) { if (shell_span_eq_is(shell->cmd[idx].name, txt, len) == LDG_TRUTH_TRUE) { return idx; } }
 
     return LDG_SHELL_SEL_NONE;
 }
@@ -302,29 +302,29 @@ uint32_t ldg_shell_out_cb_set(ldg_shell_t *shell, ldg_shell_out_cb_t cb, void *u
     return LDG_ERR_AOK;
 }
 
-static void shell_addr_capture(ldg_shell_t *shell, const char *text, uint64_t len)
+static void shell_addr_capture(ldg_shell_t *shell, const char *txt, uint64_t len)
 {
     char *slot = 0x0;
     uint64_t idx = 0;
     uint64_t end = 0;
     uint64_t take = 0;
 
-    for (idx = 0; idx + SHELL_ADDR_LEAD_LEN < len && text[idx] != LDG_STR_TERM; idx++)
+    for (idx = 0; idx + SHELL_ADDR_LEAD_LEN < len && txt[idx] != LDG_STR_TERM; idx++)
     {
-        if (text[idx] != SHELL_ADDR_LEAD_FIRST || text[idx + SHELL_PREV_OFF] != SHELL_ADDR_LEAD_LAST) { continue; }
+        if (txt[idx] != SHELL_ADDR_LEAD_FIRST || txt[idx + SHELL_PREV_OFF] != SHELL_ADDR_LEAD_LAST) { continue; }
 
-        if (idx > 0 && shell_name_ch_is(text[idx - SHELL_PREV_OFF]) == LDG_TRUTH_TRUE) { continue; }
+        if (idx > 0 && shell_name_ch_is(txt[idx - SHELL_PREV_OFF]) == LDG_TRUTH_TRUE) { continue; }
 
         end = idx + SHELL_ADDR_LEAD_LEN;
-        while (end < len && ldg_char_hex_is((uint8_t)text[end]) == LDG_TRUTH_TRUE) { end++; }
+        while (end < len && ldg_char_hex_is((uint8_t)txt[end]) == LDG_TRUTH_TRUE) { end++; }
 
         take = end - idx;
 
-        if (take >= SHELL_ADDR_LEAD_LEN + LDG_SHELL_ADDR_DIGITS_MIN && take < LDG_SHELL_ADDR_CAP && (end == len || shell_name_ch_is(text[end]) != LDG_TRUTH_TRUE))
+        if (take >= SHELL_ADDR_LEAD_LEN + LDG_SHELL_ADDR_DIGITS_MIN && take < LDG_SHELL_ADDR_CAP && (end == len || shell_name_ch_is(txt[end]) != LDG_TRUTH_TRUE))
         {
             slot = shell->addr[shell->addr_next];
 
-            for (take = 0; take < end - idx; take++) { slot[take] = text[idx + take]; }
+            for (take = 0; take < end - idx; take++) { slot[take] = txt[idx + take]; }
 
             slot[take] = LDG_STR_TERM;
             shell->addr_next = (shell->addr_next + SHELL_PREV_OFF) % LDG_SHELL_ADDR_MAX;
@@ -407,7 +407,7 @@ uint32_t ldg_shell_out_get(ldg_shell_t *shell, uint64_t seq, char *out, uint64_t
     return ret;
 }
 
-uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *text)
+uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *txt)
 {
     char *row = 0x0;
     uint64_t len = 0;
@@ -415,17 +415,17 @@ uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *text)
     uint32_t slot = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!shell || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!shell || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    ret = ldg_str_len_get(text, UINT32_MAX, &len);
+    ret = ldg_str_len_get(txt, UINT32_MAX, &len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_mut_lock(&shell->out_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    shell_addr_capture(shell, text, len);
+    shell_addr_capture(shell, txt, len);
 
-    for (idx = 0; idx < len && text[idx] != LDG_STR_TERM; idx++)
+    for (idx = 0; idx < len && txt[idx] != LDG_STR_TERM; idx++)
     {
         if (shell->out_open != LDG_TRUTH_TRUE)
         {
@@ -439,7 +439,7 @@ uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *text)
         slot = (shell->out_hd + shell->out_cunt - SHELL_STACK_TOP_OFF) % shell->conf.out_ln_max;
         row = shell->out + (uint64_t)slot * shell->conf.out_ln_cap;
 
-        if (text[idx] == LDG_ASCII_LF)
+        if (txt[idx] == LDG_ASCII_LF)
         {
             row[shell->out_open_len] = LDG_STR_TERM;
             shell->out_open = LDG_TRUTH_FALSE;
@@ -449,14 +449,14 @@ uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *text)
 
         if (shell->out_open_len + LDG_STR_TERM_SIZE >= shell->conf.out_ln_cap) { continue; }
 
-        row[shell->out_open_len] = text[idx];
+        row[shell->out_open_len] = txt[idx];
         shell->out_open_len++;
         row[shell->out_open_len] = LDG_STR_TERM;
     }
 
     if (LDG_UNLIKELY(ldg_mut_unlock(&shell->out_mut) != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
 
-    if (shell->out_cb) { return shell->out_cb(shell->out_user, text, len); }
+    if (shell->out_cb) { return shell->out_cb(shell->out_user, txt, len); }
 
     return LDG_ERR_AOK;
 }
@@ -472,14 +472,14 @@ typedef struct shell_candidate_sink
     uint8_t pudding[3];
 } shell_candidate_sink_t;
 
-static uint32_t shell_candidate_put(shell_candidate_sink_t *sink, const char *text, const char *label)
+static uint32_t shell_candidate_put(shell_candidate_sink_t *sink, const char *txt, const char *label)
 {
     char *slot = 0x0;
     uint32_t len = 0;
     uint32_t idx = 0;
     uint32_t order = 0;
 
-    for (idx = 0; idx < sink->word_len; idx++) { if (text[idx] == LDG_STR_TERM || text[idx] != sink->word[idx]) { return LDG_ERR_AOK; } }
+    for (idx = 0; idx < sink->word_len; idx++) { if (txt[idx] == LDG_STR_TERM || txt[idx] != sink->word[idx]) { return LDG_ERR_AOK; } }
 
     if (sink->cunt >= sink->cap)
     {
@@ -490,13 +490,13 @@ static uint32_t shell_candidate_put(shell_candidate_sink_t *sink, const char *te
 
     slot = sink->out[sink->cunt];
 
-    while (len + LDG_STR_TERM_SIZE < LDG_SHELL_CANDIDATE_CAP && text[len] != LDG_STR_TERM)
+    while (len + LDG_STR_TERM_SIZE < LDG_SHELL_CANDIDATE_CAP && txt[len] != LDG_STR_TERM)
     {
-        slot[len] = text[len];
+        slot[len] = txt[len];
         len++;
     }
 
-    if (text[len] != LDG_STR_TERM) { return LDG_ERR_AOK; }
+    if (txt[len] != LDG_STR_TERM) { return LDG_ERR_AOK; }
 
     slot[len] = LDG_STR_TERM;
 
@@ -528,9 +528,9 @@ static uint32_t shell_candidate_put(shell_candidate_sink_t *sink, const char *te
 
 static uint32_t shell_candidate_vars_put(ldg_shell_t *shell, shell_candidate_sink_t *sink, const char *fmt)
 {
-    char text[LDG_SHELL_CANDIDATE_CAP] = LDG_ARR_ZERO_INIT;
+    char txt[LDG_SHELL_CANDIDATE_CAP] = LDG_ARR_ZERO_INIT;
     const char *name = 0x0;
-    uint64_t text_len = 0;
+    uint64_t txt_len = 0;
     uint32_t idx = 0;
     uint32_t ret = LDG_ERR_AOK;
 
@@ -540,8 +540,8 @@ static uint32_t shell_candidate_vars_put(ldg_shell_t *shell, shell_candidate_sin
 
         if (name[0] == LDG_STR_TERM) { continue; }
 
-        ret = ldg_str_fmt(text, LDG_SHELL_CANDIDATE_CAP, &text_len, fmt, name);
-        if (ret == LDG_ERR_AOK) { ret = shell_candidate_put(sink, text, shell->var_text + (uint64_t)idx * shell->conf.ln_cap); }
+        ret = ldg_str_fmt(txt, LDG_SHELL_CANDIDATE_CAP, &txt_len, fmt, name);
+        if (ret == LDG_ERR_AOK) { ret = shell_candidate_put(sink, txt, shell->var_txt + (uint64_t)idx * shell->conf.ln_cap); }
     }
 
     return ret;
@@ -549,7 +549,7 @@ static uint32_t shell_candidate_vars_put(ldg_shell_t *shell, shell_candidate_sin
 
 static uint32_t shell_candidate_addrs_put(ldg_shell_t *shell, shell_candidate_sink_t *sink)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint32_t idx = 0;
     uint32_t ret = LDG_ERR_AOK;
 
@@ -562,11 +562,11 @@ static uint32_t shell_candidate_addrs_put(ldg_shell_t *shell, shell_candidate_si
 
     for (idx = 0; idx < shell->conf.var_max && ret == LDG_ERR_AOK; idx++)
     {
-        text = shell->var_text + (uint64_t)idx * shell->conf.ln_cap;
+        txt = shell->var_txt + (uint64_t)idx * shell->conf.ln_cap;
 
-        if (shell->var_name[(uint64_t)idx * LDG_SHELL_NAME_CAP] == LDG_STR_TERM || text[0] != SHELL_ADDR_LEAD_FIRST || text[SHELL_PREV_OFF] != SHELL_ADDR_LEAD_LAST) { continue; }
+        if (shell->var_name[(uint64_t)idx * LDG_SHELL_NAME_CAP] == LDG_STR_TERM || txt[0] != SHELL_ADDR_LEAD_FIRST || txt[SHELL_PREV_OFF] != SHELL_ADDR_LEAD_LAST) { continue; }
 
-        ret = shell_candidate_put(sink, text, shell->var_name + (uint64_t)idx * LDG_SHELL_NAME_CAP);
+        ret = shell_candidate_put(sink, txt, shell->var_name + (uint64_t)idx * LDG_SHELL_NAME_CAP);
     }
 
     return ret;
@@ -600,16 +600,16 @@ static uint32_t shell_candidates_sort(shell_candidate_sink_t *sink)
     return ret;
 }
 
-uint32_t ldg_shell_candidate_get(ldg_shell_t *shell, const char *text, uint32_t len, char (*out)[LDG_SHELL_CANDIDATE_CAP], uint32_t cap, uint32_t *out_cunt, uint32_t *out_at, uint8_t *out_more)
+uint32_t ldg_shell_candidate_get(ldg_shell_t *shell, const char *txt, uint32_t len, char (*out)[LDG_SHELL_CANDIDATE_CAP], uint32_t cap, uint32_t *out_cunt, uint32_t *out_at, uint8_t *out_more)
 {
     shell_candidate_sink_t sink = LDG_STRUCT_ZERO_INIT;
     uint32_t at = len;
     uint32_t verb_len = 0;
-    uint32_t arg_idx = 0;
+    uint32_t argument_idx = 0;
     uint32_t idx = 0;
     uint32_t ret = LDG_ERR_AOK;
 
-    if (LDG_UNLIKELY(!shell || !text || !out || !out_cunt || !out_at || !out_more)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!shell || !txt || !out || !out_cunt || !out_at || !out_more)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
     *out_at = 0;
@@ -617,27 +617,27 @@ uint32_t ldg_shell_candidate_get(ldg_shell_t *shell, const char *text, uint32_t 
 
     if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    while (at > 0 && shell_space_is(text[at - SHELL_PREV_OFF]) != LDG_TRUTH_TRUE && text[at - SHELL_PREV_OFF] != SHELL_CH_LIST_SEP) { at--; }
+    while (at > 0 && shell_space_is(txt[at - SHELL_PREV_OFF]) != LDG_TRUTH_TRUE && txt[at - SHELL_PREV_OFF] != SHELL_CH_LIST_SEP) { at--; }
 
-    while (verb_len < len && shell_space_is(text[verb_len]) != LDG_TRUTH_TRUE) { verb_len++; }
+    while (verb_len < len && shell_space_is(txt[verb_len]) != LDG_TRUTH_TRUE) { verb_len++; }
 
-    for (idx = 0; idx < at; idx++) { if (shell_space_is(text[idx]) != LDG_TRUTH_TRUE && (idx == 0 || shell_space_is(text[idx - SHELL_PREV_OFF]) == LDG_TRUTH_TRUE)) { arg_idx++; } }
+    for (idx = 0; idx < at; idx++) { if (shell_space_is(txt[idx]) != LDG_TRUTH_TRUE && (idx == 0 || shell_space_is(txt[idx - SHELL_PREV_OFF]) == LDG_TRUTH_TRUE)) { argument_idx++; } }
 
     sink.out = out;
     sink.cap = cap;
-    sink.word = text + at;
+    sink.word = txt + at;
     sink.word_len = len - at;
 
     if (sink.word_len > 0 && sink.word[0] == SHELL_CH_VAR) { ret = shell_candidate_vars_put(shell, &sink, (sink.word_len > SHELL_VAR_BRACE_AT && sink.word[SHELL_VAR_BRACE_AT] == SHELL_CH_BRACE_OPEN) ? SHELL_CANDIDATE_VAR_BRACED_FMT : SHELL_CANDIDATE_VAR_FMT); }
     else if (sink.word_len >= SHELL_ADDR_LEAD_LEN && sink.word[0] == SHELL_ADDR_LEAD_FIRST && sink.word[SHELL_PREV_OFF] == SHELL_ADDR_LEAD_LAST) { ret = shell_candidate_addrs_put(shell, &sink); }
-    else if (arg_idx == 0)
+    else if (argument_idx == 0)
     {
         for (idx = 0; idx < shell->cmd_cunt && ret == LDG_ERR_AOK; idx++) { ret = shell_candidate_put(&sink, shell->cmd[idx].name, shell->cmd[idx].help); }
 
-        for (idx = 0; idx < shell->conf.alias_max && ret == LDG_ERR_AOK; idx++) { if (shell->alias_name[(uint64_t)idx * LDG_SHELL_NAME_CAP] != LDG_STR_TERM) { ret = shell_candidate_put(&sink, shell->alias_name + (uint64_t)idx * LDG_SHELL_NAME_CAP, shell->alias_text + (uint64_t)idx * shell->conf.ln_cap); } }
+        for (idx = 0; idx < shell->conf.alias_max && ret == LDG_ERR_AOK; idx++) { if (shell->alias_name[(uint64_t)idx * LDG_SHELL_NAME_CAP] != LDG_STR_TERM) { ret = shell_candidate_put(&sink, shell->alias_name + (uint64_t)idx * LDG_SHELL_NAME_CAP, shell->alias_txt + (uint64_t)idx * shell->conf.ln_cap); } }
     }
-    else if (arg_idx == SHELL_CMD_NAME_CUNT && shell_span_eq_is(SHELL_CMD_SET, text, verb_len) == LDG_TRUTH_TRUE) { ret = shell_candidate_vars_put(shell, &sink, SHELL_CANDIDATE_SET_FMT); }
-    else if (arg_idx == SHELL_CMD_NAME_CUNT && shell_span_eq_is(SHELL_CMD_UNSET, text, verb_len) == LDG_TRUTH_TRUE) { ret = shell_candidate_vars_put(shell, &sink, SHELL_CANDIDATE_NAME_FMT); }
+    else if (argument_idx == SHELL_CMD_NAME_CUNT && shell_span_eq_is(SHELL_CMD_SET, txt, verb_len) == LDG_TRUTH_TRUE) { ret = shell_candidate_vars_put(shell, &sink, SHELL_CANDIDATE_SET_FMT); }
+    else if (argument_idx == SHELL_CMD_NAME_CUNT && shell_span_eq_is(SHELL_CMD_UNSET, txt, verb_len) == LDG_TRUTH_TRUE) { ret = shell_candidate_vars_put(shell, &sink, SHELL_CANDIDATE_NAME_FMT); }
 
     if (ret == LDG_ERR_AOK) { ret = shell_candidates_sort(&sink); }
 
@@ -650,11 +650,11 @@ uint32_t ldg_shell_candidate_get(ldg_shell_t *shell, const char *text, uint32_t 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_shell_var_set(ldg_shell_t *shell, const char *name, const char *text)
+uint32_t ldg_shell_var_set(ldg_shell_t *shell, const char *name, const char *txt)
 {
-    if (LDG_UNLIKELY(!shell || !name || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!shell || !name || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return shell_pair_set(shell->var_name, shell->var_text, shell->conf.var_max, shell->conf.ln_cap, name, text);
+    return shell_pair_set(shell->var_name, shell->var_txt, shell->conf.var_max, shell->conf.ln_cap, name, txt);
 }
 
 uint32_t ldg_shell_var_get(const ldg_shell_t *shell, const char *name, const char **out)
@@ -668,7 +668,7 @@ uint32_t ldg_shell_var_get(const ldg_shell_t *shell, const char *name, const cha
     slot = shell_slot_find(shell->var_name, shell->conf.var_max, name, shell_len_get(name, LDG_SHELL_NAME_CAP));
     if (slot == LDG_SHELL_SEL_NONE) { return LDG_ERR_NOT_FOUND; }
 
-    *out = shell->var_text + (uint64_t)slot * shell->conf.ln_cap;
+    *out = shell->var_txt + (uint64_t)slot * shell->conf.ln_cap;
 
     return LDG_ERR_AOK;
 }
@@ -680,11 +680,11 @@ uint32_t ldg_shell_var_unset(ldg_shell_t *shell, const char *name)
     return shell_pair_unset(shell->var_name, shell->conf.var_max, name);
 }
 
-uint32_t ldg_shell_alias_set(ldg_shell_t *shell, const char *name, const char *text)
+uint32_t ldg_shell_alias_set(ldg_shell_t *shell, const char *name, const char *txt)
 {
-    if (LDG_UNLIKELY(!shell || !name || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!shell || !name || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    return shell_pair_set(shell->alias_name, shell->alias_text, shell->conf.alias_max, shell->conf.ln_cap, name, text);
+    return shell_pair_set(shell->alias_name, shell->alias_txt, shell->conf.alias_max, shell->conf.ln_cap, name, txt);
 }
 
 uint32_t ldg_shell_alias_get(const ldg_shell_t *shell, const char *name, const char **out)
@@ -698,7 +698,7 @@ uint32_t ldg_shell_alias_get(const ldg_shell_t *shell, const char *name, const c
     slot = shell_slot_find(shell->alias_name, shell->conf.alias_max, name, shell_len_get(name, LDG_SHELL_NAME_CAP));
     if (slot == LDG_SHELL_SEL_NONE) { return LDG_ERR_NOT_FOUND; }
 
-    *out = shell->alias_text + (uint64_t)slot * shell->conf.ln_cap;
+    *out = shell->alias_txt + (uint64_t)slot * shell->conf.ln_cap;
 
     return LDG_ERR_AOK;
 }
@@ -726,7 +726,7 @@ static uint32_t shell_row_put(ldg_shell_t *shell, const char *lhs, const char *s
     return ldg_shell_out_push(shell, SHELL_MSG_LF);
 }
 
-static uint32_t shell_pairs_put(ldg_shell_t *shell, const char *names, const char *texts, uint32_t max)
+static uint32_t shell_pairs_put(ldg_shell_t *shell, const char *names, const char *txts, uint32_t max)
 {
     uint32_t slot = 0;
     uint32_t ret = 0;
@@ -735,14 +735,14 @@ static uint32_t shell_pairs_put(ldg_shell_t *shell, const char *names, const cha
     {
         if (names[(uint64_t)slot * LDG_SHELL_NAME_CAP] == LDG_STR_TERM) { continue; }
 
-        ret = shell_row_put(shell, names + (uint64_t)slot * LDG_SHELL_NAME_CAP, SHELL_SEP_PAIR, texts + (uint64_t)slot * shell->conf.ln_cap);
+        ret = shell_row_put(shell, names + (uint64_t)slot * LDG_SHELL_NAME_CAP, SHELL_SEP_PAIR, txts + (uint64_t)slot * shell->conf.ln_cap);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t shell_help_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_help_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
     const ldg_shell_cmd_t *cmd = 0x0;
@@ -751,7 +751,7 @@ static uint32_t shell_help_cb(void *user, const char *const *arg, uint32_t arg_c
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (arg_cunt > SHELL_CMD_NAME_CUNT)
+    if (argument_cunt > SHELL_CMD_NAME_CUNT)
     {
         ret = ldg_shell_cmd_find(shell, arg[1], &cmd);
         if (ret != LDG_ERR_AOK) { return ret; }
@@ -768,77 +768,77 @@ static uint32_t shell_help_cb(void *user, const char *const *arg, uint32_t arg_c
     return LDG_ERR_AOK;
 }
 
-static uint32_t shell_set_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_set_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     char name[LDG_SHELL_NAME_CAP] = LDG_ARR_ZERO_INIT;
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint32_t name_len = 0;
     uint32_t pos = 0;
 
     if (LDG_UNLIKELY(!user || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt <= SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt <= SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    text = arg[1];
+    txt = arg[1];
 
-    while (name_len + LDG_STR_TERM_SIZE < LDG_SHELL_NAME_CAP && shell_name_ch_is(text[name_len]) == LDG_TRUTH_TRUE)
+    while (name_len + LDG_STR_TERM_SIZE < LDG_SHELL_NAME_CAP && shell_name_ch_is(txt[name_len]) == LDG_TRUTH_TRUE)
     {
-        name[name_len] = text[name_len];
+        name[name_len] = txt[name_len];
         name_len++;
     }
 
     pos = name_len;
-    while (shell_space_is(text[pos]) == LDG_TRUTH_TRUE) { pos++; }
+    while (shell_space_is(txt[pos]) == LDG_TRUTH_TRUE) { pos++; }
 
-    if (text[pos] == SHELL_CH_ASSIGN)
+    if (txt[pos] == SHELL_CH_ASSIGN)
     {
         pos++;
-        while (shell_space_is(text[pos]) == LDG_TRUTH_TRUE) { pos++; }
+        while (shell_space_is(txt[pos]) == LDG_TRUTH_TRUE) { pos++; }
     }
     else if (LDG_UNLIKELY(pos == name_len)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    return ldg_shell_var_set((ldg_shell_t *)user, name, text + pos);
+    return ldg_shell_var_set((ldg_shell_t *)user, name, txt + pos);
 }
 
-static uint32_t shell_unset_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_unset_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     if (LDG_UNLIKELY(!user || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt <= SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt <= SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     return ldg_shell_var_unset((ldg_shell_t *)user, arg[1]);
 }
 
-static uint32_t shell_vars_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_vars_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    return shell_pairs_put(shell, shell->var_name, shell->var_text, shell->conf.var_max);
+    return shell_pairs_put(shell, shell->var_name, shell->var_txt, shell->conf.var_max);
 }
 
-static uint32_t shell_aliases_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_aliases_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    return shell_pairs_put(shell, shell->alias_name, shell->alias_text, shell->conf.alias_max);
+    return shell_pairs_put(shell, shell->alias_name, shell->alias_txt, shell->conf.alias_max);
 }
 
-static uint32_t shell_wipe_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_wipe_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = ldg_mut_lock(&shell->out_mut);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -852,14 +852,14 @@ static uint32_t shell_wipe_cb(void *user, const char *const *arg, uint32_t arg_c
     return ldg_mut_unlock(&shell->out_mut);
 }
 
-static uint32_t shell_reflect_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_reflect_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (arg_cunt > SHELL_CMD_NAME_CUNT)
+    if (argument_cunt > SHELL_CMD_NAME_CUNT)
     {
         ret = ldg_shell_out_push(shell, arg[1]);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -868,39 +868,39 @@ static uint32_t shell_reflect_cb(void *user, const char *const *arg, uint32_t ar
     return ldg_shell_out_push(shell, SHELL_MSG_LF);
 }
 
-static uint32_t shell_mem_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_mem_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
     ldg_mem_stats_t stats = LDG_STRUCT_ZERO_INIT;
-    char text[SHELL_MEM_CAP] = LDG_ARR_ZERO_INIT;
+    char txt[SHELL_MEM_CAP] = LDG_ARR_ZERO_INIT;
     uint64_t len = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     ret = ldg_mem_stats_get(&stats);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_str_fmt(text, sizeof(text), &len, SHELL_MEM_FMT, stats.bytes_alloc, stats.bytes_peak, stats.alloc_cunt, stats.dealloc_cunt, stats.active_alloc_cunt, stats.pool_cunt);
+    ret = ldg_str_fmt(txt, sizeof(txt), &len, SHELL_MEM_FMT, stats.bytes_alloc, stats.bytes_peak, stats.alloc_cunt, stats.dealloc_cunt, stats.active_alloc_cunt, stats.pool_cunt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ldg_shell_out_push(shell, text);
+    return ldg_shell_out_push(shell, txt);
 }
 
-static uint32_t shell_depch_cb(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth)
+static uint32_t shell_depch_cb(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth)
 {
     ldg_shell_t *shell = (ldg_shell_t *)user;
     ldg_time_cal_t cal = LDG_STRUCT_ZERO_INIT;
-    char text[SHELL_DEPCH_CAP] = LDG_ARR_ZERO_INIT;
+    char txt[SHELL_DEPCH_CAP] = LDG_ARR_ZERO_INIT;
     uint64_t stamp = 0;
     uint64_t len = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!shell || !arg || !out_truth)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(arg_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(argument_cunt != SHELL_CMD_NAME_CUNT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     stamp = ldg_time_epoch_ms_get();
     if (LDG_UNLIKELY(stamp == UINT64_MAX)) { return LDG_ERR_TIME_NOT_CALIBRATED; }
@@ -908,20 +908,20 @@ static uint32_t shell_depch_cb(void *user, const char *const *arg, uint32_t arg_
     ret = ldg_time_cal_get(stamp / LDG_MS_PER_SEC, &cal);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_time_cal_fmt(&cal, text, sizeof(text), &len);
+    ret = ldg_time_cal_fmt(&cal, txt, sizeof(txt), &len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(len <= SHELL_DEPCH_DATE_LEN)) { return LDG_ERR_STR_FMT; }
 
-    text[SHELL_DEPCH_DATE_LEN] = SHELL_DEPCH_TIME_SEP;
+    txt[SHELL_DEPCH_DATE_LEN] = SHELL_DEPCH_TIME_SEP;
 
-    ret = ldg_shell_out_push(shell, text);
+    ret = ldg_shell_out_push(shell, txt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return ldg_shell_out_push(shell, SHELL_DEPCH_SUFFIX);
 }
 
-static uint32_t shell_builtin_reg(ldg_shell_t *shell, const char *name, const char *help, ldg_shell_cmd_cb_t cb, uint32_t arg_min, uint32_t arg_max, uint8_t remainder)
+static uint32_t shell_builtin_reg(ldg_shell_t *shell, const char *name, const char *help, ldg_shell_cmd_cb_t cb, uint32_t argument_min, uint32_t argument_max, uint8_t remainder)
 {
     ldg_shell_cmd_t cmd = LDG_STRUCT_ZERO_INIT;
 
@@ -929,8 +929,8 @@ static uint32_t shell_builtin_reg(ldg_shell_t *shell, const char *name, const ch
     cmd.help = help;
     cmd.cb = cb;
     cmd.user = shell;
-    cmd.arg_min = arg_min;
-    cmd.arg_max = arg_max;
+    cmd.argument_min = argument_min;
+    cmd.argument_max = argument_max;
     cmd.kind = LDG_SHELL_CMD_PLAIN;
     cmd.remainder = remainder;
 
@@ -941,31 +941,31 @@ static uint32_t shell_builtins_reg(ldg_shell_t *shell)
 {
     uint32_t ret = 0;
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_HELP, SHELL_HELP_HELP, shell_help_cb, SHELL_ARG_CUNT_NONE, SHELL_NAME_ARG_CUNT, LDG_TRUTH_FALSE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_HELP, SHELL_HELP_HELP, shell_help_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_NAME_ARGUMENT_CUNT, LDG_TRUTH_FALSE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_SET, SHELL_HELP_SET, shell_set_cb, SHELL_NAME_ARG_CUNT, SHELL_NAME_ARG_CUNT, LDG_TRUTH_TRUE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_SET, SHELL_HELP_SET, shell_set_cb, SHELL_NAME_ARGUMENT_CUNT, SHELL_NAME_ARGUMENT_CUNT, LDG_TRUTH_TRUE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_UNSET, SHELL_HELP_UNSET, shell_unset_cb, SHELL_NAME_ARG_CUNT, SHELL_NAME_ARG_CUNT, LDG_TRUTH_FALSE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_UNSET, SHELL_HELP_UNSET, shell_unset_cb, SHELL_NAME_ARGUMENT_CUNT, SHELL_NAME_ARGUMENT_CUNT, LDG_TRUTH_FALSE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_VARS, SHELL_HELP_VARS, shell_vars_cb, SHELL_ARG_CUNT_NONE, SHELL_ARG_CUNT_NONE, LDG_TRUTH_FALSE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_VARS, SHELL_HELP_VARS, shell_vars_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_ARGUMENT_CUNT_NONE, LDG_TRUTH_FALSE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_ALIASES, SHELL_HELP_ALIASES, shell_aliases_cb, SHELL_ARG_CUNT_NONE, SHELL_ARG_CUNT_NONE, LDG_TRUTH_FALSE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_ALIASES, SHELL_HELP_ALIASES, shell_aliases_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_ARGUMENT_CUNT_NONE, LDG_TRUTH_FALSE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_WIPE, SHELL_HELP_WIPE, shell_wipe_cb, SHELL_ARG_CUNT_NONE, SHELL_ARG_CUNT_NONE, LDG_TRUTH_FALSE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_WIPE, SHELL_HELP_WIPE, shell_wipe_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_ARGUMENT_CUNT_NONE, LDG_TRUTH_FALSE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_REFLECT, SHELL_HELP_REFLECT, shell_reflect_cb, SHELL_ARG_CUNT_NONE, SHELL_NAME_ARG_CUNT, LDG_TRUTH_TRUE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_REFLECT, SHELL_HELP_REFLECT, shell_reflect_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_NAME_ARGUMENT_CUNT, LDG_TRUTH_TRUE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = shell_builtin_reg(shell, SHELL_CMD_MEM, SHELL_HELP_MEM, shell_mem_cb, SHELL_ARG_CUNT_NONE, SHELL_ARG_CUNT_NONE, LDG_TRUTH_FALSE);
+    ret = shell_builtin_reg(shell, SHELL_CMD_MEM, SHELL_HELP_MEM, shell_mem_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_ARGUMENT_CUNT_NONE, LDG_TRUTH_FALSE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return shell_builtin_reg(shell, SHELL_CMD_DEPCH, SHELL_HELP_DEPCH, shell_depch_cb, SHELL_ARG_CUNT_NONE, SHELL_ARG_CUNT_NONE, LDG_TRUTH_FALSE);
+    return shell_builtin_reg(shell, SHELL_CMD_DEPCH, SHELL_HELP_DEPCH, shell_depch_cb, SHELL_ARGUMENT_CUNT_NONE, SHELL_ARGUMENT_CUNT_NONE, LDG_TRUTH_FALSE);
 }
 
 uint32_t ldg_shell_conf_default_get(ldg_shell_conf_t *out)
@@ -1056,17 +1056,17 @@ uint32_t ldg_shell_create(ldg_mem_pool_t *pool, const ldg_shell_conf_t *conf, ld
 
     if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->var_max * (uint64_t)LDG_SHELL_NAME_CAP, (void **)&shell->var_name); }
 
-    if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->var_max * cap, (void **)&shell->var_text); }
+    if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->var_max * cap, (void **)&shell->var_txt); }
 
     if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->alias_max * (uint64_t)LDG_SHELL_NAME_CAP, (void **)&shell->alias_name); }
 
-    if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->alias_max * cap, (void **)&shell->alias_text); }
+    if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->alias_max * cap, (void **)&shell->alias_txt); }
 
     if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, (uint64_t)conf->out_ln_max * (uint64_t)conf->out_ln_cap, (void **)&shell->out); }
 
     if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, cap, (void **)&shell->exec_ln); }
 
-    if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, cap * (uint64_t)SHELL_ARG_BUFF_FACTOR, (void **)&shell->arg_buff); }
+    if (ret == LDG_ERR_AOK) { ret = shell_buff_take(pool, cap * (uint64_t)SHELL_ARGUMENT_BUFF_FACTOR, (void **)&shell->argument_buff); }
 
     if (ret == LDG_ERR_AOK) { ret = shell_builtins_reg(shell); }
 
@@ -1130,7 +1130,7 @@ static uint32_t shell_var_ref_take(ldg_shell_t *shell, const char *src, uint32_t
     {
         if (LDG_UNLIKELY(*buff_len + LDG_STR_TERM_SIZE >= cap)) { return LDG_ERR_OVERFLOW; }
 
-        shell->arg_buff[*buff_len] = SHELL_CH_VAR;
+        shell->argument_buff[*buff_len] = SHELL_CH_VAR;
         (*buff_len)++;
         at++;
         *pos = at;
@@ -1154,12 +1154,12 @@ static uint32_t shell_var_ref_take(ldg_shell_t *shell, const char *src, uint32_t
     slot = shell_slot_find(shell->var_name, shell->conf.var_max, src + name_start, at - name_start);
     if (slot == LDG_SHELL_SEL_NONE) { return LDG_ERR_NOT_FOUND; }
 
-    val = shell->var_text + (uint64_t)slot * shell->conf.ln_cap;
+    val = shell->var_txt + (uint64_t)slot * shell->conf.ln_cap;
     val_len = shell_len_get(val, shell->conf.ln_cap);
 
     if (LDG_UNLIKELY(*buff_len + val_len + LDG_STR_TERM_SIZE >= cap)) { return LDG_ERR_OVERFLOW; }
 
-    ret = ldg_mem_cpy(shell->arg_buff + *buff_len, val, val_len);
+    ret = ldg_mem_cpy(shell->argument_buff + *buff_len, val, val_len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *buff_len += val_len;
@@ -1173,7 +1173,7 @@ static uint32_t shell_var_ref_take(ldg_shell_t *shell, const char *src, uint32_t
 
 static uint32_t shell_words_take(ldg_shell_t *shell, const char *src, uint32_t len, uint32_t *pos, uint32_t *buff_len, uint32_t word_max)
 {
-    uint32_t cap = shell->conf.ln_cap * SHELL_ARG_BUFF_FACTOR;
+    uint32_t cap = shell->conf.ln_cap * SHELL_ARGUMENT_BUFF_FACTOR;
     uint32_t taken = 0;
     uint32_t ret = 0;
     uint8_t quote = SHELL_QUOTE_NONE;
@@ -1185,9 +1185,9 @@ static uint32_t shell_words_take(ldg_shell_t *shell, const char *src, uint32_t l
 
         if (*pos >= len) { break; }
 
-        if (LDG_UNLIKELY(shell->arg_cunt >= LDG_SHELL_ARG_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(shell->argument_cunt >= LDG_SHELL_ARGUMENT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        shell->arg[shell->arg_cunt] = shell->arg_buff + *buff_len;
+        shell->arg[shell->argument_cunt] = shell->argument_buff + *buff_len;
 
         while (*pos < len)
         {
@@ -1211,7 +1211,7 @@ static uint32_t shell_words_take(ldg_shell_t *shell, const char *src, uint32_t l
 
             if (LDG_UNLIKELY(*buff_len + LDG_STR_TERM_SIZE >= cap)) { return LDG_ERR_OVERFLOW; }
 
-            shell->arg_buff[*buff_len] = src[*pos];
+            shell->argument_buff[*buff_len] = src[*pos];
             (*buff_len)++;
             (*pos)++;
         }
@@ -1220,9 +1220,9 @@ static uint32_t shell_words_take(ldg_shell_t *shell, const char *src, uint32_t l
 
         if (LDG_UNLIKELY(*buff_len >= cap)) { return LDG_ERR_OVERFLOW; }
 
-        shell->arg_buff[*buff_len] = LDG_STR_TERM;
+        shell->argument_buff[*buff_len] = LDG_STR_TERM;
         (*buff_len)++;
-        shell->arg_cunt++;
+        shell->argument_cunt++;
         taken++;
     }
 
@@ -1234,7 +1234,7 @@ static uint32_t shell_leaf_split(ldg_shell_t *shell, uint32_t item)
     const char *src = shell->exec_ln + shell->expr_start[item];
     const char *alias = 0x0;
     uint32_t len = shell->expr_len[item];
-    uint32_t cap = shell->conf.ln_cap * SHELL_ARG_BUFF_FACTOR;
+    uint32_t cap = shell->conf.ln_cap * SHELL_ARGUMENT_BUFF_FACTOR;
     uint32_t pos = 0;
     uint32_t alias_pos = 0;
     uint32_t buff_len = 0;
@@ -1243,7 +1243,7 @@ static uint32_t shell_leaf_split(ldg_shell_t *shell, uint32_t item)
     uint32_t cmd_idx = 0;
     uint32_t ret = 0;
 
-    shell->arg_cunt = 0;
+    shell->argument_cunt = 0;
 
     while (pos < len && shell_space_is(src[pos]) == LDG_TRUTH_TRUE) { pos++; }
 
@@ -1252,7 +1252,7 @@ static uint32_t shell_leaf_split(ldg_shell_t *shell, uint32_t item)
 
     if (slot != LDG_SHELL_SEL_NONE)
     {
-        alias = shell->alias_text + (uint64_t)slot * shell->conf.ln_cap;
+        alias = shell->alias_txt + (uint64_t)slot * shell->conf.ln_cap;
         ret = shell_words_take(shell, alias, shell_len_get(alias, shell->conf.ln_cap), &alias_pos, &buff_len, UINT32_MAX);
         pos = end;
     }
@@ -1260,7 +1260,7 @@ static uint32_t shell_leaf_split(ldg_shell_t *shell, uint32_t item)
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(shell->arg_cunt == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(shell->argument_cunt == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     cmd_idx = shell_cmd_span_find(shell, shell->arg[0], shell_len_get(shell->arg[0], cap));
     if (cmd_idx == LDG_SHELL_SEL_NONE || shell->cmd[cmd_idx].remainder != LDG_TRUTH_TRUE) { return shell_words_take(shell, src, len, &pos, &buff_len, UINT32_MAX); }
@@ -1269,16 +1269,16 @@ static uint32_t shell_leaf_split(ldg_shell_t *shell, uint32_t item)
 
     if (pos >= len) { return LDG_ERR_AOK; }
 
-    if (LDG_UNLIKELY(shell->arg_cunt >= LDG_SHELL_ARG_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(shell->argument_cunt >= LDG_SHELL_ARGUMENT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(buff_len + (len - pos) + LDG_STR_TERM_SIZE >= cap)) { return LDG_ERR_OVERFLOW; }
 
-    ret = ldg_mem_cpy(shell->arg_buff + buff_len, src + pos, len - pos);
+    ret = ldg_mem_cpy(shell->argument_buff + buff_len, src + pos, len - pos);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    shell->arg[shell->arg_cunt] = shell->arg_buff + buff_len;
-    shell->arg_buff[buff_len + (len - pos)] = LDG_STR_TERM;
-    shell->arg_cunt++;
+    shell->arg[shell->argument_cunt] = shell->argument_buff + buff_len;
+    shell->argument_buff[buff_len + (len - pos)] = LDG_STR_TERM;
+    shell->argument_cunt++;
 
     return LDG_ERR_AOK;
 }
@@ -1292,7 +1292,7 @@ static uint32_t shell_leaf_cmd_get(ldg_shell_t *shell, uint32_t item, uint32_t *
     ret = shell_leaf_split(shell, item);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    cmd_idx = shell_cmd_span_find(shell, shell->arg[0], shell_len_get(shell->arg[0], shell->conf.ln_cap * SHELL_ARG_BUFF_FACTOR));
+    cmd_idx = shell_cmd_span_find(shell, shell->arg[0], shell_len_get(shell->arg[0], shell->conf.ln_cap * SHELL_ARGUMENT_BUFF_FACTOR));
     if (cmd_idx == LDG_SHELL_SEL_NONE)
     {
         ret = shell_row_put(shell, SHELL_MSG_UNKNOWN, shell->arg[0], SHELL_MSG_NONE);
@@ -1301,8 +1301,8 @@ static uint32_t shell_leaf_cmd_get(ldg_shell_t *shell, uint32_t item, uint32_t *
         return LDG_ERR_NOT_FOUND;
     }
 
-    given = shell->arg_cunt - SHELL_CMD_NAME_CUNT;
-    if (given < shell->cmd[cmd_idx].arg_min || given > shell->cmd[cmd_idx].arg_max) { return LDG_ERR_FUNC_ARG_INVALID; }
+    given = shell->argument_cunt - SHELL_CMD_NAME_CUNT;
+    if (given < shell->cmd[cmd_idx].argument_min || given > shell->cmd[cmd_idx].argument_max) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     *out_cmd = cmd_idx;
 
@@ -1319,7 +1319,7 @@ static uint32_t shell_leaf_run(ldg_shell_t *shell, uint32_t item, uint8_t *out_t
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     *out_kind = shell->cmd[cmd_idx].kind;
-    ret = shell->cmd[cmd_idx].cb(shell->cmd[cmd_idx].user, shell->arg, shell->arg_cunt, &truth);
+    ret = shell->cmd[cmd_idx].cb(shell->cmd[cmd_idx].user, shell->arg, shell->argument_cunt, &truth);
     *out_truth = truth;
 
     return ret;
@@ -1337,9 +1337,9 @@ static uint32_t shell_expr_item_put(ldg_shell_t *shell, uint32_t kind, uint32_t 
     return LDG_ERR_AOK;
 }
 
-static uint32_t shell_expr_leaf_end_get(const ldg_shell_t *shell, const char *text, uint32_t len, uint32_t pos, uint32_t end)
+static uint32_t shell_expr_leaf_end_get(const ldg_shell_t *shell, const char *txt, uint32_t len, uint32_t pos, uint32_t end)
 {
-    uint32_t cmd_idx = shell_cmd_span_find(shell, text + pos, end - pos);
+    uint32_t cmd_idx = shell_cmd_span_find(shell, txt + pos, end - pos);
     uint32_t probe = 0;
     uint32_t probe_end = 0;
 
@@ -1348,12 +1348,12 @@ static uint32_t shell_expr_leaf_end_get(const ldg_shell_t *shell, const char *te
     for (;;)
     {
         probe = end;
-        while (probe < len && shell_space_is(text[probe]) == LDG_TRUTH_TRUE) { probe++; }
+        while (probe < len && shell_space_is(txt[probe]) == LDG_TRUTH_TRUE) { probe++; }
 
-        if (probe >= len || text[probe] == SHELL_CH_PAREN_OPEN || text[probe] == SHELL_CH_PAREN_CLOSE) { break; }
+        if (probe >= len || txt[probe] == SHELL_CH_PAREN_OPEN || txt[probe] == SHELL_CH_PAREN_CLOSE) { break; }
 
-        probe_end = shell_word_end_get(text, len, probe);
-        if (shell_word_kind_get(text + probe, probe_end - probe) != SHELL_EXPR_LEAF) { break; }
+        probe_end = shell_word_end_get(txt, len, probe);
+        if (shell_word_kind_get(txt + probe, probe_end - probe) != SHELL_EXPR_LEAF) { break; }
 
         end = probe_end;
     }
@@ -1413,7 +1413,7 @@ static uint32_t shell_expr_op_push(ldg_shell_t *shell, uint32_t *depth, uint32_t
 
 static uint32_t shell_expr_parse(ldg_shell_t *shell, uint32_t start, uint32_t len)
 {
-    const char *text = shell->exec_ln + start;
+    const char *txt = shell->exec_ln + start;
     uint32_t pos = 0;
     uint32_t end = 0;
     uint32_t kind = 0;
@@ -1426,13 +1426,13 @@ static uint32_t shell_expr_parse(ldg_shell_t *shell, uint32_t start, uint32_t le
 
     while (pos < len && ret == LDG_ERR_AOK)
     {
-        if (shell_space_is(text[pos]) == LDG_TRUTH_TRUE)
+        if (shell_space_is(txt[pos]) == LDG_TRUTH_TRUE)
         {
             pos++;
             continue;
         }
 
-        if (text[pos] == SHELL_CH_PAREN_CLOSE)
+        if (txt[pos] == SHELL_CH_PAREN_CLOSE)
         {
             if (LDG_UNLIKELY(want)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -1441,7 +1441,7 @@ static uint32_t shell_expr_parse(ldg_shell_t *shell, uint32_t start, uint32_t le
             continue;
         }
 
-        if (text[pos] == SHELL_CH_PAREN_OPEN)
+        if (txt[pos] == SHELL_CH_PAREN_OPEN)
         {
             if (LDG_UNLIKELY(!want)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -1450,16 +1450,16 @@ static uint32_t shell_expr_parse(ldg_shell_t *shell, uint32_t start, uint32_t le
             continue;
         }
 
-        end = shell_word_end_get(text, len, pos);
+        end = shell_word_end_get(txt, len, pos);
         if (LDG_UNLIKELY(end == pos)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-        kind = shell_word_kind_get(text + pos, end - pos);
+        kind = shell_word_kind_get(txt + pos, end - pos);
 
         if (kind == SHELL_EXPR_LEAF)
         {
             if (LDG_UNLIKELY(!want)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-            end = shell_expr_leaf_end_get(shell, text, len, pos, end);
+            end = shell_expr_leaf_end_get(shell, txt, len, pos, end);
             ret = shell_expr_item_put(shell, SHELL_EXPR_LEAF, start + pos, end - pos);
             want = LDG_TRUTH_FALSE;
             pos = end;
@@ -1470,9 +1470,9 @@ static uint32_t shell_expr_parse(ldg_shell_t *shell, uint32_t start, uint32_t le
 
         if (kind == SHELL_EXPR_AOK_OPEN)
         {
-            while (pos < len && shell_space_is(text[pos]) == LDG_TRUTH_TRUE) { pos++; }
+            while (pos < len && shell_space_is(txt[pos]) == LDG_TRUTH_TRUE) { pos++; }
 
-            if (LDG_UNLIKELY(!want || pos >= len || text[pos] != SHELL_CH_PAREN_OPEN)) { return LDG_ERR_FUNC_ARG_INVALID; }
+            if (LDG_UNLIKELY(!want || pos >= len || txt[pos] != SHELL_CH_PAREN_OPEN)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
             aok_base = shell->expr_cunt;
             pos++;
@@ -1573,40 +1573,40 @@ static uint32_t shell_expr_eval(ldg_shell_t *shell)
 
 static uint32_t shell_alias_stmt_take(ldg_shell_t *shell, uint32_t start, uint32_t len, uint8_t *out_taken)
 {
-    char *text = shell->exec_ln + start;
+    char *txt = shell->exec_ln + start;
     uint32_t name_start = 0;
     uint32_t name_end = 0;
     uint32_t val_start = 0;
     uint32_t ret = 0;
-    char held = text[len];
+    char held = txt[len];
 
     *out_taken = LDG_TRUTH_FALSE;
 
-    while (name_start < len && shell_space_is(text[name_start]) == LDG_TRUTH_TRUE) { name_start++; }
+    while (name_start < len && shell_space_is(txt[name_start]) == LDG_TRUTH_TRUE) { name_start++; }
 
     name_end = name_start;
-    while (name_end < len && shell_name_ch_is(text[name_end]) == LDG_TRUTH_TRUE) { name_end++; }
+    while (name_end < len && shell_name_ch_is(txt[name_end]) == LDG_TRUTH_TRUE) { name_end++; }
 
-    if (name_end >= len || text[name_end] != SHELL_CH_ASSIGN || shell_name_valid_is(text + name_start, name_end - name_start) != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+    if (name_end >= len || txt[name_end] != SHELL_CH_ASSIGN || shell_name_valid_is(txt + name_start, name_end - name_start) != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
     val_start = name_end;
     val_start++;
 
-    if (val_start < len && text[val_start] == SHELL_CH_ASSIGN) { return LDG_ERR_AOK; }
+    if (val_start < len && txt[val_start] == SHELL_CH_ASSIGN) { return LDG_ERR_AOK; }
 
     *out_taken = LDG_TRUTH_TRUE;
 
-    if (shell_cmd_span_find(shell, text + name_start, name_end - name_start) != LDG_SHELL_SEL_NONE) { return LDG_ERR_DENIED; }
+    if (shell_cmd_span_find(shell, txt + name_start, name_end - name_start) != LDG_SHELL_SEL_NONE) { return LDG_ERR_DENIED; }
 
-    while (val_start < len && shell_space_is(text[val_start]) == LDG_TRUTH_TRUE) { val_start++; }
+    while (val_start < len && shell_space_is(txt[val_start]) == LDG_TRUTH_TRUE) { val_start++; }
 
-    text[name_end] = LDG_STR_TERM;
-    text[len] = LDG_STR_TERM;
+    txt[name_end] = LDG_STR_TERM;
+    txt[len] = LDG_STR_TERM;
 
-    ret = (val_start == len) ? ldg_shell_alias_unset(shell, text + name_start) : ldg_shell_alias_set(shell, text + name_start, text + val_start);
+    ret = (val_start == len) ? ldg_shell_alias_unset(shell, txt + name_start) : ldg_shell_alias_set(shell, txt + name_start, txt + val_start);
 
-    text[name_end] = SHELL_CH_ASSIGN;
-    text[len] = held;
+    txt[name_end] = SHELL_CH_ASSIGN;
+    txt[len] = held;
 
     return ret;
 }
@@ -1679,7 +1679,7 @@ static uint32_t shell_status_put(ldg_shell_t *shell)
     return ldg_shell_out_push(shell, SHELL_MSG_INDETERMINATE);
 }
 
-static uint32_t shell_span_exec(ldg_shell_t *shell, const char *text, uint32_t len)
+static uint32_t shell_span_exec(ldg_shell_t *shell, const char *txt, uint32_t len)
 {
     uint32_t pos = 0;
     uint32_t end = 0;
@@ -1698,7 +1698,7 @@ static uint32_t shell_span_exec(ldg_shell_t *shell, const char *text, uint32_t l
         return shell_status_put(shell);
     }
 
-    ret = ldg_mem_cpy(shell->exec_ln, text, len);
+    ret = ldg_mem_cpy(shell->exec_ln, txt, len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     shell->exec_ln[len] = LDG_STR_TERM;

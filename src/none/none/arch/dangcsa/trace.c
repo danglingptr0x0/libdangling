@@ -200,7 +200,7 @@ static uint64_t trace_conf_draw(const ldg_dangcsa_dlu_t *dlu, ldg_math_stat_rng_
 
         case LDG_DANGCSA_OP_RET:
             sp = dlu->reg[LDG_DANGCSA_SP];
-            if (sp <= LDG_DANGCSA_DLU_STACK_TOP && trace_ram_is(dlu, sp, LDG_DANGCSA_STACK_SLOT) != LDG_TRUTH_TRUE) { *opcode = TRACE_FALLBACK_OP; }
+            if (sp <= LDG_DANGCSA_STACK_TOP && trace_ram_is(dlu, sp, LDG_DANGCSA_STACK_SLOT) != LDG_TRUTH_TRUE) { *opcode = TRACE_FALLBACK_OP; }
 
             break;
 

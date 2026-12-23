@@ -10,6 +10,6 @@
 
 typedef double (*ldg_math_root_func_cb_t)(double x, void *ctx);
 
-LDG_EXPORT uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, double lo, double hi, double tol, uint32_t iter_max, double *out);
+LDG_EXPORT uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, double low, double high, double tol, uint32_t iter_max, double *out);
 
 #endif

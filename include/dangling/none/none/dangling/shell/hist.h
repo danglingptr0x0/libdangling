@@ -5,7 +5,7 @@
 #include <dangling/core/macros.h>
 #include <dangling/shell/shell.h>
 
-LDG_EXPORT uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *text);
+LDG_EXPORT uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *txt);
 LDG_EXPORT uint32_t ldg_shell_hist_get(const ldg_shell_t *shell, uint32_t idx, const char **out);
 LDG_EXPORT uint32_t ldg_shell_hist_cunt_get(const ldg_shell_t *shell, uint32_t *out);
 LDG_EXPORT uint32_t ldg_shell_hist_ld(ldg_shell_t *shell);

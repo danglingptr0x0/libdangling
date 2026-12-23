@@ -14,7 +14,7 @@
 #define LDG_MATH_STAT_RNG_MANTISSA_SCALE ((double)(1ULL << LDG_MATH_STAT_RNG_MANTISSA_BITS))
 #define LDG_MATH_STAT_RNG_GAMMA_SQUEEZE 0.0331
 #define LDG_MATH_STAT_RNG_GAMMA_SHAPE_OFF (1.0 / 3.0)
-#define LDG_MATH_STAT_RNG_GAMMA_SCALE_DENOM 9.0
+#define LDG_MATH_STAT_RNG_GAMMA_SCALE_DENOMINATOR 9.0
 #define LDG_MATH_STAT_RNG_BETA_DEGENERATE 0.5
 
 uint32_t ldg_math_stat_rng_uniform_sample(ldg_math_stat_rng_cb_t rng_cb, void *rng_ctx, double *out)
@@ -96,7 +96,7 @@ uint32_t ldg_math_stat_rng_gamma_sample(ldg_math_stat_rng_cb_t rng_cb, void *rng
     }
 
     shape_adj = shape - LDG_MATH_STAT_RNG_GAMMA_SHAPE_OFF;
-    scale = 1.0 / ldg_math_sqrt_get(LDG_MATH_STAT_RNG_GAMMA_SCALE_DENOM * shape_adj);
+    scale = 1.0 / ldg_math_sqrt_get(LDG_MATH_STAT_RNG_GAMMA_SCALE_DENOMINATOR * shape_adj);
 
     for (attempt = 0; attempt < LDG_MATH_STAT_RNG_ATTEMPT_MAX; attempt++)
     {

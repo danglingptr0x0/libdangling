@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include <dangling/math/math.h>
+
 static inline void ldg_math_vec3_zero(double vec[3])
 {
     vec[0] = 0.0;
@@ -52,7 +54,7 @@ static inline double ldg_math_vec3_dot(const double lhs[3], const double rhs[3])
 
 static inline double ldg_math_vec3_len(const double vec[3])
 {
-    return __builtin_sqrt(vec[0] * vec[0] + vec[1] * vec[1] + vec[2] * vec[2]);
+    return ldg_math_sqrt_get(vec[0] * vec[0] + vec[1] * vec[1] + vec[2] * vec[2]);
 }
 
 static inline void ldg_math_vec3_cross(double dst[3], const double lhs[3], const double rhs[3])
@@ -68,7 +70,7 @@ static inline void ldg_math_mat3_zero(double mat[9])
     for (idx = 0; idx < 9; idx++) { mat[idx] = 0.0; }
 }
 
-static inline void ldg_math_mat3_identity(double mat[9])
+static inline void ldg_math_mat3_ident(double mat[9])
 {
     ldg_math_mat3_zero(mat);
     mat[0] = 1.0;
@@ -135,7 +137,7 @@ static inline void ldg_math_mat3_vec_mul(double dst[3], const double mat[9], con
     dst[2] = mat[6] * vec[0] + mat[7] * vec[1] + mat[8] * vec[2];
 }
 
-static inline double ldg_math_mat3_det(const double mat[9])
+static inline double ldg_math_mat3_determinant(const double mat[9])
 {
     return mat[0] * (mat[4] * mat[8] - mat[5] * mat[7]) - mat[1] * (mat[3] * mat[8] - mat[5] * mat[6]) + mat[2] * (mat[3] * mat[7] - mat[4] * mat[6]);
 }
@@ -145,28 +147,28 @@ static inline double ldg_math_mat3_trace(const double mat[9])
     return mat[0] + mat[4] + mat[8];
 }
 
-#define LDG_MATH_MAT3_DET_EPSILON 1e-14
+#define LDG_MATH_MAT3_DETERMINANT_EPSILON 1e-14
 #define LDG_MATH_MAT3_POLAR_EPSILON 1e-12
 #define LDG_MATH_MAT3_POLAR_MAX_ITER 10
 
 static inline uint32_t ldg_math_mat3_inv(double dst[9], const double mat[9])
 {
-    double det = 0.0;
-    double inv_det = 0.0;
+    double determinant = 0.0;
+    double inv_determinant = 0.0;
 
-    det = ldg_math_mat3_det(mat);
-    if (__builtin_fabs(det) < LDG_MATH_MAT3_DET_EPSILON) { return 1; }
+    determinant = ldg_math_mat3_determinant(mat);
+    if (ldg_math_absolute_get(determinant) < LDG_MATH_MAT3_DETERMINANT_EPSILON) { return 1; }
 
-    inv_det = 1.0 / det;
-    dst[0] = (mat[4] * mat[8] - mat[5] * mat[7]) * inv_det;
-    dst[1] = (mat[2] * mat[7] - mat[1] * mat[8]) * inv_det;
-    dst[2] = (mat[1] * mat[5] - mat[2] * mat[4]) * inv_det;
-    dst[3] = (mat[5] * mat[6] - mat[3] * mat[8]) * inv_det;
-    dst[4] = (mat[0] * mat[8] - mat[2] * mat[6]) * inv_det;
-    dst[5] = (mat[2] * mat[3] - mat[0] * mat[5]) * inv_det;
-    dst[6] = (mat[3] * mat[7] - mat[4] * mat[6]) * inv_det;
-    dst[7] = (mat[1] * mat[6] - mat[0] * mat[7]) * inv_det;
-    dst[8] = (mat[0] * mat[4] - mat[1] * mat[3]) * inv_det;
+    inv_determinant = 1.0 / determinant;
+    dst[0] = (mat[4] * mat[8] - mat[5] * mat[7]) * inv_determinant;
+    dst[1] = (mat[2] * mat[7] - mat[1] * mat[8]) * inv_determinant;
+    dst[2] = (mat[1] * mat[5] - mat[2] * mat[4]) * inv_determinant;
+    dst[3] = (mat[5] * mat[6] - mat[3] * mat[8]) * inv_determinant;
+    dst[4] = (mat[0] * mat[8] - mat[2] * mat[6]) * inv_determinant;
+    dst[5] = (mat[2] * mat[3] - mat[0] * mat[5]) * inv_determinant;
+    dst[6] = (mat[3] * mat[7] - mat[4] * mat[6]) * inv_determinant;
+    dst[7] = (mat[1] * mat[6] - mat[0] * mat[7]) * inv_determinant;
+    dst[8] = (mat[0] * mat[4] - mat[1] * mat[3]) * inv_determinant;
     return 0;
 }
 
@@ -208,8 +210,8 @@ static inline void ldg_math_mat3_polar(double rot[9], double stretch[9], const d
 
         if (ldg_math_mat3_inv(rot_t_inv, rot_t) != 0)
         {
-            ldg_math_mat3_identity(rot);
-            ldg_math_mat3_identity(stretch);
+            ldg_math_mat3_ident(rot);
+            ldg_math_mat3_ident(stretch);
             return;
         }
 
@@ -227,7 +229,7 @@ static inline void ldg_math_mat3_polar(double rot[9], double stretch[9], const d
         if (diff < LDG_MATH_MAT3_POLAR_EPSILON) { break; }
     }
 
-    if (ldg_math_mat3_det(rot) < 0.0) { for (idx = 0; idx < 9; idx++) { rot[idx] = -rot[idx]; } }
+    if (ldg_math_mat3_determinant(rot) < 0.0) { for (idx = 0; idx < 9; idx++) { rot[idx] = -rot[idx]; } }
 
     ldg_math_mat3_transpose(rot_t, rot);
     ldg_math_mat3_mul(stretch, rot_t, mat);

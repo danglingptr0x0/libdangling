@@ -22,7 +22,7 @@ typedef struct ldg_io_file
 #define LDG_IO_DIRECT 0x40
 
 #define LDG_IO_SEEK_START 0
-#define LDG_IO_SEEK_CURRENT 1
+#define LDG_IO_SEEK_CURR 1
 #define LDG_IO_SEEK_END 2
 
 typedef struct ldg_io_info

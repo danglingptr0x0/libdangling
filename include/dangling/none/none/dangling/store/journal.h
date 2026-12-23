@@ -24,8 +24,8 @@ typedef struct ldg_store_journal_iter
 {
     ldg_store_journal_t *journal;
     uint64_t generation;
-    uint64_t lo;
-    uint64_t hi;
+    uint64_t low;
+    uint64_t high;
     uint64_t idx;
     uint64_t seg;
     uint64_t pos;
@@ -40,7 +40,7 @@ LDG_EXPORT uint32_t ldg_store_journal_create(ldg_mem_pool_t *pool, const ldg_sto
 LDG_EXPORT uint32_t ldg_store_journal_uncreate(ldg_store_journal_t **journal);
 LDG_EXPORT uint32_t ldg_store_journal_append(ldg_store_journal_t *journal, uint32_t kind, uint64_t stamp, const void *data, uint32_t len);
 LDG_EXPORT uint32_t ldg_store_journal_sync(ldg_store_journal_t *journal);
-LDG_EXPORT uint32_t ldg_store_journal_iter_begin(ldg_store_journal_t *journal, uint64_t lo, uint64_t hi, ldg_store_journal_iter_t *iter);
+LDG_EXPORT uint32_t ldg_store_journal_iter_begin(ldg_store_journal_t *journal, uint64_t low, uint64_t high, ldg_store_journal_iter_t *iter);
 LDG_EXPORT uint32_t ldg_store_journal_iter_next(ldg_store_journal_iter_t *iter, uint32_t *out_kind, uint64_t *out_stamp, void *dst, uint32_t cap, uint32_t *out_len);
 LDG_EXPORT uint32_t ldg_store_journal_rollup_get(ldg_store_journal_t *journal, uint64_t seg, void *dst);
 LDG_EXPORT uint32_t ldg_store_journal_prune(ldg_store_journal_t *journal, uint64_t seg_before);

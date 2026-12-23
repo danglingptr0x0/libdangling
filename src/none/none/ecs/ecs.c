@@ -519,7 +519,7 @@ static void ctx_taxon_effective_rebuild(ldg_ecs_ctx_t *ctx)
     }
 }
 
-static uint8_t ctx_taxon_ancestor_is(ldg_ecs_ctx_t *ctx, uint32_t start, uint32_t target)
+static uint8_t ctx_taxon_ancestor_is(ldg_ecs_ctx_t *ctx, uint32_t start, uint32_t tgt)
 {
     uint64_t reach[LDG_ECS_TAXON_LINK_WORDS] = LDG_ARR_ZERO_INIT;
     uint32_t taxon_id = 0x0;
@@ -549,8 +549,8 @@ static uint8_t ctx_taxon_ancestor_is(ldg_ecs_ctx_t *ctx, uint32_t start, uint32_
         }
     }
 
-    link_word = target >> 6;
-    link_bit = target & 63;
+    link_word = tgt >> 6;
+    link_bit = tgt & 63;
 
     if ((reach[link_word] >> link_bit) & 1ULL) { return LDG_TRUTH_TRUE; }
 

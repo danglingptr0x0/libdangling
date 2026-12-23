@@ -82,7 +82,7 @@ static void ldg_math_phys_fluid_grid_splat(double *grid, double *weight, uint64_
         } }
 }
 
-uint32_t ldg_math_phys_fluid_p2g_xfer(const double *particle, uint64_t particle_cunt, double *vel_x, double *vel_y, double *vel_z, double *weight_x, double *weight_y, double *weight_z, uint16_t *mask, uint64_t nx, uint64_t ny, uint64_t nz, double spacing)
+uint32_t ldg_math_phys_fluid_p2g_xfer(const double *particle, uint64_t particle_cunt, double *velocity_x, double *velocity_y, double *velocity_z, double *weight_x, double *weight_y, double *weight_z, uint16_t *mask, uint64_t nx, uint64_t ny, uint64_t nz, double spacing)
 {
     const double *row = 0x0;
     double inv_spacing = 0.0;
@@ -100,7 +100,7 @@ uint32_t ldg_math_phys_fluid_p2g_xfer(const double *particle, uint64_t particle_
     uint64_t idx = 0;
     if (LDG_UNLIKELY(!particle)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!vel_x || !vel_y || !vel_z)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!velocity_x || !velocity_y || !velocity_z)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!weight_x || !weight_y || !weight_z)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -117,17 +117,17 @@ uint32_t ldg_math_phys_fluid_p2g_xfer(const double *particle, uint64_t particle_
     cell_cunt = nx * ny * nz;
     for (idx = 0; idx < face_x_cunt; idx++)
     {
-        vel_x[idx] = 0.0;
+        velocity_x[idx] = 0.0;
         weight_x[idx] = 0.0;
     }
     for (idx = 0; idx < face_y_cunt; idx++)
     {
-        vel_y[idx] = 0.0;
+        velocity_y[idx] = 0.0;
         weight_y[idx] = 0.0;
     }
     for (idx = 0; idx < face_z_cunt; idx++)
     {
-        vel_z[idx] = 0.0;
+        velocity_z[idx] = 0.0;
         weight_z[idx] = 0.0;
     }
     for (cell = 0; cell < cell_cunt; cell++) { if (mask[cell] == LDG_MATH_PHYS_FLUID_CELL_WATER) { mask[cell] = LDG_MATH_PHYS_FLUID_CELL_AIR; } }
@@ -159,17 +159,17 @@ uint32_t ldg_math_phys_fluid_p2g_xfer(const double *particle, uint64_t particle_
         cell = (cell_z * ny + cell_y) * nx + cell_x;
         if (mask[cell] == LDG_MATH_PHYS_FLUID_CELL_AIR) { mask[cell] = LDG_MATH_PHYS_FLUID_CELL_WATER; }
 
-        ldg_math_phys_fluid_grid_splat(vel_x, weight_x, nx + 1, ny, nz, row[0] * inv_spacing, row[1] * inv_spacing - 0.5, row[2] * inv_spacing - 0.5, row[3]);
-        ldg_math_phys_fluid_grid_splat(vel_y, weight_y, nx, ny + 1, nz, row[0] * inv_spacing - 0.5, row[1] * inv_spacing, row[2] * inv_spacing - 0.5, row[4]);
-        ldg_math_phys_fluid_grid_splat(vel_z, weight_z, nx, ny, nz + 1, row[0] * inv_spacing - 0.5, row[1] * inv_spacing - 0.5, row[2] * inv_spacing, row[5]);
+        ldg_math_phys_fluid_grid_splat(velocity_x, weight_x, nx + 1, ny, nz, row[0] * inv_spacing, row[1] * inv_spacing - 0.5, row[2] * inv_spacing - 0.5, row[3]);
+        ldg_math_phys_fluid_grid_splat(velocity_y, weight_y, nx, ny + 1, nz, row[0] * inv_spacing - 0.5, row[1] * inv_spacing, row[2] * inv_spacing - 0.5, row[4]);
+        ldg_math_phys_fluid_grid_splat(velocity_z, weight_z, nx, ny, nz + 1, row[0] * inv_spacing - 0.5, row[1] * inv_spacing - 0.5, row[2] * inv_spacing, row[5]);
     }
-    for (idx = 0; idx < face_x_cunt; idx++) { if (weight_x[idx] > 0.0) { vel_x[idx] /= weight_x[idx]; } }
-    for (idx = 0; idx < face_y_cunt; idx++) { if (weight_y[idx] > 0.0) { vel_y[idx] /= weight_y[idx]; } }
-    for (idx = 0; idx < face_z_cunt; idx++) { if (weight_z[idx] > 0.0) { vel_z[idx] /= weight_z[idx]; } }
+    for (idx = 0; idx < face_x_cunt; idx++) { if (weight_x[idx] > 0.0) { velocity_x[idx] /= weight_x[idx]; } }
+    for (idx = 0; idx < face_y_cunt; idx++) { if (weight_y[idx] > 0.0) { velocity_y[idx] /= weight_y[idx]; } }
+    for (idx = 0; idx < face_z_cunt; idx++) { if (weight_z[idx] > 0.0) { velocity_z[idx] /= weight_z[idx]; } }
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *vel_z, double *pressure, double *divergence, const uint16_t *mask, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double dt, double density, double gravity, uint64_t iter_cunt)
+uint32_t ldg_math_phys_fluid_grid_advance(double *velocity_x, double *velocity_y, double *velocity_z, double *pressure, double *divergence, const uint16_t *mask, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double dt, double density, double gravity, uint64_t iter_cunt)
 {
     double scale = 0.0;
     double rhs_scale = 0.0;
@@ -185,7 +185,7 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
     uint64_t iter_idx = 0;
     uint64_t face = 0;
     uint8_t red_black = 0;
-    if (LDG_UNLIKELY(!vel_x || !vel_y || !vel_z)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!velocity_x || !velocity_y || !velocity_z)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!pressure)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -208,7 +208,7 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
     plane = nx * ny;
     face_x_row = nx + 1;
     face_y_plane = nx * (ny + 1);
-    for (idx_z = 0; idx_z < nz + 1; idx_z++) { for (idx_y = 0; idx_y < ny; idx_y++) { for (idx_x = 0; idx_x < nx; idx_x++) { vel_z[(idx_z * ny + idx_y) * nx + idx_x] += gravity * dt; } } }
+    for (idx_z = 0; idx_z < nz + 1; idx_z++) { for (idx_y = 0; idx_y < ny; idx_y++) { for (idx_x = 0; idx_x < nx; idx_x++) { velocity_z[(idx_z * ny + idx_y) * nx + idx_x] += gravity * dt; } } }
     for (idx_z = 0; idx_z < nz; idx_z++)
     {
         for (idx_y = 0; idx_y < ny; idx_y++)
@@ -218,12 +218,12 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
                 cell = (idx_z * ny + idx_y) * nx + idx_x;
                 if (mask[cell] != LDG_MATH_PHYS_FLUID_CELL_SOLID) { continue; }
 
-                vel_x[(idx_z * ny + idx_y) * face_x_row + idx_x] = 0.0;
-                vel_x[(idx_z * ny + idx_y) * face_x_row + idx_x + 1] = 0.0;
-                vel_y[idx_z * face_y_plane + idx_y * nx + idx_x] = 0.0;
-                vel_y[idx_z * face_y_plane + (idx_y + 1) * nx + idx_x] = 0.0;
-                vel_z[(idx_z * ny + idx_y) * nx + idx_x] = 0.0;
-                vel_z[((idx_z + 1) * ny + idx_y) * nx + idx_x] = 0.0;
+                velocity_x[(idx_z * ny + idx_y) * face_x_row + idx_x] = 0.0;
+                velocity_x[(idx_z * ny + idx_y) * face_x_row + idx_x + 1] = 0.0;
+                velocity_y[idx_z * face_y_plane + idx_y * nx + idx_x] = 0.0;
+                velocity_y[idx_z * face_y_plane + (idx_y + 1) * nx + idx_x] = 0.0;
+                velocity_z[(idx_z * ny + idx_y) * nx + idx_x] = 0.0;
+                velocity_z[((idx_z + 1) * ny + idx_y) * nx + idx_x] = 0.0;
             }
         }
     }
@@ -237,7 +237,7 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
                 divergence[cell] = 0.0;
                 if (mask[cell] != LDG_MATH_PHYS_FLUID_CELL_WATER) { continue; }
 
-                divergence[cell] = rhs_scale * (vel_x[(idx_z * ny + idx_y) * face_x_row + idx_x + 1] - vel_x[(idx_z * ny + idx_y) * face_x_row + idx_x] + vel_y[idx_z * face_y_plane + (idx_y + 1) * nx + idx_x] - vel_y[idx_z * face_y_plane + idx_y * nx + idx_x] + vel_z[((idx_z + 1) * ny + idx_y) * nx + idx_x] - vel_z[(idx_z * ny + idx_y) * nx + idx_x]);
+                divergence[cell] = rhs_scale * (velocity_x[(idx_z * ny + idx_y) * face_x_row + idx_x + 1] - velocity_x[(idx_z * ny + idx_y) * face_x_row + idx_x] + velocity_y[idx_z * face_y_plane + (idx_y + 1) * nx + idx_x] - velocity_y[idx_z * face_y_plane + idx_y * nx + idx_x] + velocity_z[((idx_z + 1) * ny + idx_y) * nx + idx_x] - velocity_z[(idx_z * ny + idx_y) * nx + idx_x]);
             }
         }
     }
@@ -313,7 +313,7 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
                 if (mask[cell] != LDG_MATH_PHYS_FLUID_CELL_WATER && mask[cell - 1] != LDG_MATH_PHYS_FLUID_CELL_WATER) { continue; }
 
                 face = (idx_z * ny + idx_y) * face_x_row + idx_x;
-                vel_x[face] -= scale * (pressure[cell] - pressure[cell - 1]);
+                velocity_x[face] -= scale * (pressure[cell] - pressure[cell - 1]);
             }
         }
     }
@@ -329,7 +329,7 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
                 if (mask[cell] != LDG_MATH_PHYS_FLUID_CELL_WATER && mask[cell - nx] != LDG_MATH_PHYS_FLUID_CELL_WATER) { continue; }
 
                 face = idx_z * face_y_plane + idx_y * nx + idx_x;
-                vel_y[face] -= scale * (pressure[cell] - pressure[cell - nx]);
+                velocity_y[face] -= scale * (pressure[cell] - pressure[cell - nx]);
             }
         }
     }
@@ -345,33 +345,33 @@ uint32_t ldg_math_phys_fluid_grid_advance(double *vel_x, double *vel_y, double *
                 if (mask[cell] != LDG_MATH_PHYS_FLUID_CELL_WATER && mask[cell - plane] != LDG_MATH_PHYS_FLUID_CELL_WATER) { continue; }
 
                 face = (idx_z * ny + idx_y) * nx + idx_x;
-                vel_z[face] -= scale * (pressure[cell] - pressure[cell - plane]);
+                velocity_z[face] -= scale * (pressure[cell] - pressure[cell - plane]);
             }
         }
     }
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_fluid_g2p_advance(double *particle, uint64_t particle_cunt, const double *vel_x, const double *vel_y, const double *vel_z, const double *vel_x_old, const double *vel_y_old, const double *vel_z_old, const uint16_t *mask, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double dt, double flip_ratio, uint64_t particle_lo, uint64_t particle_hi)
+uint32_t ldg_math_phys_fluid_g2p_advance(double *particle, uint64_t particle_cunt, const double *velocity_x, const double *velocity_y, const double *velocity_z, const double *velocity_x_old, const double *velocity_y_old, const double *velocity_z_old, const uint16_t *mask, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double dt, double flip_ratio, uint64_t particle_low, uint64_t particle_high)
 {
     double *row = 0x0;
     double inv_spacing = 0.0;
     double sample_new[3] = LDG_ARR_ZERO_INIT;
     double sample_old[3] = LDG_ARR_ZERO_INIT;
     double mid_pos[3] = LDG_ARR_ZERO_INIT;
-    double mid_vel[3] = LDG_ARR_ZERO_INIT;
-    double lo_bound = 0.0;
-    double vel_limit = 0.0;
-    double hi_bound[3] = LDG_ARR_ZERO_INIT;
+    double mid_velocity[3] = LDG_ARR_ZERO_INIT;
+    double low_bound = 0.0;
+    double velocity_limit = 0.0;
+    double high_bound[3] = LDG_ARR_ZERO_INIT;
     uint64_t cell_idx[3] = LDG_ARR_ZERO_INIT;
     uint64_t cell = 0;
     uint64_t idx = 0;
     uint64_t axis = 0;
     if (LDG_UNLIKELY(!particle)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!vel_x || !vel_y || !vel_z)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!velocity_x || !velocity_y || !velocity_z)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!vel_x_old || !vel_y_old || !vel_z_old)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!velocity_x_old || !velocity_y_old || !velocity_z_old)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!mask)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -383,47 +383,47 @@ uint32_t ldg_math_phys_fluid_g2p_advance(double *particle, uint64_t particle_cun
 
     if (LDG_UNLIKELY(!ldg_math_finite_is(flip_ratio) || flip_ratio < 0.0 || flip_ratio > 1.0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(particle_lo >= particle_hi || particle_hi > particle_cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(particle_low >= particle_high || particle_high > particle_cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     inv_spacing = 1.0 / spacing;
-    vel_limit = LDG_MATH_PHYS_FLUID_CFL_FACTOR * spacing / dt;
-    lo_bound = LDG_MATH_PHYS_FLUID_BOUND_MARGIN * spacing;
-    hi_bound[0] = ((double)nx - LDG_MATH_PHYS_FLUID_BOUND_MARGIN) * spacing;
-    hi_bound[1] = ((double)ny - LDG_MATH_PHYS_FLUID_BOUND_MARGIN) * spacing;
-    hi_bound[2] = ((double)nz - LDG_MATH_PHYS_FLUID_BOUND_MARGIN) * spacing;
-    for (idx = particle_lo; idx < particle_hi; idx++)
+    velocity_limit = LDG_MATH_PHYS_FLUID_CFL_FACTOR * spacing / dt;
+    low_bound = LDG_MATH_PHYS_FLUID_BOUND_MARGIN * spacing;
+    high_bound[0] = ((double)nx - LDG_MATH_PHYS_FLUID_BOUND_MARGIN) * spacing;
+    high_bound[1] = ((double)ny - LDG_MATH_PHYS_FLUID_BOUND_MARGIN) * spacing;
+    high_bound[2] = ((double)nz - LDG_MATH_PHYS_FLUID_BOUND_MARGIN) * spacing;
+    for (idx = particle_low; idx < particle_high; idx++)
     {
         row = particle + idx * LDG_MATH_PHYS_FLUID_PARTICLE_STRIDE;
-        sample_new[0] = ldg_math_phys_fluid_grid_sample(vel_x, nx + 1, ny, nz, row[0] * inv_spacing, row[1] * inv_spacing - 0.5, row[2] * inv_spacing - 0.5);
-        sample_new[1] = ldg_math_phys_fluid_grid_sample(vel_y, nx, ny + 1, nz, row[0] * inv_spacing - 0.5, row[1] * inv_spacing, row[2] * inv_spacing - 0.5);
-        sample_new[2] = ldg_math_phys_fluid_grid_sample(vel_z, nx, ny, nz + 1, row[0] * inv_spacing - 0.5, row[1] * inv_spacing - 0.5, row[2] * inv_spacing);
-        sample_old[0] = ldg_math_phys_fluid_grid_sample(vel_x_old, nx + 1, ny, nz, row[0] * inv_spacing, row[1] * inv_spacing - 0.5, row[2] * inv_spacing - 0.5);
-        sample_old[1] = ldg_math_phys_fluid_grid_sample(vel_y_old, nx, ny + 1, nz, row[0] * inv_spacing - 0.5, row[1] * inv_spacing, row[2] * inv_spacing - 0.5);
-        sample_old[2] = ldg_math_phys_fluid_grid_sample(vel_z_old, nx, ny, nz + 1, row[0] * inv_spacing - 0.5, row[1] * inv_spacing - 0.5, row[2] * inv_spacing);
+        sample_new[0] = ldg_math_phys_fluid_grid_sample(velocity_x, nx + 1, ny, nz, row[0] * inv_spacing, row[1] * inv_spacing - 0.5, row[2] * inv_spacing - 0.5);
+        sample_new[1] = ldg_math_phys_fluid_grid_sample(velocity_y, nx, ny + 1, nz, row[0] * inv_spacing - 0.5, row[1] * inv_spacing, row[2] * inv_spacing - 0.5);
+        sample_new[2] = ldg_math_phys_fluid_grid_sample(velocity_z, nx, ny, nz + 1, row[0] * inv_spacing - 0.5, row[1] * inv_spacing - 0.5, row[2] * inv_spacing);
+        sample_old[0] = ldg_math_phys_fluid_grid_sample(velocity_x_old, nx + 1, ny, nz, row[0] * inv_spacing, row[1] * inv_spacing - 0.5, row[2] * inv_spacing - 0.5);
+        sample_old[1] = ldg_math_phys_fluid_grid_sample(velocity_y_old, nx, ny + 1, nz, row[0] * inv_spacing - 0.5, row[1] * inv_spacing, row[2] * inv_spacing - 0.5);
+        sample_old[2] = ldg_math_phys_fluid_grid_sample(velocity_z_old, nx, ny, nz + 1, row[0] * inv_spacing - 0.5, row[1] * inv_spacing - 0.5, row[2] * inv_spacing);
         for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
         {
             row[3 + axis] = flip_ratio * (row[3 + axis] + sample_new[axis] - sample_old[axis]) + (1.0 - flip_ratio) * sample_new[axis];
-            if (!(row[3 + axis] >= 0.0 - vel_limit)) { row[3 + axis] = 0.0 - vel_limit; }
+            if (!(row[3 + axis] >= 0.0 - velocity_limit)) { row[3 + axis] = 0.0 - velocity_limit; }
 
-            if (!(row[3 + axis] <= vel_limit)) { row[3 + axis] = vel_limit; }
+            if (!(row[3 + axis] <= velocity_limit)) { row[3 + axis] = velocity_limit; }
 
             mid_pos[axis] = row[axis] + 0.5 * dt * sample_new[axis];
         }
-        mid_vel[0] = ldg_math_phys_fluid_grid_sample(vel_x, nx + 1, ny, nz, mid_pos[0] * inv_spacing, mid_pos[1] * inv_spacing - 0.5, mid_pos[2] * inv_spacing - 0.5);
-        mid_vel[1] = ldg_math_phys_fluid_grid_sample(vel_y, nx, ny + 1, nz, mid_pos[0] * inv_spacing - 0.5, mid_pos[1] * inv_spacing, mid_pos[2] * inv_spacing - 0.5);
-        mid_vel[2] = ldg_math_phys_fluid_grid_sample(vel_z, nx, ny, nz + 1, mid_pos[0] * inv_spacing - 0.5, mid_pos[1] * inv_spacing - 0.5, mid_pos[2] * inv_spacing);
+        mid_velocity[0] = ldg_math_phys_fluid_grid_sample(velocity_x, nx + 1, ny, nz, mid_pos[0] * inv_spacing, mid_pos[1] * inv_spacing - 0.5, mid_pos[2] * inv_spacing - 0.5);
+        mid_velocity[1] = ldg_math_phys_fluid_grid_sample(velocity_y, nx, ny + 1, nz, mid_pos[0] * inv_spacing - 0.5, mid_pos[1] * inv_spacing, mid_pos[2] * inv_spacing - 0.5);
+        mid_velocity[2] = ldg_math_phys_fluid_grid_sample(velocity_z, nx, ny, nz + 1, mid_pos[0] * inv_spacing - 0.5, mid_pos[1] * inv_spacing - 0.5, mid_pos[2] * inv_spacing);
         for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
         {
-            row[axis] += dt * mid_vel[axis];
-            if (row[axis] < lo_bound) { row[axis] = lo_bound; }
+            row[axis] += dt * mid_velocity[axis];
+            if (row[axis] < low_bound) { row[axis] = low_bound; }
 
-            if (row[axis] > hi_bound[axis]) { row[axis] = hi_bound[axis]; }
+            if (row[axis] > high_bound[axis]) { row[axis] = high_bound[axis]; }
         }
         for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { cell_idx[axis] = (uint64_t)(row[axis] * inv_spacing); }
         cell = (cell_idx[2] * ny + cell_idx[1]) * nx + cell_idx[0];
         if (mask[cell] == LDG_MATH_PHYS_FLUID_CELL_SOLID) { for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++)
             {
-                row[axis] -= dt * mid_vel[axis];
+                row[axis] -= dt * mid_velocity[axis];
                 row[3 + axis] = 0.0;
             }
         }
@@ -431,7 +431,7 @@ uint32_t ldg_math_phys_fluid_g2p_advance(double *particle, uint64_t particle_cun
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_phys_fluid_conserved_get(const double *particle, uint64_t particle_cunt, uint16_t *cunt_scratch, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double density, double *out_mass, double *out_crowd_max)
+uint32_t ldg_math_phys_fluid_conserved_get(const double *particle, uint64_t particle_cunt, uint16_t *cunt_buff, uint64_t nx, uint64_t ny, uint64_t nz, double spacing, double density, double *out_mass, double *out_crowd_max)
 {
     double inv_spacing = 0.0;
     double coord = 0.0;
@@ -444,7 +444,7 @@ uint32_t ldg_math_phys_fluid_conserved_get(const double *particle, uint64_t part
     uint64_t crowd_peak = 0;
     if (LDG_UNLIKELY(!particle)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(!cunt_scratch)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!cunt_buff)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(!out_mass)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -463,7 +463,7 @@ uint32_t ldg_math_phys_fluid_conserved_get(const double *particle, uint64_t part
     dim[0] = nx;
     dim[1] = ny;
     dim[2] = nz;
-    for (cell = 0; cell < cell_cunt; cell++) { cunt_scratch[cell] = 0; }
+    for (cell = 0; cell < cell_cunt; cell++) { cunt_buff[cell] = 0; }
     for (idx = 0; idx < particle_cunt; idx++)
     {
         if (LDG_UNLIKELY(!ldg_math_finite_is(particle[idx * LDG_MATH_PHYS_FLUID_PARTICLE_STRIDE]) || !ldg_math_finite_is(particle[idx * LDG_MATH_PHYS_FLUID_PARTICLE_STRIDE + 1]) || !ldg_math_finite_is(particle[idx * LDG_MATH_PHYS_FLUID_PARTICLE_STRIDE + 2]))) { return LDG_ERR_FUNC_ARG_INVALID; }
@@ -478,9 +478,9 @@ uint32_t ldg_math_phys_fluid_conserved_get(const double *particle, uint64_t part
             cell_idx[axis] = (uint64_t)coord;
         }
         cell = (cell_idx[2] * ny + cell_idx[1]) * nx + cell_idx[0];
-        if (cunt_scratch[cell] < UINT16_MAX) { cunt_scratch[cell]++; }
+        if (cunt_buff[cell] < UINT16_MAX) { cunt_buff[cell]++; }
 
-        if (cunt_scratch[cell] > crowd_peak) { crowd_peak = cunt_scratch[cell]; }
+        if (cunt_buff[cell] > crowd_peak) { crowd_peak = cunt_buff[cell]; }
     }
     *out_mass = (double)particle_cunt * density * spacing * spacing * spacing / (double)LDG_MATH_PHYS_FLUID_FRACTION_FULL;
     *out_crowd_max = (double)crowd_peak / (double)LDG_MATH_PHYS_FLUID_FRACTION_FULL;
@@ -572,8 +572,8 @@ uint32_t ldg_math_phys_fluid_caustic_build(const double *fraction, uint64_t nx, 
     double frac_x = 0.0;
     double frac_y = 0.0;
     double escaped = 0.0;
-    double val_hi = 0.0;
-    double val_lo = 0.0;
+    double val_high = 0.0;
+    double val_low = 0.0;
     uint64_t col_x = 0;
     uint64_t col_y = 0;
     uint64_t layer = 0;
@@ -612,17 +612,17 @@ uint32_t ldg_math_phys_fluid_caustic_build(const double *fraction, uint64_t nx, 
             found = LDG_TRUTH_FALSE;
             for (layer = nz - 1; layer > 0; layer--)
             {
-                val_hi = fraction[(layer * ny + col_y) * nx + col_x];
-                val_lo = fraction[((layer - 1) * ny + col_y) * nx + col_x];
-                if (val_lo >= LDG_MATH_PHYS_FLUID_ISO_LEVEL && val_hi < LDG_MATH_PHYS_FLUID_ISO_LEVEL)
+                val_high = fraction[(layer * ny + col_y) * nx + col_x];
+                val_low = fraction[((layer - 1) * ny + col_y) * nx + col_x];
+                if (val_low >= LDG_MATH_PHYS_FLUID_ISO_LVL && val_high < LDG_MATH_PHYS_FLUID_ISO_LVL)
                 {
-                    cross_t = (LDG_MATH_PHYS_FLUID_ISO_LEVEL - val_hi) / (val_lo - val_hi);
+                    cross_t = (LDG_MATH_PHYS_FLUID_ISO_LVL - val_high) / (val_low - val_high);
                     surface_z = (double)layer - cross_t;
                     found = LDG_TRUTH_TRUE;
                     break;
                 }
             }
-            if (found != LDG_TRUTH_TRUE && fraction[((nz - 1) * ny + col_y) * nx + col_x] >= LDG_MATH_PHYS_FLUID_ISO_LEVEL)
+            if (found != LDG_TRUTH_TRUE && fraction[((nz - 1) * ny + col_y) * nx + col_x] >= LDG_MATH_PHYS_FLUID_ISO_LVL)
             {
                 surface_z = (double)(nz - 1);
                 found = LDG_TRUTH_TRUE;

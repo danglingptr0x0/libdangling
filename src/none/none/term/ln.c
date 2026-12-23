@@ -11,7 +11,7 @@
 #include <dangling/term/ln.h>
 
 #define TERM_LN_POOL_ALLOC_CUNT 7
-#define TERM_LN_TEXT_BUFF_CUNT 5
+#define TERM_LN_TXT_BUFF_CUNT 5
 #define TERM_LN_PREV_OFF 1
 #define TERM_LN_RING_STEP 1
 #define TERM_LN_CANDIDATE_SOLE 1
@@ -74,69 +74,69 @@ typedef struct term_ln_sink
     uint64_t len;
 } term_ln_sink_t;
 
-static uint32_t term_ln_len_get(const char *text, uint32_t cap)
+static uint32_t term_ln_len_get(const char *txt, uint32_t cap)
 {
     uint32_t len = 0;
 
-    while (len < cap && text[len] != LDG_STR_TERM) { len++; }
+    while (len < cap && txt[len] != LDG_STR_TERM) { len++; }
 
     return len;
 }
 
-static uint32_t term_ln_candidate_len_get(const char *text)
+static uint32_t term_ln_candidate_len_get(const char *txt)
 {
     uint32_t len = 0;
 
-    while (len < LDG_TERM_LN_CANDIDATE_CAP && text[len] != LDG_STR_TERM && text[len] != LDG_TERM_LN_CANDIDATE_LABEL_SEP) { len++; }
+    while (len < LDG_TERM_LN_CANDIDATE_CAP && txt[len] != LDG_STR_TERM && txt[len] != LDG_TERM_LN_CANDIDATE_LABEL_SEP) { len++; }
 
     return len;
 }
 
 static uint32_t term_ln_word_start_get(const ldg_term_ln_t *ln, uint32_t pos)
 {
-    while (pos > 0 && ln->text[pos - TERM_LN_PREV_OFF] == LDG_ASCII_SPACE) { pos--; }
+    while (pos > 0 && ln->txt[pos - TERM_LN_PREV_OFF] == LDG_ASCII_SPACE) { pos--; }
 
-    while (pos > 0 && ln->text[pos - TERM_LN_PREV_OFF] != LDG_ASCII_SPACE) { pos--; }
+    while (pos > 0 && ln->txt[pos - TERM_LN_PREV_OFF] != LDG_ASCII_SPACE) { pos--; }
 
     return pos;
 }
 
 static uint32_t term_ln_word_end_get(const ldg_term_ln_t *ln, uint32_t pos)
 {
-    while (pos < ln->len && ln->text[pos] == LDG_ASCII_SPACE) { pos++; }
+    while (pos < ln->len && ln->txt[pos] == LDG_ASCII_SPACE) { pos++; }
 
-    while (pos < ln->len && ln->text[pos] != LDG_ASCII_SPACE) { pos++; }
+    while (pos < ln->len && ln->txt[pos] != LDG_ASCII_SPACE) { pos++; }
 
     return pos;
 }
 
-static uint32_t term_ln_span_swap(ldg_term_ln_t *ln, uint32_t start, uint32_t end, const char *text, uint32_t text_len)
+static uint32_t term_ln_span_swap(ldg_term_ln_t *ln, uint32_t start, uint32_t end, const char *txt, uint32_t txt_len)
 {
     uint32_t tail = ln->len - end;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(start + text_len + tail + LDG_STR_TERM_SIZE > ln->cap)) { return LDG_ERR_OVERFLOW; }
+    if (LDG_UNLIKELY(start + txt_len + tail + LDG_STR_TERM_SIZE > ln->cap)) { return LDG_ERR_OVERFLOW; }
 
-    ret = ldg_mem_mov(ln->text + start + text_len, ln->text + end, (uint64_t)tail + LDG_STR_TERM_SIZE);
+    ret = ldg_mem_mov(ln->txt + start + txt_len, ln->txt + end, (uint64_t)tail + LDG_STR_TERM_SIZE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (text_len > 0)
+    if (txt_len > 0)
     {
-        ret = ldg_mem_cpy(ln->text + start, text, text_len);
+        ret = ldg_mem_cpy(ln->txt + start, txt, txt_len);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    ln->len = start + text_len + tail;
-    ln->cursor = start + text_len;
+    ln->len = start + txt_len + tail;
+    ln->cursor = start + txt_len;
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t term_ln_text_swap(ldg_term_ln_t *ln, const char *text)
+static uint32_t term_ln_txt_swap(ldg_term_ln_t *ln, const char *txt)
 {
     uint32_t ret = 0;
 
-    ret = term_ln_span_swap(ln, TERM_LN_POS_FIRST, ln->len, text, term_ln_len_get(text, ln->cap));
+    ret = term_ln_span_swap(ln, TERM_LN_POS_FIRST, ln->len, txt, term_ln_len_get(txt, ln->cap));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ln->cursor = ln->len;
@@ -155,11 +155,11 @@ static void term_ln_modes_close(ldg_term_ln_t *ln)
     ln->search[0] = LDG_STR_TERM;
 }
 
-static uint8_t term_ln_prefix_is(const char *text, const char *prefix, uint32_t prefix_len)
+static uint8_t term_ln_prefix_is(const char *txt, const char *prefix, uint32_t prefix_len)
 {
     uint32_t idx = 0;
 
-    for (idx = 0; idx < prefix_len; idx++) { if (text[idx] == LDG_STR_TERM || text[idx] != prefix[idx]) { return LDG_TRUTH_FALSE; } }
+    for (idx = 0; idx < prefix_len; idx++) { if (txt[idx] == LDG_STR_TERM || txt[idx] != prefix[idx]) { return LDG_TRUTH_FALSE; } }
 
     return LDG_TRUTH_TRUE;
 }
@@ -175,7 +175,7 @@ static uint32_t term_ln_hist_get(const ldg_term_ln_t *ln, uint32_t idx, const ch
 
 static uint32_t term_ln_hist_cunt_get(const ldg_term_ln_t *ln, uint32_t *out)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint32_t cunt = 0;
     uint32_t ret = 0;
 
@@ -183,8 +183,8 @@ static uint32_t term_ln_hist_cunt_get(const ldg_term_ln_t *ln, uint32_t *out)
 
     while (cunt < UINT32_MAX)
     {
-        ret = term_ln_hist_get(ln, cunt, &text);
-        if (ret == LDG_ERR_BOUNDS || (ret == LDG_ERR_AOK && !text)) { break; }
+        ret = term_ln_hist_get(ln, cunt, &txt);
+        if (ret == LDG_ERR_BOUNDS || (ret == LDG_ERR_AOK && !txt)) { break; }
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -198,20 +198,20 @@ static uint32_t term_ln_hist_cunt_get(const ldg_term_ln_t *ln, uint32_t *out)
 
 static uint32_t term_ln_hist_match_get(const ldg_term_ln_t *ln, uint32_t idx, uint8_t *out_match)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint64_t at = 0;
     uint32_t ret = 0;
 
     *out_match = LDG_TRUTH_FALSE;
 
-    ret = term_ln_hist_get(ln, idx, &text);
+    ret = term_ln_hist_get(ln, idx, &txt);
     if (ret == LDG_ERR_BOUNDS) { return LDG_ERR_AOK; }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (!text) { return LDG_ERR_AOK; }
+    if (!txt) { return LDG_ERR_AOK; }
 
-    ret = ldg_str_substring_find(text, ln->search, ln->cap, &at);
+    ret = ldg_str_substring_find(txt, ln->search, ln->cap, &at);
     if (ret == LDG_ERR_NOT_FOUND) { return LDG_ERR_AOK; }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -255,7 +255,7 @@ static uint32_t term_ln_candidates_fill(ldg_term_ln_t *ln, uint32_t len)
 
     if (!ln->candidate_cb) { return LDG_ERR_AOK; }
 
-    ret = ln->candidate_cb(ln->candidate_user, ln->text, len, ln->candidate, ln->candidate_max, &ln->candidate_cunt, &at, &ln->candidate_more);
+    ret = ln->candidate_cb(ln->candidate_user, ln->txt, len, ln->candidate, ln->candidate_max, &ln->candidate_cunt, &at, &ln->candidate_more);
     if (ret != LDG_ERR_AOK)
     {
         ln->candidate_cunt = 0;
@@ -281,7 +281,7 @@ static uint32_t term_ln_verb_hint_set(ldg_term_ln_t *ln)
     uint32_t idx = 0;
     uint32_t ret = 0;
 
-    while (verb_len < ln->len && ln->text[verb_len] != LDG_ASCII_SPACE) { verb_len++; }
+    while (verb_len < ln->len && ln->txt[verb_len] != LDG_ASCII_SPACE) { verb_len++; }
 
     if (verb_len == 0 || verb_len == ln->len) { return LDG_ERR_AOK; }
 
@@ -290,7 +290,7 @@ static uint32_t term_ln_verb_hint_set(ldg_term_ln_t *ln)
 
     for (idx = 0; idx < ln->candidate_cunt; idx++)
     {
-        if (term_ln_candidate_len_get(ln->candidate[idx]) != verb_len || term_ln_prefix_is(ln->candidate[idx], ln->text, verb_len) != LDG_TRUTH_TRUE) { continue; }
+        if (term_ln_candidate_len_get(ln->candidate[idx]) != verb_len || term_ln_prefix_is(ln->candidate[idx], ln->txt, verb_len) != LDG_TRUTH_TRUE) { continue; }
 
         ret = term_ln_label_hint_set(ln, ln->candidate[idx]);
         break;
@@ -303,7 +303,7 @@ static uint32_t term_ln_verb_hint_set(ldg_term_ln_t *ln)
 
 static uint32_t term_ln_ghost_update(ldg_term_ln_t *ln)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint64_t hint_len = 0;
     uint32_t word_len = 0;
     uint32_t val_len = 0;
@@ -340,13 +340,13 @@ static uint32_t term_ln_ghost_update(ldg_term_ln_t *ln)
         return LDG_ERR_AOK;
     }
 
-    for (idx = 0; term_ln_hist_get(ln, idx, &text) == LDG_ERR_AOK && text; idx++)
+    for (idx = 0; term_ln_hist_get(ln, idx, &txt) == LDG_ERR_AOK && txt; idx++)
     {
-        if (term_ln_prefix_is(text, ln->text, ln->len) != LDG_TRUTH_TRUE || text[ln->len] == LDG_STR_TERM) { continue; }
+        if (term_ln_prefix_is(txt, ln->txt, ln->len) != LDG_TRUTH_TRUE || txt[ln->len] == LDG_STR_TERM) { continue; }
 
         ln->candidate_cunt = 0;
 
-        ret = ldg_str_rbrcpy(ln->ghost, text + ln->len, ln->cap);
+        ret = ldg_str_rbrcpy(ln->ghost, txt + ln->len, ln->cap);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         ln->ghost_len = term_ln_len_get(ln->ghost, ln->cap);
@@ -354,7 +354,7 @@ static uint32_t term_ln_ghost_update(ldg_term_ln_t *ln)
         return LDG_ERR_AOK;
     }
 
-    if (word_len > 0 && val_len > word_len && term_ln_prefix_is(ln->candidate[0], ln->text + ln->candidate_at, word_len) == LDG_TRUTH_TRUE)
+    if (word_len > 0 && val_len > word_len && term_ln_prefix_is(ln->candidate[0], ln->txt + ln->candidate_at, word_len) == LDG_TRUTH_TRUE)
     {
         ret = ldg_mem_cpy(ln->ghost, ln->candidate[0] + word_len, val_len - word_len);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -393,28 +393,28 @@ static uint32_t term_ln_ghost_take(ldg_term_ln_t *ln, uint8_t whole)
 
 static uint32_t term_ln_hist_step(ldg_term_ln_t *ln, uint8_t older)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     uint32_t ret = 0;
 
     if (older == LDG_TRUTH_TRUE)
     {
         if (ln->hist_sel == LDG_TERM_LN_SEL_NONE)
         {
-            if (term_ln_hist_get(ln, TERM_LN_HIST_NEWEST, &text) != LDG_ERR_AOK || !text) { return LDG_ERR_AOK; }
+            if (term_ln_hist_get(ln, TERM_LN_HIST_NEWEST, &txt) != LDG_ERR_AOK || !txt) { return LDG_ERR_AOK; }
 
-            ret = ldg_mem_cpy(ln->draft, ln->text, (uint64_t)ln->len + LDG_STR_TERM_SIZE);
+            ret = ldg_mem_cpy(ln->draft, ln->txt, (uint64_t)ln->len + LDG_STR_TERM_SIZE);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
             ln->hist_sel = TERM_LN_HIST_NEWEST;
 
-            return term_ln_text_swap(ln, text);
+            return term_ln_txt_swap(ln, txt);
         }
 
-        if (term_ln_hist_get(ln, ln->hist_sel + TERM_LN_RING_STEP, &text) != LDG_ERR_AOK || !text) { return LDG_ERR_AOK; }
+        if (term_ln_hist_get(ln, ln->hist_sel + TERM_LN_RING_STEP, &txt) != LDG_ERR_AOK || !txt) { return LDG_ERR_AOK; }
 
         ln->hist_sel++;
 
-        return term_ln_text_swap(ln, text);
+        return term_ln_txt_swap(ln, txt);
     }
 
     if (ln->hist_sel == LDG_TERM_LN_SEL_NONE) { return LDG_ERR_AOK; }
@@ -423,15 +423,15 @@ static uint32_t term_ln_hist_step(ldg_term_ln_t *ln, uint8_t older)
     {
         ln->hist_sel = LDG_TERM_LN_SEL_NONE;
 
-        return term_ln_text_swap(ln, ln->draft);
+        return term_ln_txt_swap(ln, ln->draft);
     }
 
     ln->hist_sel--;
 
-    ret = term_ln_hist_get(ln, ln->hist_sel, &text);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK || !text)) { return LDG_ERR_BOUNDS; }
+    ret = term_ln_hist_get(ln, ln->hist_sel, &txt);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK || !txt)) { return LDG_ERR_BOUNDS; }
 
-    return term_ln_text_swap(ln, text);
+    return term_ln_txt_swap(ln, txt);
 }
 
 static uint32_t term_ln_search_run(ldg_term_ln_t *ln, uint32_t start)
@@ -531,7 +531,7 @@ static uint32_t term_ln_submit(ldg_term_ln_t *ln)
         ret = term_ln_hist_get(ln, ln->search_sel, &match);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK || !match)) { return LDG_ERR_BOUNDS; }
 
-        ret = term_ln_text_swap(ln, match);
+        ret = term_ln_txt_swap(ln, match);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -544,20 +544,20 @@ static uint32_t term_ln_submit(ldg_term_ln_t *ln)
 
     term_ln_modes_close(ln);
 
-    while (ln->len > 0 && (ln->text[ln->len - TERM_LN_PREV_OFF] == LDG_ASCII_SPACE || ln->text[ln->len - TERM_LN_PREV_OFF] == LDG_ASCII_CR || ln->text[ln->len - TERM_LN_PREV_OFF] == LDG_ASCII_LF)) { ln->len--; }
+    while (ln->len > 0 && (ln->txt[ln->len - TERM_LN_PREV_OFF] == LDG_ASCII_SPACE || ln->txt[ln->len - TERM_LN_PREV_OFF] == LDG_ASCII_CR || ln->txt[ln->len - TERM_LN_PREV_OFF] == LDG_ASCII_LF)) { ln->len--; }
 
-    ln->text[ln->len] = LDG_STR_TERM;
+    ln->txt[ln->len] = LDG_STR_TERM;
     ln->cursor = ln->len;
 
     if (ln->len == 0) { return LDG_ERR_AOK; }
 
-    ret = ldg_mem_cpy(ln->taken, ln->text, (uint64_t)ln->len + LDG_STR_TERM_SIZE);
+    ret = ldg_mem_cpy(ln->taken, ln->txt, (uint64_t)ln->len + LDG_STR_TERM_SIZE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ln->rdy = LDG_TRUTH_TRUE;
     ln->finish_due = LDG_TRUTH_TRUE;
     ln->hist_sel = LDG_TERM_LN_SEL_NONE;
-    ln->text[0] = LDG_STR_TERM;
+    ln->txt[0] = LDG_STR_TERM;
     ln->len = 0;
     ln->cursor = 0;
 
@@ -583,7 +583,7 @@ static uint32_t term_ln_candidate_common_get(const ldg_term_ln_t *ln)
 
 static uint8_t term_ln_gap_wanted_is(const ldg_term_ln_t *ln)
 {
-    const char *word = ln->text + ln->candidate_at;
+    const char *word = ln->txt + ln->candidate_at;
     uint32_t word_len = ln->len - ln->candidate_at;
     char last = 0;
 
@@ -593,7 +593,7 @@ static uint8_t term_ln_gap_wanted_is(const ldg_term_ln_t *ln)
 
     if (word_len > TERM_LN_ADDR_LEAD_AT && word[0] == TERM_LN_ADDR_LEAD_FIRST && word[TERM_LN_ADDR_LEAD_AT] == TERM_LN_ADDR_LEAD_LAST) { return LDG_TRUTH_FALSE; }
 
-    last = ln->text[ln->len - TERM_LN_PREV_OFF];
+    last = ln->txt[ln->len - TERM_LN_PREV_OFF];
 
     if (last == TERM_LN_PATH_SEP || last == TERM_LN_PATH_SEP_ALT || last == TERM_LN_MEMBER_SEP || last == TERM_LN_ASSIGN) { return LDG_TRUTH_FALSE; }
 
@@ -688,12 +688,12 @@ static uint32_t term_ln_erase(ldg_term_ln_t *ln, uint8_t fwd)
     {
         if (ln->cursor >= ln->len) { return LDG_ERR_AOK; }
 
-        return term_ln_span_swap(ln, ln->cursor, ln->cursor + TERM_LN_PREV_OFF, ln->text, TERM_LN_OFF_NONE);
+        return term_ln_span_swap(ln, ln->cursor, ln->cursor + TERM_LN_PREV_OFF, ln->txt, TERM_LN_OFF_NONE);
     }
 
     if (ln->cursor == 0) { return LDG_ERR_AOK; }
 
-    return term_ln_span_swap(ln, ln->cursor - TERM_LN_PREV_OFF, ln->cursor, ln->text, TERM_LN_OFF_NONE);
+    return term_ln_span_swap(ln, ln->cursor - TERM_LN_PREV_OFF, ln->cursor, ln->txt, TERM_LN_OFF_NONE);
 }
 
 static uint32_t term_ln_ctrl_key(ldg_term_ln_t *ln, uint32_t codepoint, uint8_t shift, uint8_t *out_consumed)
@@ -731,7 +731,7 @@ static uint32_t term_ln_ctrl_key(ldg_term_ln_t *ln, uint32_t codepoint, uint8_t 
         term_ln_modes_close(ln);
         ln->hist_sel = LDG_TERM_LN_SEL_NONE;
 
-        return term_ln_span_swap(ln, TERM_LN_POS_FIRST, ln->len, ln->text, TERM_LN_OFF_NONE);
+        return term_ln_span_swap(ln, TERM_LN_POS_FIRST, ln->len, ln->txt, TERM_LN_OFF_NONE);
     }
 
     if (ln->search_on == LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
@@ -750,21 +750,21 @@ static uint32_t term_ln_ctrl_key(ldg_term_ln_t *ln, uint32_t codepoint, uint8_t 
     {
         term_ln_modes_close(ln);
 
-        return term_ln_span_swap(ln, TERM_LN_POS_FIRST, ln->cursor, ln->text, TERM_LN_OFF_NONE);
+        return term_ln_span_swap(ln, TERM_LN_POS_FIRST, ln->cursor, ln->txt, TERM_LN_OFF_NONE);
     }
 
     if (codepoint == TERM_LN_KEY_DROP_TAIL)
     {
         term_ln_modes_close(ln);
 
-        return term_ln_span_swap(ln, ln->cursor, ln->len, ln->text, TERM_LN_OFF_NONE);
+        return term_ln_span_swap(ln, ln->cursor, ln->len, ln->txt, TERM_LN_OFF_NONE);
     }
 
     if (codepoint == TERM_LN_KEY_WORD_DROP)
     {
         term_ln_modes_close(ln);
 
-        return term_ln_span_swap(ln, term_ln_word_start_get(ln, ln->cursor), ln->cursor, ln->text, TERM_LN_OFF_NONE);
+        return term_ln_span_swap(ln, term_ln_word_start_get(ln, ln->cursor), ln->cursor, ln->txt, TERM_LN_OFF_NONE);
     }
 
     *out_consumed = LDG_TRUTH_FALSE;
@@ -863,9 +863,9 @@ uint32_t ldg_term_ln_key_put(ldg_term_ln_t *ln, const ldg_term_key_event_t *even
     {
         *out_consumed = LDG_TRUTH_TRUE;
 
-        if (event->text_cunt == 0) { ret = term_ln_ch_put(ln, ((event->mods & LDG_TERM_MOD_SHIFT) != 0 && event->shifted != 0) ? event->shifted : event->codepoint); }
+        if (event->txt_cunt == 0) { ret = term_ln_ch_put(ln, ((event->mods & LDG_TERM_MOD_SHIFT) != 0 && event->shifted != 0) ? event->shifted : event->codepoint); }
 
-        for (idx = 0; idx < event->text_cunt && idx < LDG_TERM_KEY_TEXT_MAX && ret == LDG_ERR_AOK; idx++) { ret = term_ln_ch_put(ln, event->text[idx]); }
+        for (idx = 0; idx < event->txt_cunt && idx < LDG_TERM_KEY_TXT_MAX && ret == LDG_ERR_AOK; idx++) { ret = term_ln_ch_put(ln, event->txt[idx]); }
     }
 
     if (ret != LDG_ERR_AOK) { return ret; }
@@ -895,7 +895,7 @@ uint32_t ldg_term_ln_pool_size_get(const ldg_term_ln_conf_t *conf, uint64_t *out
 
     total = (uint64_t)sizeof(ldg_term_ln_t);
     total += (uint64_t)TERM_LN_POOL_ALLOC_CUNT * (uint64_t)LDG_MEM_POOL_VAR_ALIGN;
-    total += (uint64_t)conf->ln_cap * (uint64_t)TERM_LN_TEXT_BUFF_CUNT;
+    total += (uint64_t)conf->ln_cap * (uint64_t)TERM_LN_TXT_BUFF_CUNT;
     total += (uint64_t)conf->candidate_max * (uint64_t)LDG_TERM_LN_CANDIDATE_CAP;
 
     *out = total;
@@ -932,7 +932,7 @@ uint32_t ldg_term_ln_create(ldg_mem_pool_t *pool, const ldg_term_ln_conf_t *conf
 
     cap = (uint64_t)conf->ln_cap;
 
-    ret = term_ln_buff_take(pool, cap, (void **)&ln->text);
+    ret = term_ln_buff_take(pool, cap, (void **)&ln->txt);
     if (ret == LDG_ERR_AOK) { ret = term_ln_buff_take(pool, cap, (void **)&ln->ghost); }
 
     if (ret == LDG_ERR_AOK) { ret = term_ln_buff_take(pool, cap, (void **)&ln->draft); }
@@ -971,7 +971,7 @@ uint32_t ldg_term_ln_rst(ldg_term_ln_t *ln)
     if (LDG_UNLIKELY(!ln)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     term_ln_modes_close(ln);
-    ln->text[0] = LDG_STR_TERM;
+    ln->txt[0] = LDG_STR_TERM;
     ln->ghost[0] = LDG_STR_TERM;
     ln->hint[0] = LDG_STR_TERM;
     ln->len = 0;
@@ -986,28 +986,28 @@ uint32_t ldg_term_ln_rst(ldg_term_ln_t *ln)
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_term_ln_text_get(const ldg_term_ln_t *ln, const char **out, uint32_t *out_len)
+uint32_t ldg_term_ln_txt_get(const ldg_term_ln_t *ln, const char **out, uint32_t *out_len)
 {
     if (LDG_UNLIKELY(!ln || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    *out = ln->text;
+    *out = ln->txt;
     *out_len = ln->len;
 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_term_ln_text_set(ldg_term_ln_t *ln, const char *text)
+uint32_t ldg_term_ln_txt_set(ldg_term_ln_t *ln, const char *txt)
 {
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!ln || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!ln || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(term_ln_len_get(text, ln->cap) >= ln->cap)) { return LDG_ERR_OVERFLOW; }
+    if (LDG_UNLIKELY(term_ln_len_get(txt, ln->cap) >= ln->cap)) { return LDG_ERR_OVERFLOW; }
 
     term_ln_modes_close(ln);
     ln->hist_sel = LDG_TERM_LN_SEL_NONE;
 
-    ret = term_ln_text_swap(ln, text);
+    ret = term_ln_txt_swap(ln, txt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     return term_ln_ghost_update(ln);
@@ -1064,12 +1064,12 @@ uint32_t ldg_term_ln_view_get(const ldg_term_ln_t *ln, ldg_term_ln_view_t *out)
     if (LDG_UNLIKELY(!ln || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     out->prompt = ln->prompt;
-    out->text = ln->text;
+    out->txt = ln->txt;
     out->ghost = ln->ghost;
     out->hint = ln->hint;
     out->candidate = (const char (*)[LDG_TERM_LN_CANDIDATE_CAP]) ln->candidate;
     out->prompt_len = term_ln_len_get(ln->prompt, LDG_TERM_LN_PROMPT_CAP);
-    out->text_len = ln->len;
+    out->txt_len = ln->len;
     out->ghost_len = ln->ghost_len;
     out->hint_len = term_ln_len_get(ln->hint, LDG_TERM_LN_HINT_CAP);
     out->cursor = ln->cursor;
@@ -1081,37 +1081,37 @@ uint32_t ldg_term_ln_view_get(const ldg_term_ln_t *ln, ldg_term_ln_view_t *out)
 
     if (ln->search_on == LDG_TRUTH_TRUE)
     {
-        out->text = ln->search;
-        out->text_len = ln->search_len;
+        out->txt = ln->search;
+        out->txt_len = ln->search_len;
         out->cursor = ln->search_len;
     }
 
     return LDG_ERR_AOK;
 }
 
-static uint32_t term_ln_pad(ldg_term_render_t *render, uint32_t col, uint32_t row, uint32_t cunt, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
+static uint32_t term_ln_pudding(ldg_term_render_t *render, uint32_t col, uint32_t row, uint32_t cunt, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
 {
     uint32_t idx = 0;
     uint32_t ret = LDG_ERR_AOK;
     char blank = LDG_ASCII_SPACE;
 
-    for (idx = 0; idx < cunt && ret == LDG_ERR_AOK; idx++) { ret = ldg_term_render_text_draw(render, col + idx, row, &blank, sizeof(char), fg, bg); }
+    for (idx = 0; idx < cunt && ret == LDG_ERR_AOK; idx++) { ret = ldg_term_render_txt_draw(render, col + idx, row, &blank, sizeof(char), fg, bg); }
 
     return ret;
 }
 
-static uint32_t term_ln_span_draw(ldg_term_render_t *render, uint32_t col, uint32_t row, uint32_t col_cunt, const char *text, uint32_t len, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
+static uint32_t term_ln_span_draw(ldg_term_render_t *render, uint32_t col, uint32_t row, uint32_t col_cunt, const char *txt, uint32_t len, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
 {
     uint32_t shown = (len < col_cunt) ? len : col_cunt;
     uint32_t ret = 0;
 
     if (shown > 0)
     {
-        ret = ldg_term_render_text_draw(render, col, row, text, shown, fg, bg);
+        ret = ldg_term_render_txt_draw(render, col, row, txt, shown, fg, bg);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    return term_ln_pad(render, col + shown, row, col_cunt - shown, fg, bg);
+    return term_ln_pudding(render, col + shown, row, col_cunt - shown, fg, bg);
 }
 
 static uint32_t term_ln_candidates_draw(const ldg_term_ln_view_t *view, ldg_term_render_t *render, uint32_t col, uint32_t row, uint32_t col_cunt, uint32_t row_cunt, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *ghost_fg, const ldg_term_render_color_t *bg)
@@ -1140,7 +1140,7 @@ static uint32_t term_ln_candidates_draw(const ldg_term_ln_view_t *view, ldg_term
 
     if (view->candidate_sel != LDG_TERM_LN_SEL_NONE && view->candidate_sel / per_row >= row_cunt) { row_first = view->candidate_sel / per_row - row_cunt + TERM_LN_ROW_CUNT_LN; }
 
-    for (idx = 0; idx < row_cunt && ret == LDG_ERR_AOK; idx++) { ret = term_ln_pad(render, col, row + idx, col_cunt, fg, bg); }
+    for (idx = 0; idx < row_cunt && ret == LDG_ERR_AOK; idx++) { ret = term_ln_pudding(render, col, row + idx, col_cunt, fg, bg); }
 
     for (idx = row_first * per_row; idx < view->candidate_cunt && ret == LDG_ERR_AOK; idx++)
     {
@@ -1157,9 +1157,9 @@ static uint32_t term_ln_candidates_draw(const ldg_term_ln_view_t *view, ldg_term
 
         sel = (idx == view->candidate_sel) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
-        if (val_len > 0) { ret = ldg_term_render_text_draw(render, col + grid_col * width, row + grid_row, view->candidate[idx], val_len, sel ? bg : fg, sel ? fg : bg); }
+        if (val_len > 0) { ret = ldg_term_render_txt_draw(render, col + grid_col * width, row + grid_row, view->candidate[idx], val_len, sel ? bg : fg, sel ? fg : bg); }
 
-        if (ret == LDG_ERR_AOK && val_len + TERM_LN_CURSOR_WIDTH < len) { ret = ldg_term_render_text_draw(render, col + grid_col * width + val_len + TERM_LN_CURSOR_WIDTH, row + grid_row, view->candidate[idx] + val_len + TERM_LN_CURSOR_WIDTH, len - val_len - TERM_LN_CURSOR_WIDTH, ghost_fg, bg); }
+        if (ret == LDG_ERR_AOK && val_len + TERM_LN_CURSOR_WIDTH < len) { ret = ldg_term_render_txt_draw(render, col + grid_col * width + val_len + TERM_LN_CURSOR_WIDTH, row + grid_row, view->candidate[idx] + val_len + TERM_LN_CURSOR_WIDTH, len - val_len - TERM_LN_CURSOR_WIDTH, ghost_fg, bg); }
     }
 
     return ret;
@@ -1169,11 +1169,11 @@ uint32_t ldg_term_ln_draw(const ldg_term_ln_t *ln, ldg_term_render_t *render, ui
 {
     ldg_term_ln_view_t view = LDG_STRUCT_ZERO_INIT;
     uint32_t above = 0;
-    uint32_t text_cols = 0;
+    uint32_t txt_cols = 0;
     uint32_t off = 0;
     uint32_t shown = 0;
     uint32_t ghost_shown = 0;
-    uint32_t text_col = 0;
+    uint32_t txt_col = 0;
     uint32_t ln_row = 0;
     uint32_t ret = 0;
     char cursor_ch = LDG_ASCII_SPACE;
@@ -1196,28 +1196,28 @@ uint32_t ldg_term_ln_draw(const ldg_term_ln_t *ln, ldg_term_render_t *render, ui
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    text_cols = col_cunt - view.prompt_len;
-    off = (view.cursor >= text_cols) ? view.cursor - text_cols + TERM_LN_CURSOR_WIDTH : TERM_LN_OFF_NONE;
-    shown = (view.text_len - off < text_cols) ? view.text_len - off : text_cols;
-    ghost_shown = (view.ghost_len < text_cols - shown) ? view.ghost_len : text_cols - shown;
-    text_col = col + view.prompt_len;
+    txt_cols = col_cunt - view.prompt_len;
+    off = (view.cursor >= txt_cols) ? view.cursor - txt_cols + TERM_LN_CURSOR_WIDTH : TERM_LN_OFF_NONE;
+    shown = (view.txt_len - off < txt_cols) ? view.txt_len - off : txt_cols;
+    ghost_shown = (view.ghost_len < txt_cols - shown) ? view.ghost_len : txt_cols - shown;
+    txt_col = col + view.prompt_len;
 
-    ret = ldg_term_render_text_draw(render, col, ln_row, view.prompt, view.prompt_len, fg, bg);
-    if (ret == LDG_ERR_AOK) { ret = term_ln_span_draw(render, text_col, ln_row, shown, view.text + off, shown, fg, bg); }
+    ret = ldg_term_render_txt_draw(render, col, ln_row, view.prompt, view.prompt_len, fg, bg);
+    if (ret == LDG_ERR_AOK) { ret = term_ln_span_draw(render, txt_col, ln_row, shown, view.txt + off, shown, fg, bg); }
 
-    if (ret == LDG_ERR_AOK) { ret = term_ln_span_draw(render, text_col + shown, ln_row, text_cols - shown, view.ghost, ghost_shown, ghost_fg, bg); }
+    if (ret == LDG_ERR_AOK) { ret = term_ln_span_draw(render, txt_col + shown, ln_row, txt_cols - shown, view.ghost, ghost_shown, ghost_fg, bg); }
 
-    if (ret == LDG_ERR_AOK && view.hint_len > 0 && shown + ghost_shown + TERM_LN_HINT_GAP + TERM_LN_CURSOR_WIDTH + view.hint_len <= text_cols) { ret = ldg_term_render_text_draw(render, col + col_cunt - view.hint_len, ln_row, view.hint, view.hint_len, ghost_fg, bg); }
+    if (ret == LDG_ERR_AOK && view.hint_len > 0 && shown + ghost_shown + TERM_LN_HINT_GAP + TERM_LN_CURSOR_WIDTH + view.hint_len <= txt_cols) { ret = ldg_term_render_txt_draw(render, col + col_cunt - view.hint_len, ln_row, view.hint, view.hint_len, ghost_fg, bg); }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (view.cursor < view.text_len) { cursor_ch = view.text[view.cursor]; }
+    if (view.cursor < view.txt_len) { cursor_ch = view.txt[view.cursor]; }
     else if (view.ghost_len > 0) { cursor_ch = view.ghost[0]; }
 
-    return ldg_term_render_text_draw(render, text_col + view.cursor - off, ln_row, &cursor_ch, sizeof(char), bg, fg);
+    return ldg_term_render_txt_draw(render, txt_col + view.cursor - off, ln_row, &cursor_ch, sizeof(char), bg, fg);
 }
 
-static uint32_t term_ln_sink_put(term_ln_sink_t *sink, const char *text, uint64_t len)
+static uint32_t term_ln_sink_put(term_ln_sink_t *sink, const char *txt, uint64_t len)
 {
     uint32_t ret = 0;
 
@@ -1225,7 +1225,7 @@ static uint32_t term_ln_sink_put(term_ln_sink_t *sink, const char *text, uint64_
 
     if (LDG_UNLIKELY(sink->len + len > sink->cap)) { return LDG_ERR_OVERFLOW; }
 
-    ret = ldg_mem_cpy(sink->out + sink->len, text, len);
+    ret = ldg_mem_cpy(sink->out + sink->len, txt, len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     sink->len += len;
@@ -1346,7 +1346,7 @@ uint32_t ldg_term_ln_encode(ldg_term_ln_t *ln, uint32_t col_cunt, ldg_byte_t *ou
     }
 
     ret = term_ln_sink_put(&sink, view.prompt, view.prompt_len);
-    if (ret == LDG_ERR_AOK) { ret = term_ln_sink_put(&sink, view.text, view.text_len); }
+    if (ret == LDG_ERR_AOK) { ret = term_ln_sink_put(&sink, view.txt, view.txt_len); }
 
     if (ret == LDG_ERR_AOK && view.ghost_len > 0) { ret = term_ln_sink_put(&sink, TERM_LN_GHOST_ON, sizeof(TERM_LN_GHOST_ON) - LDG_STR_TERM_SIZE); }
 
@@ -1354,7 +1354,7 @@ uint32_t ldg_term_ln_encode(ldg_term_ln_t *ln, uint32_t col_cunt, ldg_byte_t *ou
 
     if (ret == LDG_ERR_AOK && view.ghost_len > 0) { ret = term_ln_sink_put(&sink, TERM_LN_GHOST_OFF, sizeof(TERM_LN_GHOST_OFF) - LDG_STR_TERM_SIZE); }
 
-    total = view.prompt_len + view.text_len + view.ghost_len;
+    total = view.prompt_len + view.txt_len + view.ghost_len;
 
     if (ret == LDG_ERR_AOK && total % col_cunt == 0) { ret = term_ln_sink_put(&sink, TERM_LN_WRAP_SETTLE, sizeof(TERM_LN_WRAP_SETTLE) - LDG_STR_TERM_SIZE); }
 

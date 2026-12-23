@@ -9,13 +9,14 @@
 %define ARG_MAX 8
 %define INT_REG_CUNT 6
 %define LOCAL_SIZE 112
+%define LOCAL_QWORD_CUNT 14
 %define LOCAL_FP 48
 %define SPILL_SIZE 16
 %define SAVED_SIZE 32
 
 section .text
 
-global ldg_call_frame_run
+global ldg_call_frame_run:function (ldg_call_frame_run.end - ldg_call_frame_run)
 ldg_call_frame_run:
     push rbp
     mov rbp, rsp
@@ -31,12 +32,23 @@ ldg_call_frame_run:
     mov r12d, [rbx + FRAME_ARG_CUNT]
     cmp r12d, ARG_MAX
     ja .invalid
+    mov r11d, [rbx + FRAME_FP_MASK]
+    mov eax, r11d
+    mov ecx, r12d
+    shr eax, cl
+    test eax, eax
+    jnz .invalid
     sub rsp, LOCAL_SIZE
+    xor eax, eax
+    mov ecx, LOCAL_QWORD_CUNT
+.zero:
+    mov [rsp + rcx * 8 - 8], rax
+    dec ecx
+    jnz .zero
     xor ecx, ecx
     xor r8d, r8d
     xor r9d, r9d
     xor r10d, r10d
-    mov r11d, [rbx + FRAME_FP_MASK]
 .classify:
     cmp ecx, r12d
     jae .classified
@@ -105,3 +117,4 @@ ldg_call_frame_run:
 .invalid:
     mov eax, LDG_ERR_FUNC_ARG_INVALID
     jmp .done
+.end:

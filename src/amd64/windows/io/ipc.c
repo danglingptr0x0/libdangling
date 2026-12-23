@@ -26,6 +26,7 @@ typedef struct ldg_io_ipc_user
 {
     TOKEN_USER tok;
     uint8_t sid_room[SECURITY_MAX_SID_SIZE];
+    uint8_t pudding[4];
 } ldg_io_ipc_user_t;
 
 typedef struct ldg_io_ipc_acl
@@ -88,7 +89,7 @@ static uint32_t io_ipc_privileged_ace_add(ACL *acl, WELL_KNOWN_SID_TYPE kind)
     return LDG_ERR_AOK;
 }
 
-static uint32_t io_ipc_instance_create(const char *path, uint8_t first, HANDLE *out)
+static uint32_t io_ipc_inst_create(const char *path, uint8_t first, HANDLE *out)
 {
     ldg_io_ipc_user_t user = LDG_STRUCT_ZERO_INIT;
     ldg_io_ipc_acl_t acl = LDG_STRUCT_ZERO_INIT;
@@ -192,7 +193,7 @@ uint32_t ldg_io_ipc_listen(const char *name, ldg_io_ipc_t *out)
     ret = io_ipc_path_build(name, path);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = io_ipc_instance_create(path, LDG_TRUTH_TRUE, &pipe);
+    ret = io_ipc_inst_create(path, LDG_TRUTH_TRUE, &pipe);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     out->handle = (uint64_t)(uintptr_t)pipe;
@@ -245,7 +246,7 @@ uint32_t ldg_io_ipc_accept(ldg_io_ipc_t *listener, ldg_io_ipc_t *out)
     ret = io_ipc_path_build(listener->name, path);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = io_ipc_instance_create(path, LDG_TRUTH_FALSE, &next);
+    ret = io_ipc_inst_create(path, LDG_TRUTH_FALSE, &next);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     listener->handle = (uint64_t)(uintptr_t)next;
@@ -586,7 +587,7 @@ uint32_t ldg_io_ipc_list(const char *prefix, ldg_io_ipc_name_t *out, uint64_t ca
 
         if (prefix_len > 0 && (ldg_mem_cmp(entry.cFileName, prefix, prefix_len, &order) != LDG_ERR_AOK || order != LDG_MEM_ORD_EQ)) { continue; }
 
-        if (ldg_str_rbrcpy(out[*out_cunt].text, entry.cFileName + prefix_len, LDG_IO_IPC_NAME_MAX) != LDG_ERR_AOK) { continue; }
+        if (ldg_str_rbrcpy(out[*out_cunt].txt, entry.cFileName + prefix_len, LDG_IO_IPC_NAME_MAX) != LDG_ERR_AOK) { continue; }
 
         (*out_cunt)++;
     }

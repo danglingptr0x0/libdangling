@@ -165,7 +165,7 @@ uint32_t ldg_math_merkle_path_get(const uint8_t *node, uint64_t leaf_cunt, uint6
     uint32_t ret = LDG_ERR_AOK;
     uint32_t depth = 0;
     uint64_t pos = 0;
-    uint64_t level = 0;
+    uint64_t lvl = 0;
 
     if (LDG_UNLIKELY(!node || !out_path)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -181,9 +181,9 @@ uint32_t ldg_math_merkle_path_get(const uint8_t *node, uint64_t leaf_cunt, uint6
 
     while (pos > LDG_MATH_MERKLE_ROOT_IDX)
     {
-        merkle_node_cpy(out_path + (level * LDG_MATH_MERKLE_NODE_SIZE), node + ((pos ^ LDG_MATH_MERKLE_SIDE_MASK) * LDG_MATH_MERKLE_NODE_SIZE));
+        merkle_node_cpy(out_path + (lvl * LDG_MATH_MERKLE_NODE_SIZE), node + ((pos ^ LDG_MATH_MERKLE_SIDE_MASK) * LDG_MATH_MERKLE_NODE_SIZE));
         pos /= LDG_MATH_MERKLE_PAIR_STEP;
-        level++;
+        lvl++;
     }
 
     return LDG_ERR_AOK;
@@ -196,7 +196,7 @@ uint32_t ldg_math_merkle_path_ck(const uint8_t *root, const ldg_math_field_elem_
     uint32_t ret = LDG_ERR_AOK;
     uint32_t depth = 0;
     uint64_t pos = 0;
-    uint64_t level = 0;
+    uint64_t lvl = 0;
     uint64_t idx = 0;
 
     if (LDG_UNLIKELY(!root || !leaf || !path)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -217,10 +217,10 @@ uint32_t ldg_math_merkle_path_ck(const uint8_t *root, const ldg_math_field_elem_
 
     pos = leaf_cunt + leaf_idx;
 
-    for (level = 0; level < depth; level++)
+    for (lvl = 0; lvl < depth; lvl++)
     {
-        if ((pos & LDG_MATH_MERKLE_SIDE_MASK) == 0) { ret = merkle_pair_hash(curr, path + (level * LDG_MATH_MERKLE_NODE_SIZE), next); }
-        else { ret = merkle_pair_hash(path + (level * LDG_MATH_MERKLE_NODE_SIZE), curr, next); }
+        if ((pos & LDG_MATH_MERKLE_SIDE_MASK) == 0) { ret = merkle_pair_hash(curr, path + (lvl * LDG_MATH_MERKLE_NODE_SIZE), next); }
+        else { ret = merkle_pair_hash(path + (lvl * LDG_MATH_MERKLE_NODE_SIZE), curr, next); }
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 

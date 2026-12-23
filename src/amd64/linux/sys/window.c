@@ -32,13 +32,13 @@
 #define LDG_SYS_WINDOW_PROPAGATE_NONE 0
 #define LDG_SYS_WINDOW_EVENT_CODE_MASK 0x7F
 #define LDG_SYS_WINDOW_DEPTH 24
-#define LDG_SYS_WINDOW_PIXEL_BYTES 4
+#define LDG_SYS_WINDOW_PXL_BYTES 4
 #define LDG_SYS_WINDOW_PROP_FMT_BYTE 8
 #define LDG_SYS_WINDOW_PROP_FMT_DWORD 32
 #define LDG_SYS_WINDOW_PROTOCOL_CUNT 1
 #define LDG_SYS_WINDOW_COORD_ORIG 0
 #define LDG_SYS_WINDOW_BORDER_NONE 0
-#define LDG_SYS_WINDOW_PAD_NONE 0
+#define LDG_SYS_WINDOW_PUDDING_NONE 0
 #define LDG_SYS_WINDOW_RECTANGLE_CUNT 1
 #define LDG_SYS_WINDOW_WINDOW_VAL_CUNT 2
 #define LDG_SYS_WINDOW_WINDOW_VAL_GRAVITY_IDX 0
@@ -50,7 +50,7 @@
 #define LDG_SYS_WINDOW_COLOR_BG_IDX 1
 #define LDG_SYS_WINDOW_WAIT_FD_CUNT 1
 #define LDG_SYS_WINDOW_WAIT_FOREVER (-1)
-#define LDG_SYS_WINDOW_TEXT_CHUNK_MAX 255
+#define LDG_SYS_WINDOW_TXT_CHUNK_MAX 255
 #define LDG_SYS_WINDOW_CHAR_INVALID '?'
 #define LDG_SYS_WINDOW_WHEEL_BTN_MIN 4
 #define LDG_SYS_WINDOW_WHEEL_BTN_MAX 7
@@ -65,40 +65,40 @@
 
 typedef struct sys_window_xcb
 {
-    __typeof__(xcb_connect) * connect;
-    __typeof__(xcb_disconnect) * disconnect;
-    __typeof__(xcb_connection_has_error) * conn_has_err;
-    __typeof__(xcb_get_setup) * get_setup;
-    __typeof__(xcb_setup_roots_iterator) * setup_roots_iterator;
-    __typeof__(xcb_generate_id) * generate_id;
-    __typeof__(xcb_flush) * flush;
-    __typeof__(xcb_get_file_descriptor) * get_file_desc;
-    __typeof__(xcb_poll_for_event) * poll_for_event;
-    __typeof__(xcb_get_maximum_request_length) * get_max_req_len;
-    __typeof__(xcb_request_check) * req_ck;
-    __typeof__(xcb_create_window) * create_window;
-    __typeof__(xcb_destroy_window) * destroy_window;
-    __typeof__(xcb_map_window) * map_window;
-    __typeof__(xcb_change_property) * change_property;
-    __typeof__(xcb_intern_atom) * intern_atom;
-    __typeof__(xcb_intern_atom_reply) * intern_atom_reply;
-    __typeof__(xcb_send_event) * send_event;
-    __typeof__(xcb_create_gc) * create_gc;
-    __typeof__(xcb_change_gc) * change_gc;
-    __typeof__(xcb_free_gc) * free_gc;
-    __typeof__(xcb_open_font_checked) * open_font_ck;
-    __typeof__(xcb_close_font) * close_font;
-    __typeof__(xcb_query_font) * query_font;
-    __typeof__(xcb_query_font_reply) * query_font_reply;
-    __typeof__(xcb_image_text_8) * img_text_8;
-    __typeof__(xcb_poly_fill_rectangle) * poly_fill_rectangle;
-    __typeof__(xcb_put_image) * put_img;
-    __typeof__(xcb_create_pixmap) * create_pixmap;
-    __typeof__(xcb_free_pixmap) * free_pixmap;
-    __typeof__(xcb_copy_area) * copy_area;
-    __typeof__(xcb_get_font_path) * get_font_path;
-    __typeof__(xcb_get_font_path_reply) * get_font_path_reply;
-    __typeof__(xcb_set_font_path_checked) * set_font_path_ck;
+    xcb_connection_t *(*connect)(const char *, int32_t *);
+    void (*disconnect)(xcb_connection_t *);
+    int32_t (*conn_fault_has)(xcb_connection_t *);
+    const struct xcb_setup_t *(*get_setup)(xcb_connection_t *);
+    xcb_screen_iterator_t (*setup_roots_iterator)(const xcb_setup_t *);
+    uint32_t (*generate_id)(xcb_connection_t *);
+    int32_t (*flush)(xcb_connection_t *);
+    int32_t (*get_file_desc)(xcb_connection_t *);
+    xcb_generic_event_t *(*poll_for_event)(xcb_connection_t *);
+    uint32_t (*get_max_req_len)(xcb_connection_t *);
+    xcb_generic_error_t *(*req_ck)(xcb_connection_t *, xcb_void_cookie_t);
+    xcb_void_cookie_t (*create_window)(xcb_connection_t *, uint8_t, xcb_window_t, xcb_window_t, int16_t, int16_t, uint16_t, uint16_t, uint16_t, uint16_t, xcb_visualid_t, uint32_t, const void *);
+    xcb_void_cookie_t (*destroy_window)(xcb_connection_t *, xcb_window_t);
+    xcb_void_cookie_t (*map_window)(xcb_connection_t *, xcb_window_t);
+    xcb_void_cookie_t (*change_property)(xcb_connection_t *, uint8_t, xcb_window_t, xcb_atom_t, xcb_atom_t, uint8_t, uint32_t, const void *);
+    xcb_intern_atom_cookie_t (*intern_atom)(xcb_connection_t *, uint8_t, uint16_t, const char *);
+    xcb_intern_atom_reply_t *(*intern_atom_reply)(xcb_connection_t *, xcb_intern_atom_cookie_t, xcb_generic_error_t **);
+    xcb_void_cookie_t (*send_event)(xcb_connection_t *, uint8_t, xcb_window_t, uint32_t, const char *);
+    xcb_void_cookie_t (*create_gc)(xcb_connection_t *, xcb_gcontext_t, xcb_drawable_t, uint32_t, const void *);
+    xcb_void_cookie_t (*change_gc)(xcb_connection_t *, xcb_gcontext_t, uint32_t, const void *);
+    xcb_void_cookie_t (*free_gc)(xcb_connection_t *, xcb_gcontext_t);
+    xcb_void_cookie_t (*open_font_ck)(xcb_connection_t *, xcb_font_t, uint16_t, const char *);
+    xcb_void_cookie_t (*close_font)(xcb_connection_t *, xcb_font_t);
+    xcb_query_font_cookie_t (*query_font)(xcb_connection_t *, xcb_fontable_t);
+    xcb_query_font_reply_t *(*query_font_reply)(xcb_connection_t *, xcb_query_font_cookie_t, xcb_generic_error_t **);
+    xcb_void_cookie_t (*img_txt_8)(xcb_connection_t *, uint8_t, xcb_drawable_t, xcb_gcontext_t, int16_t, int16_t, const char *);
+    xcb_void_cookie_t (*poly_fill_rectangle)(xcb_connection_t *, xcb_drawable_t, xcb_gcontext_t, uint32_t, const xcb_rectangle_t *);
+    xcb_void_cookie_t (*put_img)(xcb_connection_t *, uint8_t, xcb_drawable_t, xcb_gcontext_t, uint16_t, uint16_t, int16_t, int16_t, uint8_t, uint8_t, uint32_t, const uint8_t *);
+    xcb_void_cookie_t (*create_pixmap)(xcb_connection_t *, uint8_t, xcb_pixmap_t, xcb_drawable_t, uint16_t, uint16_t);
+    xcb_void_cookie_t (*free_pixmap)(xcb_connection_t *, xcb_pixmap_t);
+    xcb_void_cookie_t (*cpy_area)(xcb_connection_t *, xcb_drawable_t, xcb_drawable_t, xcb_gcontext_t, int16_t, int16_t, int16_t, int16_t, uint16_t, uint16_t);
+    xcb_get_font_path_cookie_t (*get_font_path)(xcb_connection_t *);
+    xcb_get_font_path_reply_t *(*get_font_path_reply)(xcb_connection_t *, xcb_get_font_path_cookie_t, xcb_generic_error_t **);
+    xcb_void_cookie_t (*set_font_path_ck)(xcb_connection_t *, uint16_t, const xcb_str_t *);
 } sys_window_xcb_t;
 
 typedef struct sys_window_ctx
@@ -150,7 +150,7 @@ static uint32_t sys_window_xcb_ld(sys_window_xcb_t *xcb, void *lib)
     ret = sys_window_sym_get(lib, "xcb_disconnect", &xcb->disconnect, sizeof(xcb->disconnect));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = sys_window_sym_get(lib, "xcb_connection_has_error", &xcb->conn_has_err, sizeof(xcb->conn_has_err));
+    ret = sys_window_sym_get(lib, "xcb_connection_has_error", &xcb->conn_fault_has, sizeof(xcb->conn_fault_has));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = sys_window_sym_get(lib, "xcb_get_setup", &xcb->get_setup, sizeof(xcb->get_setup));
@@ -219,7 +219,7 @@ static uint32_t sys_window_xcb_ld(sys_window_xcb_t *xcb, void *lib)
     ret = sys_window_sym_get(lib, "xcb_query_font_reply", &xcb->query_font_reply, sizeof(xcb->query_font_reply));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = sys_window_sym_get(lib, "xcb_image_text_8", &xcb->img_text_8, sizeof(xcb->img_text_8));
+    ret = sys_window_sym_get(lib, "xcb_image_text_8", &xcb->img_txt_8, sizeof(xcb->img_txt_8));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = sys_window_sym_get(lib, "xcb_poly_fill_rectangle", &xcb->poly_fill_rectangle, sizeof(xcb->poly_fill_rectangle));
@@ -234,7 +234,7 @@ static uint32_t sys_window_xcb_ld(sys_window_xcb_t *xcb, void *lib)
     ret = sys_window_sym_get(lib, "xcb_free_pixmap", &xcb->free_pixmap, sizeof(xcb->free_pixmap));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = sys_window_sym_get(lib, "xcb_copy_area", &xcb->copy_area, sizeof(xcb->copy_area));
+    ret = sys_window_sym_get(lib, "xcb_copy_area", &xcb->cpy_area, sizeof(xcb->cpy_area));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = sys_window_sym_get(lib, "xcb_get_font_path", &xcb->get_font_path, sizeof(xcb->get_font_path));
@@ -248,7 +248,7 @@ static uint32_t sys_window_xcb_ld(sys_window_xcb_t *xcb, void *lib)
 
 static uint32_t sys_window_conn_open(sys_window_xcb_t *xcb, void **out_lib, xcb_connection_t **out_conn, xcb_screen_t **out_screen)
 {
-    xcb_screen_iterator_t screens = LDG_STRUCT_ZERO_INIT;
+    xcb_screen_iterator_t screen = LDG_STRUCT_ZERO_INIT;
     xcb_connection_t *conn = 0x0;
     void *lib = 0x0;
     uint32_t ret = 0x0;
@@ -267,9 +267,9 @@ static uint32_t sys_window_conn_open(sys_window_xcb_t *xcb, void **out_lib, xcb_
     }
 
     conn = xcb->connect(0x0, 0x0);
-    if (conn && xcb->conn_has_err(conn) == 0) { screens = xcb->setup_roots_iterator(xcb->get_setup(conn)); }
+    if (conn && xcb->conn_fault_has(conn) == 0) { screen = xcb->setup_roots_iterator(xcb->get_setup(conn)); }
 
-    if (LDG_UNLIKELY(!conn || !screens.data))
+    if (LDG_UNLIKELY(!conn || !screen.data))
     {
         if (conn) { xcb->disconnect(conn); }
 
@@ -281,7 +281,7 @@ static uint32_t sys_window_conn_open(sys_window_xcb_t *xcb, void **out_lib, xcb_
 
     *out_lib = lib;
     *out_conn = conn;
-    *out_screen = screens.data;
+    *out_screen = screen.data;
 
     return LDG_ERR_AOK;
 }
@@ -569,7 +569,7 @@ static uint32_t sys_window_back_grow(sys_window_ctx_t *ctx, uint32_t width, uint
     ctx->xcb.poly_fill_rectangle(ctx->conn, grown, ctx->gc, LDG_SYS_WINDOW_RECTANGLE_CUNT, &area);
     if (ctx->back_pixmap != XCB_NONE)
     {
-        ctx->xcb.copy_area(ctx->conn, ctx->back_pixmap, grown, ctx->gc, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, (uint16_t)ctx->back_width, (uint16_t)ctx->back_height);
+        ctx->xcb.cpy_area(ctx->conn, ctx->back_pixmap, grown, ctx->gc, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, (uint16_t)ctx->back_width, (uint16_t)ctx->back_height);
         ctx->xcb.free_pixmap(ctx->conn, ctx->back_pixmap);
     }
 
@@ -632,7 +632,7 @@ static uint32_t sys_window_setup(sys_window_ctx_t *ctx, const ldg_sys_window_con
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ctx->xcb.map_window(ctx->conn, ctx->window);
-    if (LDG_UNLIKELY(ctx->xcb.flush(ctx->conn) <= 0 || ctx->xcb.conn_has_err(ctx->conn) != 0)) { return LDG_ERR_NET_CONN; }
+    if (LDG_UNLIKELY(ctx->xcb.flush(ctx->conn) <= 0 || ctx->xcb.conn_fault_has(ctx->conn) != 0)) { return LDG_ERR_NET_CONN; }
 
     ctx->wait_fd = (uint32_t)ctx->xcb.get_file_desc(ctx->conn);
 
@@ -725,7 +725,7 @@ static uint32_t sys_window_event_convert(sys_window_ctx_t *ctx, xcb_generic_even
         {
             if (ctx->back_buff_en == LDG_TRUTH_TRUE)
             {
-                ctx->xcb.copy_area(ctx->conn, ctx->back_pixmap, ctx->window, ctx->gc, (int16_t)expose->x, (int16_t)expose->y, (int16_t)expose->x, (int16_t)expose->y, expose->width, expose->height);
+                ctx->xcb.cpy_area(ctx->conn, ctx->back_pixmap, ctx->window, ctx->gc, (int16_t)expose->x, (int16_t)expose->y, (int16_t)expose->x, (int16_t)expose->y, expose->width, expose->height);
                 return LDG_ERR_EMPTY;
             }
 
@@ -956,7 +956,7 @@ uint32_t ldg_sys_window_event_poll(void *window, ldg_sys_window_event_t *out)
 
         if (!raw)
         {
-            if (LDG_UNLIKELY(ctx->xcb.flush(ctx->conn) <= 0 || ctx->xcb.conn_has_err(ctx->conn) != 0)) { return LDG_ERR_CLOSED; }
+            if (LDG_UNLIKELY(ctx->xcb.flush(ctx->conn) <= 0 || ctx->xcb.conn_fault_has(ctx->conn) != 0)) { return LDG_ERR_CLOSED; }
 
             return LDG_ERR_EMPTY;
         }
@@ -1023,9 +1023,9 @@ uint32_t ldg_sys_window_cell_size_get(void *window, uint32_t *width, uint32_t *h
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_sys_window_text_draw(void *window, uint32_t pos_x, uint32_t pos_y, const uint8_t *text, uint32_t len, uint32_t fg, uint32_t bg)
+uint32_t ldg_sys_window_txt_draw(void *window, uint32_t pos_x, uint32_t pos_y, const uint8_t *txt, uint32_t len, uint32_t fg, uint32_t bg)
 {
-    uint8_t folded[LDG_SYS_WINDOW_TEXT_CHUNK_MAX] = LDG_ARR_ZERO_INIT;
+    uint8_t txt_ascii[LDG_SYS_WINDOW_TXT_CHUNK_MAX] = LDG_ARR_ZERO_INIT;
     uint32_t colors[LDG_SYS_WINDOW_COLOR_CUNT] = LDG_ARR_ZERO_INIT;
     sys_window_ctx_t *ctx = (sys_window_ctx_t *)window;
     uint32_t done = 0;
@@ -1033,7 +1033,7 @@ uint32_t ldg_sys_window_text_draw(void *window, uint32_t pos_x, uint32_t pos_y, 
     uint32_t cursor = 0;
     uint32_t idx = 0;
 
-    if (LDG_UNLIKELY(!ctx || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!ctx || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(pos_x > INT16_MAX || pos_y + ctx->font_ascent > INT16_MAX || len > INT16_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -1045,18 +1045,18 @@ uint32_t ldg_sys_window_text_draw(void *window, uint32_t pos_x, uint32_t pos_y, 
     for (done = 0; done < len; done += chunk)
     {
         chunk = len - done;
-        if (chunk > LDG_SYS_WINDOW_TEXT_CHUNK_MAX) { chunk = LDG_SYS_WINDOW_TEXT_CHUNK_MAX; }
+        if (chunk > LDG_SYS_WINDOW_TXT_CHUNK_MAX) { chunk = LDG_SYS_WINDOW_TXT_CHUNK_MAX; }
 
         cursor = pos_x + done * ctx->cell_width;
         if (cursor > INT16_MAX) { return LDG_ERR_AOK; }
 
         for (idx = 0; idx < chunk; idx++)
         {
-            folded[idx] = text[done + idx];
-            if (folded[idx] > LDG_ASCII_MAX) { folded[idx] = LDG_SYS_WINDOW_CHAR_INVALID; }
+            txt_ascii[idx] = txt[done + idx];
+            if (txt_ascii[idx] > LDG_ASCII_MAX) { txt_ascii[idx] = LDG_SYS_WINDOW_CHAR_INVALID; }
         }
 
-        ctx->xcb.img_text_8(ctx->conn, (uint8_t)chunk, ctx->tgt, ctx->gc, (int16_t)cursor, (int16_t)(pos_y + ctx->font_ascent), (const char *)folded);
+        ctx->xcb.img_txt_8(ctx->conn, (uint8_t)chunk, ctx->tgt, ctx->gc, (int16_t)cursor, (int16_t)(pos_y + ctx->font_ascent), (const char *)txt_ascii);
     }
 
     return LDG_ERR_AOK;
@@ -1083,7 +1083,7 @@ uint32_t ldg_sys_window_rectangle_fill(void *window, uint32_t pos_x, uint32_t po
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, const uint8_t *pixels, uint32_t stride)
+uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, uint32_t width, uint32_t height, const uint8_t *pxl, uint32_t stride)
 {
     sys_window_ctx_t *ctx = (sys_window_ctx_t *)window;
     uint64_t req_max = 0;
@@ -1092,15 +1092,15 @@ uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, u
     uint32_t rows = 0;
     uint32_t row = 0;
 
-    if (LDG_UNLIKELY(!ctx || !pixels)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!ctx || !pxl)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(pos_x > INT16_MAX || pos_y > INT16_MAX || width > INT16_MAX || height > INT16_MAX || pos_y + height > INT16_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(width == 0 || height == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(stride < width * LDG_SYS_WINDOW_PIXEL_BYTES || stride % LDG_SYS_WINDOW_PIXEL_BYTES != 0 || stride > INT32_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(stride < width * LDG_SYS_WINDOW_PXL_BYTES || stride % LDG_SYS_WINDOW_PXL_BYTES != 0 || stride > INT32_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    row_size = (uint64_t)width * LDG_SYS_WINDOW_PIXEL_BYTES;
+    row_size = (uint64_t)width * LDG_SYS_WINDOW_PXL_BYTES;
     req_max = (uint64_t)ctx->xcb.get_max_req_len(ctx->conn) * LDG_SYS_WINDOW_REQ_UNIT_BYTES;
     if (LDG_UNLIKELY(req_max < LDG_SYS_WINDOW_REQ_HDR_MAX + row_size)) { return LDG_ERR_OVERFLOW; }
 
@@ -1111,7 +1111,7 @@ uint32_t ldg_sys_window_img_draw(void *window, uint32_t pos_x, uint32_t pos_y, u
         rows = height - row;
         if (rows > rows_max) { rows = rows_max; }
 
-        ctx->xcb.put_img(ctx->conn, XCB_IMAGE_FORMAT_Z_PIXMAP, ctx->tgt, ctx->gc, (uint16_t)width, (uint16_t)rows, (int16_t)pos_x, (int16_t)(pos_y + row), LDG_SYS_WINDOW_PAD_NONE, LDG_SYS_WINDOW_DEPTH, (uint32_t)(rows * row_size), pixels + (uint64_t)row * stride);
+        ctx->xcb.put_img(ctx->conn, XCB_IMAGE_FORMAT_Z_PIXMAP, ctx->tgt, ctx->gc, (uint16_t)width, (uint16_t)rows, (int16_t)pos_x, (int16_t)(pos_y + row), LDG_SYS_WINDOW_PUDDING_NONE, LDG_SYS_WINDOW_DEPTH, (uint32_t)(rows * row_size), pxl + (uint64_t)row * stride);
     }
 
     return LDG_ERR_AOK;
@@ -1123,7 +1123,7 @@ uint32_t ldg_sys_window_present(void *window)
 
     if (LDG_UNLIKELY(!ctx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (ctx->back_buff_en == LDG_TRUTH_TRUE) { ctx->xcb.copy_area(ctx->conn, ctx->back_pixmap, ctx->window, ctx->gc, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, (uint16_t)ctx->width, (uint16_t)ctx->height); }
+    if (ctx->back_buff_en == LDG_TRUTH_TRUE) { ctx->xcb.cpy_area(ctx->conn, ctx->back_pixmap, ctx->window, ctx->gc, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, LDG_SYS_WINDOW_COORD_ORIG, (uint16_t)ctx->width, (uint16_t)ctx->height); }
 
     if (LDG_UNLIKELY(ctx->xcb.flush(ctx->conn) <= 0)) { return LDG_ERR_NET_SEND; }
 

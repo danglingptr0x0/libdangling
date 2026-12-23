@@ -26,7 +26,7 @@
 #define LDG_SHELL_OUT_LN_CAP_DEFAULT 144
 #define LDG_SHELL_LN_CAP_MIN 64
 #define LDG_SHELL_NAME_CAP 32
-#define LDG_SHELL_ARG_MAX 16
+#define LDG_SHELL_ARGUMENT_MAX 16
 #define LDG_SHELL_EXPR_ITEM_MAX 64
 #define LDG_SHELL_EXPR_DEPTH_MAX 32
 #define LDG_SHELL_SEL_NONE UINT32_MAX
@@ -39,8 +39,8 @@
 #define LDG_SHELL_WORD_IFF "iff"
 #define LDG_SHELL_WORD_AOK "aok"
 
-typedef uint32_t (*ldg_shell_cmd_cb_t)(void *user, const char *const *arg, uint32_t arg_cunt, uint8_t *out_truth);
-typedef uint32_t (*ldg_shell_out_cb_t)(void *user, const char *text, uint64_t len);
+typedef uint32_t (*ldg_shell_cmd_cb_t)(void *user, const char *const *arg, uint32_t argument_cunt, uint8_t *out_truth);
+typedef uint32_t (*ldg_shell_out_cb_t)(void *user, const char *txt, uint64_t len);
 
 typedef enum ldg_shell_cmd_kind
 {
@@ -55,8 +55,8 @@ typedef struct ldg_shell_cmd
     const char *help;
     ldg_shell_cmd_cb_t cb;
     void *user;
-    uint32_t arg_min;
-    uint32_t arg_max;
+    uint32_t argument_min;
+    uint32_t argument_max;
     uint8_t kind;
     uint8_t remainder;
     uint8_t pudding[6];
@@ -90,13 +90,13 @@ typedef struct ldg_shell
     uint64_t hist_blob_cap;
     ldg_shell_cmd_t *cmd;
     char *var_name;
-    char *var_text;
+    char *var_txt;
     char *alias_name;
-    char *alias_text;
+    char *alias_txt;
     char *out;
     char *exec_ln;
-    char *arg_buff;
-    const char *arg[LDG_SHELL_ARG_MAX];
+    char *argument_buff;
+    const char *arg[LDG_SHELL_ARGUMENT_MAX];
     ldg_shell_out_cb_t out_cb;
     void *out_user;
     ldg_mut_t out_mut;
@@ -110,7 +110,7 @@ typedef struct ldg_shell
     uint32_t expr_len[LDG_SHELL_EXPR_ITEM_MAX];
     uint32_t expr_cunt;
     uint32_t cmd_cunt;
-    uint32_t arg_cunt;
+    uint32_t argument_cunt;
     uint32_t out_hd;
     uint32_t out_cunt;
     uint32_t out_open_len;
@@ -134,17 +134,17 @@ LDG_EXPORT uint32_t ldg_shell_rst(ldg_shell_t *shell);
 LDG_EXPORT uint32_t ldg_shell_ln_exec(ldg_shell_t *shell, const char *ln);
 LDG_EXPORT uint32_t ldg_shell_file_exec(ldg_shell_t *shell, const char *path, const char *src, uint64_t len);
 LDG_EXPORT uint32_t ldg_shell_status_get(const ldg_shell_t *shell, uint32_t *out_status, uint8_t *out_truth, uint8_t *out_truth_has);
-LDG_EXPORT uint32_t ldg_shell_var_set(ldg_shell_t *shell, const char *name, const char *text);
+LDG_EXPORT uint32_t ldg_shell_var_set(ldg_shell_t *shell, const char *name, const char *txt);
 LDG_EXPORT uint32_t ldg_shell_var_get(const ldg_shell_t *shell, const char *name, const char **out);
 LDG_EXPORT uint32_t ldg_shell_var_unset(ldg_shell_t *shell, const char *name);
-LDG_EXPORT uint32_t ldg_shell_alias_set(ldg_shell_t *shell, const char *name, const char *text);
+LDG_EXPORT uint32_t ldg_shell_alias_set(ldg_shell_t *shell, const char *name, const char *txt);
 LDG_EXPORT uint32_t ldg_shell_alias_get(const ldg_shell_t *shell, const char *name, const char **out);
 LDG_EXPORT uint32_t ldg_shell_alias_unset(ldg_shell_t *shell, const char *name);
-LDG_EXPORT uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *text);
+LDG_EXPORT uint32_t ldg_shell_out_push(ldg_shell_t *shell, const char *txt);
 LDG_EXPORT uint32_t ldg_shell_out_cb_set(ldg_shell_t *shell, ldg_shell_out_cb_t cb, void *user);
 LDG_EXPORT uint32_t ldg_shell_out_seq_get(ldg_shell_t *shell, uint64_t *out);
 LDG_EXPORT uint32_t ldg_shell_out_get(ldg_shell_t *shell, uint64_t seq, char *out, uint64_t cap, uint64_t *out_seq);
 LDG_EXPORT uint32_t ldg_shell_wipe_cunt_get(ldg_shell_t *shell, uint64_t *out);
-LDG_EXPORT uint32_t ldg_shell_candidate_get(ldg_shell_t *shell, const char *text, uint32_t len, char (*out)[LDG_SHELL_CANDIDATE_CAP], uint32_t cap, uint32_t *out_cunt, uint32_t *out_at, uint8_t *out_more);
+LDG_EXPORT uint32_t ldg_shell_candidate_get(ldg_shell_t *shell, const char *txt, uint32_t len, char (*out)[LDG_SHELL_CANDIDATE_CAP], uint32_t cap, uint32_t *out_cunt, uint32_t *out_at, uint8_t *out_more);
 
 #endif

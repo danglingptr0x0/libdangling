@@ -67,7 +67,7 @@ static double hypothesis_normal_series_get(double dev)
     double order = HYPOTHESIS_CERTAIN;
     uint32_t idx = 0;
 
-    while (idx < HYPOTHESIS_SERIES_TERM_MAX && ldg_math_abs_get(add) > (HYPOTHESIS_SERIES_TOL * ldg_math_abs_get(cum)))
+    while (idx < HYPOTHESIS_SERIES_TERM_MAX && ldg_math_absolute_get(add) > (HYPOTHESIS_SERIES_TOL * ldg_math_absolute_get(cum)))
     {
         term *= -square / order;
         add = term / ((HYPOTHESIS_SERIES_ODD_STEP * order) + HYPOTHESIS_CERTAIN);
@@ -81,16 +81,16 @@ static double hypothesis_normal_series_get(double dev)
 
 static double hypothesis_normal_fraction_get(double dev)
 {
-    double level = dev;
+    double lvl = dev;
     uint32_t depth = HYPOTHESIS_TAIL_DEPTH;
 
     while (depth > 0)
     {
-        level = dev + (((double)depth * HYPOTHESIS_TAIL_NUMER_STEP) / level);
+        lvl = dev + (((double)depth * HYPOTHESIS_TAIL_NUMER_STEP) / lvl);
         depth--;
     }
 
-    return ldg_math_exp_get(-(dev * dev)) / (ldg_math_sqrt_get(LDG_MATH_PI) * level);
+    return ldg_math_exp_get(-(dev * dev)) / (ldg_math_sqrt_get(LDG_MATH_PI) * lvl);
 }
 
 static double hypothesis_normal_tail_get(double deviate)
@@ -118,13 +118,13 @@ static double hypothesis_student_cum_get(double cos_square, double first, uint32
     return cum;
 }
 
-static double hypothesis_student_tail_get(double stat_abs, uint32_t freedom)
+static double hypothesis_student_tail_get(double stat_absolute, uint32_t freedom)
 {
-    double span = (double)freedom + (stat_abs * stat_abs);
+    double span = (double)freedom + (stat_absolute * stat_absolute);
     double cos_square = (double)freedom / span;
-    double sine = stat_abs / ldg_math_sqrt_get(span);
+    double sine = stat_absolute / ldg_math_sqrt_get(span);
     double cosine = ldg_math_sqrt_get(cos_square);
-    double angle = ldg_math_arctan_get(stat_abs / ldg_math_sqrt_get((double)freedom));
+    double angle = ldg_math_arctan_get(stat_absolute / ldg_math_sqrt_get((double)freedom));
     double inside = HYPOTHESIS_NONE;
 
     if ((freedom & HYPOTHESIS_PARITY_BIT) == 0) { return hypothesis_share_clamp(HYPOTHESIS_CERTAIN - (sine * hypothesis_student_cum_get(cos_square, HYPOTHESIS_CERTAIN, HYPOTHESIS_PARITY_STEP, freedom))); }
@@ -235,9 +235,9 @@ static void hypothesis_val_sort(double *val, uint32_t cunt)
     }
 }
 
-static double hypothesis_quantile_get(const double *sorted, uint32_t cunt, double level)
+static double hypothesis_quantile_get(const double *sorted, uint32_t cunt, double lvl)
 {
-    double spot = level * (double)(cunt - HYPOTHESIS_ADJACENT_OFF);
+    double spot = lvl * (double)(cunt - HYPOTHESIS_ADJACENT_OFF);
     double base = ldg_math_floor_get(spot);
     uint32_t lower = (uint32_t)base;
     uint32_t upper = ((lower + HYPOTHESIS_ADJACENT_OFF) < cunt) ? (lower + HYPOTHESIS_ADJACENT_OFF) : lower;
@@ -245,7 +245,7 @@ static double hypothesis_quantile_get(const double *sorted, uint32_t cunt, doubl
     return sorted[lower] + ((spot - base) * (sorted[upper] - sorted[lower]));
 }
 
-static uint32_t hypothesis_diff_pack(const double *arr_a, const double *arr_b, uint32_t cunt, double *diff, double *size)
+static uint32_t hypothesis_difference_pack(const double *arr_a, const double *arr_b, uint32_t cunt, double *diff, double *size)
 {
     double gap = HYPOTHESIS_NONE;
     uint32_t kept = 0;
@@ -258,7 +258,7 @@ static uint32_t hypothesis_diff_pack(const double *arr_a, const double *arr_b, u
         if (gap > HYPOTHESIS_NONE || gap < HYPOTHESIS_NONE)
         {
             diff[kept] = gap;
-            size[kept] = ldg_math_abs_get(gap);
+            size[kept] = ldg_math_absolute_get(gap);
             kept++;
         }
 
@@ -369,10 +369,10 @@ uint32_t ldg_math_stat_paired_t_test(const double *arr_a, const double *arr_b, u
     out->shift = mean;
     out->cunt = cunt;
 
-    if (var <= HYPOTHESIS_NONE) { return (ldg_math_abs_get(mean) <= HYPOTHESIS_NONE) ? LDG_ERR_AOK : LDG_ERR_MATH_STAT_INVALID_DIST; }
+    if (var <= HYPOTHESIS_NONE) { return (ldg_math_absolute_get(mean) <= HYPOTHESIS_NONE) ? LDG_ERR_AOK : LDG_ERR_MATH_STAT_INVALID_DIST; }
 
     out->stat = mean / ldg_math_sqrt_get(var / (double)cunt);
-    out->p_val = hypothesis_student_tail_get(ldg_math_abs_get(out->stat), cunt - HYPOTHESIS_ADJACENT_OFF);
+    out->p_val = hypothesis_student_tail_get(ldg_math_absolute_get(out->stat), cunt - HYPOTHESIS_ADJACENT_OFF);
 
     return LDG_ERR_AOK;
 }
@@ -401,7 +401,7 @@ uint32_t ldg_math_stat_signed_rank_test(const double *arr_a, const double *arr_b
     ret = hypothesis_pair_ck(arr_a, arr_b, cunt);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    kept = hypothesis_diff_pack(arr_a, arr_b, cunt, buff, buff + cunt);
+    kept = hypothesis_difference_pack(arr_a, arr_b, cunt, buff, buff + cunt);
     out->cunt = kept;
 
     if (kept == 0) { return LDG_ERR_AOK; }
@@ -422,7 +422,7 @@ uint32_t ldg_math_stat_signed_rank_test(const double *arr_a, const double *arr_b
     else { off = HYPOTHESIS_NONE; }
 
     out->shift = off / ldg_math_sqrt_get(var);
-    out->p_val = hypothesis_normal_tail_get(ldg_math_abs_get(out->shift));
+    out->p_val = hypothesis_normal_tail_get(ldg_math_absolute_get(out->shift));
 
     return LDG_ERR_AOK;
 }
@@ -455,7 +455,7 @@ uint32_t ldg_math_stat_permutation_test(const double *arr_a, const double *arr_b
 
     while (round < round_cunt)
     {
-        if (ldg_math_abs_get(hypothesis_flip_cum(arr_a, arr_b, cunt, rng_cb, rng_ctx)) >= ldg_math_abs_get(seen)) { extreme_cunt++; }
+        if (ldg_math_absolute_get(hypothesis_flip_cum(arr_a, arr_b, cunt, rng_cb, rng_ctx)) >= ldg_math_absolute_get(seen)) { extreme_cunt++; }
 
         round++;
     }
@@ -468,7 +468,7 @@ uint32_t ldg_math_stat_permutation_test(const double *arr_a, const double *arr_b
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_stat_bootstrap_interval_get(uint32_t cunt, uint32_t round_cunt, double level, ldg_math_stat_estimate_cb_t estimate_cb, void *estimate_ctx, ldg_math_stat_rng_cb_t rng_cb, void *rng_ctx, uint32_t *idx_buff, uint32_t idx_cunt, double *rep_buff, uint32_t rep_cunt, double *out_lower, double *out_upper)
+uint32_t ldg_math_stat_bootstrap_interval_get(uint32_t cunt, uint32_t round_cunt, double lvl, ldg_math_stat_estimate_cb_t estimate_cb, void *estimate_ctx, ldg_math_stat_rng_cb_t rng_cb, void *rng_ctx, uint32_t *idx_buff, uint32_t idx_cunt, double *rep_buff, uint32_t rep_cunt, double *out_lower, double *out_upper)
 {
     double tail = HYPOTHESIS_NONE;
     uint32_t pick = 0;
@@ -481,7 +481,7 @@ uint32_t ldg_math_stat_bootstrap_interval_get(uint32_t cunt, uint32_t round_cunt
     *out_lower = HYPOTHESIS_NONE;
     *out_upper = HYPOTHESIS_NONE;
 
-    if (LDG_UNLIKELY(cunt == 0 || round_cunt < HYPOTHESIS_PAIR_MIN || ldg_math_finite_is(level) != LDG_TRUTH_TRUE || level <= HYPOTHESIS_NONE || level >= HYPOTHESIS_CERTAIN)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(cunt == 0 || round_cunt < HYPOTHESIS_PAIR_MIN || ldg_math_finite_is(lvl) != LDG_TRUTH_TRUE || lvl <= HYPOTHESIS_NONE || lvl >= HYPOTHESIS_CERTAIN)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(idx_cunt < cunt || rep_cunt < round_cunt)) { return LDG_ERR_OVERFLOW; }
 
@@ -505,7 +505,7 @@ uint32_t ldg_math_stat_bootstrap_interval_get(uint32_t cunt, uint32_t round_cunt
     }
 
     hypothesis_val_sort(rep_buff, round_cunt);
-    tail = (HYPOTHESIS_CERTAIN - level) / HYPOTHESIS_SIDE_CUNT;
+    tail = (HYPOTHESIS_CERTAIN - lvl) / HYPOTHESIS_SIDE_CUNT;
     *out_lower = hypothesis_quantile_get(rep_buff, round_cunt, tail);
     *out_upper = hypothesis_quantile_get(rep_buff, round_cunt, HYPOTHESIS_CERTAIN - tail);
 

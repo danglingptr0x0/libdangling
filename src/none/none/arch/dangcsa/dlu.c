@@ -8,23 +8,23 @@
 #include <dangling/mem/cpy.h>
 
 #define DLU_OFF_SW 0x90000000ULL
-#define DLU_OFF_LED 0x90000008ULL
-#define DLU_OFF_SERIAL_TX 0x9000000CULL
-#define DLU_OFF_TIMER0_TGT 0x90000020ULL
-#define DLU_OFF_TIMER0_ONESHOT 0x90000028ULL
-#define DLU_OFF_TIMER1_TGT 0x90000030ULL
-#define DLU_OFF_TIMER1_ONESHOT 0x90000038ULL
-#define DLU_OFF_SERIAL_READY 0x90000040ULL
+#define DLU_OFF_LED 0x90000010ULL
+#define DLU_OFF_SERIAL_TX 0x90000018ULL
+#define DLU_OFF_TIMER0_TGT 0x90000040ULL
+#define DLU_OFF_TIMER0_ONE_SHOT 0x90000050ULL
+#define DLU_OFF_TIMER1_TGT 0x90000060ULL
+#define DLU_OFF_TIMER1_ONE_SHOT 0x90000070ULL
+#define DLU_OFF_SERIAL_READY 0x90000080ULL
 #define DLU_QBIT(pos) (1ULL << (pos))
 #define DLU_SIGN_BIT 63
 #define DLU_SERIAL_READY 1
 #define DLU_TIMER0 0
 #define DLU_TIMER1 1
 #define DLU_LED_MASK 0xFFFFU
-#define DLU_ONESHOT_MASK 0x1U
-#define DLU_IO_REG_BYTES 4
-#define DLU_IO_REG_BITS 32
-#define DLU_IO_REG_ALIGN_MASK 0x3ULL
+#define DLU_ONE_SHOT_MASK 0x1U
+#define DLU_IRQ_EN_MASK 0x1U
+#define DLU_IO_REG_ALIGN_MASK 0x7ULL
+#define DLU_IO_LANE_LOW 0
 #define DLU_BYTE_BYTES 1
 #define DLU_WORD_BYTES 2
 #define DLU_DWORD_BYTES 4
@@ -220,18 +220,24 @@ static uint8_t dlu_io_builtin_is(uint64_t off)
 {
     if (off >= DLU_OFF_SW && off <= DLU_OFF_SERIAL_READY) { return LDG_TRUTH_TRUE; }
 
-    if (off == LDG_DANGCSA_IO_EXC_HANDLER_LO_OFF || off == LDG_DANGCSA_IO_EXC_HANDLER_HI_OFF || off == LDG_DANGCSA_IO_EXC_CAUSE_OFF) { return LDG_TRUTH_TRUE; }
+    if (off >= LDG_DANGCSA_IO_EXC_HANDLER_OFF && off <= LDG_DANGCSA_IO_IRQ_PENDING_OFF) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
 
-static uint32_t dlu_io_reg_rd(const ldg_dangcsa_dlu_t *dlu, uint64_t off)
+static uint64_t dlu_io_reg_rd(const ldg_dangcsa_dlu_t *dlu, uint64_t off)
 {
-    if (off == LDG_DANGCSA_IO_EXC_HANDLER_LO_OFF) { return (uint32_t)(dlu->exc_handler & DLU_DWORD_VAL_MASK); }
+    if (off == LDG_DANGCSA_IO_EXC_HANDLER_OFF) { return dlu->exc_handler; }
 
-    if (off == LDG_DANGCSA_IO_EXC_HANDLER_HI_OFF) { return (uint32_t)(dlu->exc_handler >> DLU_IO_REG_BITS); }
+    if (off == LDG_DANGCSA_IO_EXC_CAUSE_OFF) { return dlu->exc_cause; }
 
-    if (off == LDG_DANGCSA_IO_EXC_CAUSE_OFF) { return (uint32_t)(dlu->exc_cause & DLU_DWORD_VAL_MASK); }
+    if (off == LDG_DANGCSA_IO_IRQ_VEC_BASE_OFF) { return dlu->irq_vec_base; }
+
+    if (off == LDG_DANGCSA_IO_IRQ_EN_OFF) { return (uint64_t)dlu->irq_en; }
+
+    if (off == LDG_DANGCSA_IO_IRQ_SRC_EN_OFF) { return (uint64_t)dlu->irq_src_en; }
+
+    if (off == LDG_DANGCSA_IO_IRQ_PENDING_OFF) { return (uint64_t)dlu->irq_pending; }
 
     if (off == DLU_OFF_LED) { return dlu->led; }
 
@@ -239,38 +245,42 @@ static uint32_t dlu_io_reg_rd(const ldg_dangcsa_dlu_t *dlu, uint64_t off)
 
     if (off == DLU_OFF_TIMER0_TGT) { return dlu->timer_tgt[DLU_TIMER0]; }
 
-    if (off == DLU_OFF_TIMER0_ONESHOT) { return dlu->timer_oneshot[DLU_TIMER0]; }
+    if (off == DLU_OFF_TIMER0_ONE_SHOT) { return dlu->timer_one_shot[DLU_TIMER0]; }
 
     if (off == DLU_OFF_TIMER1_TGT) { return dlu->timer_tgt[DLU_TIMER1]; }
 
-    if (off == DLU_OFF_TIMER1_ONESHOT) { return dlu->timer_oneshot[DLU_TIMER1]; }
+    if (off == DLU_OFF_TIMER1_ONE_SHOT) { return dlu->timer_one_shot[DLU_TIMER1]; }
 
     return DLU_CLEAR;
 }
 
-static void dlu_io_reg_wr(ldg_dangcsa_dlu_t *dlu, uint64_t off, uint32_t val)
+static void dlu_io_reg_wr(ldg_dangcsa_dlu_t *dlu, uint64_t off, uint64_t val, uint8_t lane_low_is)
 {
-    if (off == LDG_DANGCSA_IO_EXC_HANDLER_LO_OFF) { dlu->exc_handler = (dlu->exc_handler & ~DLU_DWORD_VAL_MASK) | (uint64_t)val; }
-
-    if (off == LDG_DANGCSA_IO_EXC_HANDLER_HI_OFF) { dlu->exc_handler = (dlu->exc_handler & DLU_DWORD_VAL_MASK) | ((uint64_t)val << DLU_IO_REG_BITS); }
+    if (off == LDG_DANGCSA_IO_EXC_HANDLER_OFF) { dlu->exc_handler = val; }
 
     if (off == LDG_DANGCSA_IO_EXC_CAUSE_OFF) { dlu->exc_cause = val; }
 
-    if (off == DLU_OFF_LED) { dlu->led = val & DLU_LED_MASK; }
+    if (off == LDG_DANGCSA_IO_IRQ_VEC_BASE_OFF) { dlu->irq_vec_base = val; }
 
-    if (off == DLU_OFF_SERIAL_TX && dlu->tx_cunt < dlu->conf.tx_cap)
+    if (off == LDG_DANGCSA_IO_IRQ_EN_OFF && lane_low_is == LDG_TRUTH_TRUE && dlu->irq_in_service == DLU_CLEAR) { dlu->irq_en = (uint8_t)(val & DLU_IRQ_EN_MASK); }
+
+    if (off == LDG_DANGCSA_IO_IRQ_SRC_EN_OFF) { dlu->irq_src_en = (uint16_t)(val & LDG_DANGCSA_IRQ_MASK); }
+
+    if (off == DLU_OFF_LED) { dlu->led = (uint32_t)(val & DLU_LED_MASK); }
+
+    if (off == DLU_OFF_SERIAL_TX && lane_low_is == LDG_TRUTH_TRUE && dlu->tx_cunt < dlu->conf.tx_cap)
     {
         dlu->tx[dlu->tx_cunt] = (uint8_t)(val & LDG_BYTE_MASK);
         dlu->tx_cunt++;
     }
 
-    if (off == DLU_OFF_TIMER0_TGT) { dlu->timer_tgt[DLU_TIMER0] = val; }
+    if (off == DLU_OFF_TIMER0_TGT) { dlu->timer_tgt[DLU_TIMER0] = (uint32_t)(val & DLU_DWORD_VAL_MASK); }
 
-    if (off == DLU_OFF_TIMER0_ONESHOT) { dlu->timer_oneshot[DLU_TIMER0] = val & DLU_ONESHOT_MASK; }
+    if (off == DLU_OFF_TIMER0_ONE_SHOT && lane_low_is == LDG_TRUTH_TRUE) { dlu->timer_one_shot[DLU_TIMER0] = (uint32_t)(val & DLU_ONE_SHOT_MASK); }
 
-    if (off == DLU_OFF_TIMER1_TGT) { dlu->timer_tgt[DLU_TIMER1] = val; }
+    if (off == DLU_OFF_TIMER1_TGT) { dlu->timer_tgt[DLU_TIMER1] = (uint32_t)(val & DLU_DWORD_VAL_MASK); }
 
-    if (off == DLU_OFF_TIMER1_ONESHOT) { dlu->timer_oneshot[DLU_TIMER1] = val & DLU_ONESHOT_MASK; }
+    if (off == DLU_OFF_TIMER1_ONE_SHOT && lane_low_is == LDG_TRUTH_TRUE) { dlu->timer_one_shot[DLU_TIMER1] = (uint32_t)(val & DLU_ONE_SHOT_MASK); }
 }
 
 static uint32_t dlu_io_rd(ldg_dangcsa_dlu_t *dlu, uint64_t addr, uint8_t width, uint64_t *out)
@@ -279,7 +289,6 @@ static uint32_t dlu_io_rd(ldg_dangcsa_dlu_t *dlu, uint64_t addr, uint8_t width, 
     uint64_t off = addr & LDG_DANGCSA_IO_OFF_MASK;
     uint64_t base = off & ~DLU_IO_REG_ALIGN_MASK;
     uint64_t lane = off & DLU_IO_REG_ALIGN_MASK;
-    uint64_t val = 0;
 
     *out = DLU_CLEAR;
 
@@ -290,10 +299,7 @@ static uint32_t dlu_io_rd(ldg_dangcsa_dlu_t *dlu, uint64_t addr, uint8_t width, 
         return LDG_ERR_AOK;
     }
 
-    val = dlu_io_reg_rd(dlu, base);
-    if (width == LDG_DANGCSA_WIDTH_QWORD) { val = val | ((uint64_t)dlu_io_reg_rd(dlu, base + DLU_IO_REG_BYTES) << DLU_IO_REG_BITS); }
-
-    *out = (val >> (lane * LDG_BYTE_BITS)) & dlu_width_val_mask_get(width);
+    *out = (dlu_io_reg_rd(dlu, base) >> (lane * LDG_BYTE_BITS)) & dlu_width_val_mask_get(width);
 
     return LDG_ERR_AOK;
 }
@@ -306,7 +312,6 @@ static uint32_t dlu_io_wr(ldg_dangcsa_dlu_t *dlu, uint64_t addr, uint8_t width, 
     uint64_t lane = off & DLU_IO_REG_ALIGN_MASK;
     uint64_t shift = lane * LDG_BYTE_BITS;
     uint64_t mask = dlu_width_val_mask_get(width) << shift;
-    uint64_t curr = 0;
     uint64_t merged = 0;
 
     if (sel != LDG_DANGCSA_IO_PAGE_DEV || dlu_io_builtin_is(base) != LDG_TRUTH_TRUE)
@@ -316,12 +321,8 @@ static uint32_t dlu_io_wr(ldg_dangcsa_dlu_t *dlu, uint64_t addr, uint8_t width, 
         return LDG_ERR_AOK;
     }
 
-    curr = dlu_io_reg_rd(dlu, base);
-    if (width == LDG_DANGCSA_WIDTH_QWORD) { curr = curr | ((uint64_t)dlu_io_reg_rd(dlu, base + DLU_IO_REG_BYTES) << DLU_IO_REG_BITS); }
-
-    merged = (curr & ~mask) | ((val << shift) & mask);
-    dlu_io_reg_wr(dlu, base, (uint32_t)(merged & DLU_DWORD_VAL_MASK));
-    if (width == LDG_DANGCSA_WIDTH_QWORD) { dlu_io_reg_wr(dlu, base + DLU_IO_REG_BYTES, (uint32_t)(merged >> DLU_IO_REG_BITS)); }
+    merged = (dlu_io_reg_rd(dlu, base) & ~mask) | ((val << shift) & mask);
+    dlu_io_reg_wr(dlu, base, merged, (lane == DLU_IO_LANE_LOW) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE);
 
     return LDG_ERR_AOK;
 }
@@ -340,6 +341,15 @@ static uint32_t dlu_mem_wr(ldg_dangcsa_dlu_t *dlu, uint64_t addr, uint8_t width,
     return dlu_io_wr(dlu, addr, width, val);
 }
 
+static uint8_t dlu_sp_push_ok_is(uint64_t sp)
+{
+    if (sp < LDG_DANGCSA_STACK_SLOT || sp > LDG_DANGCSA_STACK_EMPTY) { return LDG_TRUTH_FALSE; }
+
+    if ((sp & DLU_QWORD_ALIGN_MASK) != DLU_CLEAR) { return LDG_TRUTH_FALSE; }
+
+    return LDG_TRUTH_TRUE;
+}
+
 static void dlu_trap(ldg_dangcsa_dlu_t *dlu, uint32_t cause)
 {
     uint64_t sp = dlu->reg[LDG_DANGCSA_SP];
@@ -349,7 +359,7 @@ static void dlu_trap(ldg_dangcsa_dlu_t *dlu, uint32_t cause)
     dlu->exc_cause = cause;
     dlu->last_exc = cause;
 
-    if (sp < LDG_DANGCSA_STACK_SLOT) { dlu->reg[LDG_DANGCSA_LOC] = loc + LDG_DANGCSA_INSTR_SIZE; }
+    if (dlu_sp_push_ok_is(sp) != LDG_TRUTH_TRUE) { dlu->reg[LDG_DANGCSA_LOC] = loc + LDG_DANGCSA_INSTR_SIZE; }
     else
     {
         ret = dlu_mem_wr(dlu, sp - LDG_DANGCSA_STACK_SLOT, LDG_DANGCSA_WIDTH_QWORD, loc + LDG_DANGCSA_INSTR_SIZE);
@@ -685,6 +695,18 @@ static uint32_t dlu_call_exec(ldg_dangcsa_dlu_t *dlu, const ldg_dangcsa_decoded_
         return LDG_ERR_AOK;
     }
 
+    if (sp > LDG_DANGCSA_STACK_EMPTY)
+    {
+        dlu_trap(dlu, LDG_DANGCSA_EXC_STACK_OVERFLOW);
+        return LDG_ERR_AOK;
+    }
+
+    if ((sp & DLU_QWORD_ALIGN_MASK) != DLU_CLEAR)
+    {
+        dlu_trap(dlu, LDG_DANGCSA_EXC_UNALIGNED);
+        return LDG_ERR_AOK;
+    }
+
     ret = dlu_mem_wr(dlu, sp - LDG_DANGCSA_STACK_SLOT, LDG_DANGCSA_WIDTH_QWORD, loc + LDG_DANGCSA_INSTR_SIZE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_AOK; }
 
@@ -694,15 +716,27 @@ static uint32_t dlu_call_exec(ldg_dangcsa_dlu_t *dlu, const ldg_dangcsa_decoded_
     return LDG_ERR_AOK;
 }
 
-static uint32_t dlu_ret_exec(ldg_dangcsa_dlu_t *dlu)
+static uint32_t dlu_ret_exec(ldg_dangcsa_dlu_t *dlu, const ldg_dangcsa_decoded_t *decoded)
 {
     uint64_t sp = dlu->reg[LDG_DANGCSA_SP];
     uint64_t tgt = 0;
     uint32_t ret = 0;
 
-    if (sp > LDG_DANGCSA_DLU_STACK_TOP)
+    if (decoded->f0 == LDG_TRUTH_TRUE && dlu->irq_in_service == DLU_CLEAR)
+    {
+        dlu_trap(dlu, LDG_DANGCSA_EXC_INVALID);
+        return LDG_ERR_AOK;
+    }
+
+    if (sp > LDG_DANGCSA_STACK_TOP)
     {
         dlu_trap(dlu, LDG_DANGCSA_EXC_STACK_OVERFLOW);
+        return LDG_ERR_AOK;
+    }
+
+    if ((sp & DLU_QWORD_ALIGN_MASK) != DLU_CLEAR)
+    {
+        dlu_trap(dlu, LDG_DANGCSA_EXC_UNALIGNED);
         return LDG_ERR_AOK;
     }
 
@@ -711,6 +745,46 @@ static uint32_t dlu_ret_exec(ldg_dangcsa_dlu_t *dlu)
 
     dlu->reg[LDG_DANGCSA_SP] = sp + LDG_DANGCSA_STACK_SLOT;
     dlu_loc_jmp(dlu, tgt);
+
+    if (decoded->f0 == LDG_TRUTH_TRUE)
+    {
+        dlu->irq_in_service = DLU_CLEAR;
+        dlu->irq_en = LDG_TRUTH_TRUE;
+    }
+
+    return LDG_ERR_AOK;
+}
+
+static uint32_t dlu_irq_enter(ldg_dangcsa_dlu_t *dlu)
+{
+    uint64_t sp = dlu->reg[LDG_DANGCSA_SP];
+    uint64_t slot = 0;
+    uint64_t handler = 0;
+    uint32_t ready = (uint32_t)dlu->irq_pending & (uint32_t)dlu->irq_src_en;
+    uint32_t src = 0;
+    uint32_t ret = 0;
+
+    if (dlu->irq_en != LDG_TRUTH_TRUE || dlu->irq_in_service != DLU_CLEAR || ready == DLU_CLEAR) { return LDG_ERR_AOK; }
+
+    if (dlu_sp_push_ok_is(sp) != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
+
+    while ((ready & (uint32_t)DLU_QBIT(src)) == DLU_CLEAR) { src++; }
+
+    slot = dlu->irq_vec_base + (uint64_t)src * LDG_DANGCSA_STACK_SLOT;
+
+    if ((dlu->irq_vec_base & DLU_QWORD_ALIGN_MASK) != DLU_CLEAR || slot < dlu->irq_vec_base || slot > dlu->conf.ram_size || LDG_DANGCSA_STACK_SLOT > dlu->conf.ram_size - slot) { return LDG_ERR_AOK; }
+
+    ret = dlu_mem_rd(dlu, slot, LDG_DANGCSA_WIDTH_QWORD, &handler);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = dlu_mem_wr(dlu, sp - LDG_DANGCSA_STACK_SLOT, LDG_DANGCSA_WIDTH_QWORD, dlu->reg[LDG_DANGCSA_LOC]);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    dlu->reg[LDG_DANGCSA_SP] = sp - LDG_DANGCSA_STACK_SLOT;
+    dlu->irq_en = LDG_TRUTH_FALSE;
+    dlu->irq_pending = (uint16_t)((uint32_t)dlu->irq_pending & ~(uint32_t)DLU_QBIT(src));
+    dlu->irq_in_service = (uint16_t)DLU_QBIT(src);
+    dlu->reg[LDG_DANGCSA_LOC] = handler;
 
     return LDG_ERR_AOK;
 }
@@ -756,6 +830,7 @@ uint32_t ldg_dangcsa_dlu_init(ldg_dangcsa_dlu_t *dlu, const ldg_dangcsa_dlu_conf
 
     dlu->tx = (uint8_t *)ptr;
 
+    dlu->reg[LDG_DANGCSA_SP] = LDG_DANGCSA_STACK_EMPTY;
     dlu->last_reg = LDG_DANGCSA_DLU_LAST_NONE;
     dlu->is_init = LDG_TRUTH_TRUE;
 
@@ -786,12 +861,18 @@ uint32_t ldg_dangcsa_dlu_rst(ldg_dangcsa_dlu_t *dlu)
     ret = ldg_mem_zero(dlu->timer_tgt, sizeof(dlu->timer_tgt));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mem_zero(dlu->timer_oneshot, sizeof(dlu->timer_oneshot));
+    ret = ldg_mem_zero(dlu->timer_one_shot, sizeof(dlu->timer_one_shot));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     dlu->reg[LDG_DANGCSA_LOC] = LDG_DANGCSA_RST_VEC;
+    dlu->reg[LDG_DANGCSA_SP] = LDG_DANGCSA_STACK_EMPTY;
     dlu->exc_handler = DLU_CLEAR;
     dlu->exc_cause = LDG_DANGCSA_EXC_NONE;
+    dlu->irq_vec_base = DLU_CLEAR;
+    dlu->irq_src_en = DLU_CLEAR;
+    dlu->irq_pending = DLU_CLEAR;
+    dlu->irq_in_service = DLU_CLEAR;
+    dlu->irq_en = LDG_TRUTH_FALSE;
     dlu->led = DLU_CLEAR;
     dlu->last_exc = LDG_DANGCSA_EXC_NONE;
     dlu->last_reg = LDG_DANGCSA_DLU_LAST_NONE;
@@ -961,8 +1042,10 @@ uint32_t ldg_dangcsa_dlu_exec(ldg_dangcsa_dlu_t *dlu, ldg_qword_t raw)
             break;
 
         default:
-            ret = dlu_ret_exec(dlu);
+        {
+            ret = dlu_ret_exec(dlu, &decoded);
             break;
+        }
     }
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -998,6 +1081,22 @@ uint32_t ldg_dangcsa_dlu_hlt(ldg_dangcsa_dlu_t *dlu, uint32_t fault)
     return LDG_ERR_AOK;
 }
 
+uint32_t ldg_dangcsa_dlu_irq_req_set(ldg_dangcsa_dlu_t *dlu, uint32_t lvl)
+{
+    uint32_t ret = dlu_init_ck(dlu);
+    uint32_t rising = 0;
+
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY((lvl & ~LDG_DANGCSA_IRQ_MASK) != DLU_CLEAR)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    rising = lvl & ~(uint32_t)dlu->irq_lvl;
+    dlu->irq_pending = (uint16_t)((uint32_t)dlu->irq_pending | rising);
+    dlu->irq_lvl = (uint16_t)lvl;
+
+    return LDG_ERR_AOK;
+}
+
 uint32_t ldg_dangcsa_dlu_step(ldg_dangcsa_dlu_t *dlu)
 {
     uint64_t loc = 0;
@@ -1007,6 +1106,9 @@ uint32_t ldg_dangcsa_dlu_step(ldg_dangcsa_dlu_t *dlu)
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(dlu->hlt_is == LDG_TRUTH_TRUE)) { return LDG_ERR_CLOSED; }
+
+    ret = dlu_irq_enter(dlu);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_AOK; }
 
     loc = dlu->reg[LDG_DANGCSA_LOC];
     if ((loc & DLU_INSTR_ALIGN_MASK) != DLU_CLEAR)

@@ -10,16 +10,16 @@
 
 typedef struct ldg_math_ext
 {
-    ldg_math_field_elem_t lo;
-    ldg_math_field_elem_t hi;
+    ldg_math_field_elem_t low;
+    ldg_math_field_elem_t high;
 } ldg_math_ext_t;
 
 static inline ldg_math_ext_t ldg_math_ext_base_embed(ldg_math_field_elem_t src)
 {
     ldg_math_ext_t out;
 
-    out.lo = ldg_math_field_reduce(src);
-    out.hi = LDG_MATH_FIELD_ADD_IDENT;
+    out.low = ldg_math_field_reduce(src);
+    out.high = LDG_MATH_FIELD_ADD_IDENT;
 
     return out;
 }
@@ -28,8 +28,8 @@ static inline ldg_math_ext_t ldg_math_ext_add(ldg_math_ext_t lhs, ldg_math_ext_t
 {
     ldg_math_ext_t out;
 
-    out.lo = ldg_math_field_add(lhs.lo, rhs.lo);
-    out.hi = ldg_math_field_add(lhs.hi, rhs.hi);
+    out.low = ldg_math_field_add(lhs.low, rhs.low);
+    out.high = ldg_math_field_add(lhs.high, rhs.high);
 
     return out;
 }
@@ -38,8 +38,8 @@ static inline ldg_math_ext_t ldg_math_ext_sub(ldg_math_ext_t lhs, ldg_math_ext_t
 {
     ldg_math_ext_t out;
 
-    out.lo = ldg_math_field_sub(lhs.lo, rhs.lo);
-    out.hi = ldg_math_field_sub(lhs.hi, rhs.hi);
+    out.low = ldg_math_field_sub(lhs.low, rhs.low);
+    out.high = ldg_math_field_sub(lhs.high, rhs.high);
 
     return out;
 }
@@ -48,8 +48,8 @@ static inline ldg_math_ext_t ldg_math_ext_neg(ldg_math_ext_t src)
 {
     ldg_math_ext_t out;
 
-    out.lo = ldg_math_field_neg(src.lo);
-    out.hi = ldg_math_field_neg(src.hi);
+    out.low = ldg_math_field_neg(src.low);
+    out.high = ldg_math_field_neg(src.high);
 
     return out;
 }
@@ -57,14 +57,14 @@ static inline ldg_math_ext_t ldg_math_ext_neg(ldg_math_ext_t src)
 static inline ldg_math_ext_t ldg_math_ext_mul(ldg_math_ext_t lhs, ldg_math_ext_t rhs)
 {
     ldg_math_ext_t out;
-    ldg_math_field_elem_t cross_lo = 0;
-    ldg_math_field_elem_t cross_hi = 0;
+    ldg_math_field_elem_t cross_low = 0;
+    ldg_math_field_elem_t cross_high = 0;
 
-    cross_lo = ldg_math_field_mul(lhs.hi, rhs.hi);
-    cross_hi = ldg_math_field_add(ldg_math_field_mul(lhs.lo, rhs.hi), ldg_math_field_mul(lhs.hi, rhs.lo));
+    cross_low = ldg_math_field_mul(lhs.high, rhs.high);
+    cross_high = ldg_math_field_add(ldg_math_field_mul(lhs.low, rhs.high), ldg_math_field_mul(lhs.high, rhs.low));
 
-    out.lo = ldg_math_field_add(ldg_math_field_mul(lhs.lo, rhs.lo), ldg_math_field_mul(LDG_MATH_EXT_NON_RESIDUE, cross_lo));
-    out.hi = cross_hi;
+    out.low = ldg_math_field_add(ldg_math_field_mul(lhs.low, rhs.low), ldg_math_field_mul(LDG_MATH_EXT_NON_RESIDUE, cross_low));
+    out.high = cross_high;
 
     return out;
 }
@@ -75,8 +75,8 @@ static inline ldg_math_ext_t ldg_math_ext_scale(ldg_math_ext_t src, ldg_math_fie
     ldg_math_field_elem_t canonical = 0;
 
     canonical = ldg_math_field_reduce(factor);
-    out.lo = ldg_math_field_mul(src.lo, canonical);
-    out.hi = ldg_math_field_mul(src.hi, canonical);
+    out.low = ldg_math_field_mul(src.low, canonical);
+    out.high = ldg_math_field_mul(src.high, canonical);
 
     return out;
 }
@@ -88,14 +88,14 @@ static inline ldg_math_ext_t ldg_math_ext_square(ldg_math_ext_t src)
 
 static inline uint8_t ldg_math_ext_zero_is(ldg_math_ext_t src)
 {
-    if (src.lo == LDG_MATH_FIELD_ADD_IDENT && src.hi == LDG_MATH_FIELD_ADD_IDENT) { return LDG_TRUTH_TRUE; }
+    if (src.low == LDG_MATH_FIELD_ADD_IDENT && src.high == LDG_MATH_FIELD_ADD_IDENT) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
 
 static inline uint8_t ldg_math_ext_eq_is(ldg_math_ext_t lhs, ldg_math_ext_t rhs)
 {
-    if (lhs.lo == rhs.lo && lhs.hi == rhs.hi) { return LDG_TRUTH_TRUE; }
+    if (lhs.low == rhs.low && lhs.high == rhs.high) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }

@@ -70,9 +70,9 @@ static uint8_t tri_incircle_is(double ax, double ay, double bx, double by, doubl
     double dist_a = adx * adx + ady * ady;
     double dist_b = bdx * bdx + bdy * bdy;
     double dist_c = cdx * cdx + cdy * cdy;
-    double det = adx * (bdy * dist_c - cdy * dist_b) - ady * (bdx * dist_c - cdx * dist_b) + dist_a * (bdx * cdy - cdx * bdy);
+    double determinant = adx * (bdy * dist_c - cdy * dist_b) - ady * (bdx * dist_c - cdx * dist_b) + dist_a * (bdx * cdy - cdx * bdy);
 
-    if (det > 0.0) { return LDG_TRUTH_TRUE; }
+    if (determinant > 0.0) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
@@ -110,14 +110,14 @@ static uint32_t tri_apex_get(const tri_t *tri, uint32_t edge_from, uint32_t edge
     return tri->vc;
 }
 
-static uint8_t tri_add(tri_t *tri, uint32_t *tri_cunt, uint32_t tri_cap, const double *points, uint32_t va, uint32_t vb, uint32_t vc)
+static uint8_t tri_add(tri_t *tri, uint32_t *tri_cunt, uint32_t tri_cap, const double *point, uint32_t va, uint32_t vb, uint32_t vc)
 {
     uint32_t slot = 0;
     uint32_t scan = 0;
     uint32_t swap = 0;
     double orient = 0.0;
 
-    orient = tri_area_get(points[va * 2], points[va * 2 + 1], points[vb * 2], points[vb * 2 + 1], points[vc * 2], points[vc * 2 + 1]);
+    orient = tri_area_get(point[va * 2], point[va * 2 + 1], point[vb * 2], point[vb * 2 + 1], point[vc * 2], point[vc * 2 + 1]);
     if (orient < 0.0)
     {
         swap = vb;
@@ -141,7 +141,7 @@ static uint8_t tri_add(tri_t *tri, uint32_t *tri_cunt, uint32_t tri_cap, const d
     return LDG_TRUTH_TRUE;
 }
 
-uint32_t ldg_math_polygon_triangulate(const double *vert, uint32_t vert_cunt, const uint32_t *ring_start, uint32_t ring_cunt, ldg_mem_pool_t *pool, uint32_t *out_idx, uint32_t out_idx_cap, uint32_t *out_idx_cunt)
+uint32_t ldg_math_polygon_tri(const double *vert, uint32_t vert_cunt, const uint32_t *ring_start, uint32_t ring_cunt, ldg_mem_pool_t *pool, uint32_t *out_idx, uint32_t out_idx_cap, uint32_t *out_idx_cunt)
 {
     tri_node_t *node = 0x0;
     uint64_t node_cap = 0;
@@ -162,8 +162,8 @@ uint32_t ldg_math_polygon_triangulate(const double *vert, uint32_t vert_cunt, co
     uint32_t walk_next = 0;
     uint32_t node_prev = 0;
     uint32_t node_next = 0;
-    uint32_t anchor_copy = 0;
-    uint32_t hole_copy = 0;
+    uint32_t anchor_cpy = 0;
+    uint32_t hole_cpy = 0;
     uint32_t anchor_next = 0;
     uint32_t hole_prev = 0;
     uint32_t remaining = 0;
@@ -310,20 +310,20 @@ uint32_t ldg_math_polygon_triangulate(const double *vert, uint32_t vert_cunt, co
         while (walk != hd);
         bridge_outer = visible;
 
-        anchor_copy = node_cunt;
-        hole_copy = node_cunt + 1;
-        node[anchor_copy] = node[bridge_outer];
-        node[hole_copy] = node[bridge_hole];
+        anchor_cpy = node_cunt;
+        hole_cpy = node_cunt + 1;
+        node[anchor_cpy] = node[bridge_outer];
+        node[hole_cpy] = node[bridge_hole];
         anchor_next = node[bridge_outer].next;
         hole_prev = node[bridge_hole].prev;
         node[bridge_outer].next = bridge_hole;
         node[bridge_hole].prev = bridge_outer;
-        node[anchor_copy].next = anchor_next;
-        node[anchor_next].prev = anchor_copy;
-        node[hole_copy].next = anchor_copy;
-        node[anchor_copy].prev = hole_copy;
-        node[hole_prev].next = hole_copy;
-        node[hole_copy].prev = hole_prev;
+        node[anchor_cpy].next = anchor_next;
+        node[anchor_next].prev = anchor_cpy;
+        node[hole_cpy].next = anchor_cpy;
+        node[anchor_cpy].prev = hole_cpy;
+        node[hole_prev].next = hole_cpy;
+        node[hole_cpy].prev = hole_prev;
         node_cunt += 2;
     }
 
@@ -413,9 +413,9 @@ uint32_t ldg_math_polygon_triangulate(const double *vert, uint32_t vert_cunt, co
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, const uint32_t *segment, uint32_t segment_cunt, ldg_mem_pool_t *pool, uint32_t *out_idx, uint32_t out_idx_cap, uint32_t *out_idx_cunt)
+uint32_t ldg_math_delaunay_tri(const double *vert, uint32_t vert_cunt, const uint32_t *segment, uint32_t segment_cunt, ldg_mem_pool_t *pool, uint32_t *out_idx, uint32_t out_idx_cap, uint32_t *out_idx_cunt)
 {
-    double *points = 0x0;
+    double *point = 0x0;
     tri_t *tri = 0x0;
     uint32_t *bad = 0x0;
     uint32_t *edge_from_list = 0x0;
@@ -478,7 +478,7 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
     point_total = vert_cunt + 3;
     tri_cap = 2 * point_total + 16;
 
-    status = ldg_mem_pool_alloc(pool, (uint64_t)point_total * 2 * sizeof(double), (void **)&points);
+    status = ldg_mem_pool_alloc(pool, (uint64_t)point_total * 2 * sizeof(double), (void **)&point);
     if (LDG_UNLIKELY(status != 0)) { return LDG_ERR_ALLOC_NULL; }
 
     status = ldg_mem_pool_alloc(pool, (uint64_t)tri_cap * sizeof(tri_t), (void **)&tri);
@@ -507,8 +507,8 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
     max_y = vert[1];
     for (point_idx = 0; point_idx < vert_cunt; point_idx++)
     {
-        points[point_idx * 2] = vert[point_idx * 2];
-        points[point_idx * 2 + 1] = vert[point_idx * 2 + 1];
+        point[point_idx * 2] = vert[point_idx * 2];
+        point[point_idx * 2 + 1] = vert[point_idx * 2 + 1];
         if (vert[point_idx * 2] < min_x) { min_x = vert[point_idx * 2]; }
 
         if (vert[point_idx * 2] > max_x) { max_x = vert[point_idx * 2]; }
@@ -528,12 +528,12 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
     super0 = vert_cunt;
     super1 = vert_cunt + 1;
     super2 = vert_cunt + 2;
-    points[super0 * 2] = mid_x - 2.0 * big;
-    points[super0 * 2 + 1] = mid_y - big;
-    points[super1 * 2] = mid_x + 2.0 * big;
-    points[super1 * 2 + 1] = mid_y - big;
-    points[super2 * 2] = mid_x;
-    points[super2 * 2 + 1] = mid_y + 2.0 * big;
+    point[super0 * 2] = mid_x - 2.0 * big;
+    point[super0 * 2 + 1] = mid_y - big;
+    point[super1 * 2] = mid_x + 2.0 * big;
+    point[super1 * 2 + 1] = mid_y - big;
+    point[super2 * 2] = mid_x;
+    point[super2 * 2 + 1] = mid_y + 2.0 * big;
 
     tri[0].va = super0;
     tri[0].vb = super1;
@@ -548,7 +548,7 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
         {
             if (tri[tri_idx].alive != LDG_TRUTH_TRUE) { continue; }
 
-            if (tri_incircle_is(points[tri[tri_idx].va * 2], points[tri[tri_idx].va * 2 + 1], points[tri[tri_idx].vb * 2], points[tri[tri_idx].vb * 2 + 1], points[tri[tri_idx].vc * 2], points[tri[tri_idx].vc * 2 + 1], points[point_idx * 2], points[point_idx * 2 + 1]) == LDG_TRUTH_TRUE)
+            if (tri_incircle_is(point[tri[tri_idx].va * 2], point[tri[tri_idx].va * 2 + 1], point[tri[tri_idx].vb * 2], point[tri[tri_idx].vb * 2 + 1], point[tri[tri_idx].vc * 2], point[tri[tri_idx].vc * 2 + 1], point[point_idx * 2], point[point_idx * 2 + 1]) == LDG_TRUTH_TRUE)
             {
                 bad[bad_cunt] = tri_idx;
                 bad_cunt++;
@@ -584,7 +584,7 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
 
         for (bad_idx = 0; bad_idx < bad_cunt; bad_idx++) { tri[bad[bad_idx]].alive = LDG_TRUTH_FALSE; }
 
-        for (edge_idx = 0; edge_idx < edge_cunt; edge_idx++) { if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, points, edge_from_list[edge_idx], edge_to_list[edge_idx], point_idx) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; } }
+        for (edge_idx = 0; edge_idx < edge_cunt; edge_idx++) { if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, point, edge_from_list[edge_idx], edge_to_list[edge_idx], point_idx) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; } }
     }
 
     for (seg_idx = 0; seg_idx < segment_cunt; seg_idx++)
@@ -616,7 +616,7 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
 
                 if (edge_from == seg_a || edge_from == seg_b || edge_to == seg_a || edge_to == seg_b) { continue; }
 
-                if (tri_segments_cross_is(points[seg_a * 2], points[seg_a * 2 + 1], points[seg_b * 2], points[seg_b * 2 + 1], points[edge_from * 2], points[edge_from * 2 + 1], points[edge_to * 2], points[edge_to * 2 + 1]) != LDG_TRUTH_TRUE) { continue; }
+                if (tri_segments_cross_is(point[seg_a * 2], point[seg_a * 2 + 1], point[seg_b * 2], point[seg_b * 2 + 1], point[edge_from * 2], point[edge_from * 2 + 1], point[edge_to * 2], point[edge_to * 2 + 1]) != LDG_TRUTH_TRUE) { continue; }
 
                 edge_from_list[cross_tail] = edge_from;
                 edge_to_list[cross_tail] = edge_to;
@@ -649,7 +649,7 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
             apex_lhs = tri_apex_get(&tri[lhs_tri], edge_from, edge_to);
             apex_rhs = tri_apex_get(&tri[rhs_tri], edge_from, edge_to);
 
-            if (tri_segments_cross_is(points[edge_from * 2], points[edge_from * 2 + 1], points[edge_to * 2], points[edge_to * 2 + 1], points[apex_lhs * 2], points[apex_lhs * 2 + 1], points[apex_rhs * 2], points[apex_rhs * 2 + 1]) != LDG_TRUTH_TRUE)
+            if (tri_segments_cross_is(point[edge_from * 2], point[edge_from * 2 + 1], point[edge_to * 2], point[edge_to * 2 + 1], point[apex_lhs * 2], point[apex_lhs * 2 + 1], point[apex_rhs * 2], point[apex_rhs * 2 + 1]) != LDG_TRUTH_TRUE)
             {
                 edge_from_list[cross_tail] = edge_from;
                 edge_to_list[cross_tail] = edge_to;
@@ -661,13 +661,13 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
 
             tri[lhs_tri].alive = LDG_TRUTH_FALSE;
             tri[rhs_tri].alive = LDG_TRUTH_FALSE;
-            if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, points, apex_lhs, apex_rhs, edge_from) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
+            if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, point, apex_lhs, apex_rhs, edge_from) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
 
-            if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, points, apex_lhs, apex_rhs, edge_to) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
+            if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, point, apex_lhs, apex_rhs, edge_to) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
 
             defer_run = 0;
 
-            if (tri_segments_cross_is(points[seg_a * 2], points[seg_a * 2 + 1], points[seg_b * 2], points[seg_b * 2 + 1], points[apex_lhs * 2], points[apex_lhs * 2 + 1], points[apex_rhs * 2], points[apex_rhs * 2 + 1]) == LDG_TRUTH_TRUE)
+            if (tri_segments_cross_is(point[seg_a * 2], point[seg_a * 2 + 1], point[seg_b * 2], point[seg_b * 2 + 1], point[apex_lhs * 2], point[apex_lhs * 2 + 1], point[apex_rhs * 2], point[apex_rhs * 2 + 1]) == LDG_TRUTH_TRUE)
             {
                 edge_from_list[cross_tail] = apex_lhs;
                 edge_to_list[cross_tail] = apex_rhs;
@@ -708,15 +708,15 @@ uint32_t ldg_math_delaunay_triangulate(const double *vert, uint32_t vert_cunt, c
                 apex_lhs = tri_apex_get(&tri[lhs_tri], edge_from, edge_to);
                 apex_rhs = tri_apex_get(&tri[rhs_tri], edge_from, edge_to);
 
-                if (tri_incircle_is(points[tri[lhs_tri].va * 2], points[tri[lhs_tri].va * 2 + 1], points[tri[lhs_tri].vb * 2], points[tri[lhs_tri].vb * 2 + 1], points[tri[lhs_tri].vc * 2], points[tri[lhs_tri].vc * 2 + 1], points[apex_rhs * 2], points[apex_rhs * 2 + 1]) != LDG_TRUTH_TRUE) { continue; }
+                if (tri_incircle_is(point[tri[lhs_tri].va * 2], point[tri[lhs_tri].va * 2 + 1], point[tri[lhs_tri].vb * 2], point[tri[lhs_tri].vb * 2 + 1], point[tri[lhs_tri].vc * 2], point[tri[lhs_tri].vc * 2 + 1], point[apex_rhs * 2], point[apex_rhs * 2 + 1]) != LDG_TRUTH_TRUE) { continue; }
 
-                if (tri_segments_cross_is(points[edge_from * 2], points[edge_from * 2 + 1], points[edge_to * 2], points[edge_to * 2 + 1], points[apex_lhs * 2], points[apex_lhs * 2 + 1], points[apex_rhs * 2], points[apex_rhs * 2 + 1]) != LDG_TRUTH_TRUE) { continue; }
+                if (tri_segments_cross_is(point[edge_from * 2], point[edge_from * 2 + 1], point[edge_to * 2], point[edge_to * 2 + 1], point[apex_lhs * 2], point[apex_lhs * 2 + 1], point[apex_rhs * 2], point[apex_rhs * 2 + 1]) != LDG_TRUTH_TRUE) { continue; }
 
                 tri[lhs_tri].alive = LDG_TRUTH_FALSE;
                 tri[rhs_tri].alive = LDG_TRUTH_FALSE;
-                if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, points, apex_lhs, apex_rhs, edge_from) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
+                if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, point, apex_lhs, apex_rhs, edge_from) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
 
-                if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, points, apex_lhs, apex_rhs, edge_to) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
+                if (LDG_UNLIKELY(tri_add(tri, &tri_cunt, tri_cap, point, apex_lhs, apex_rhs, edge_to) != LDG_TRUTH_TRUE)) { return LDG_ERR_ALLOC_NULL; }
 
                 new_from_list[edge_idx] = apex_lhs;
                 new_to_list[edge_idx] = apex_rhs;

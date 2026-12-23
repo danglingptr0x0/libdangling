@@ -80,7 +80,7 @@ static uint32_t proc_fd_close(uint64_t *slot)
     return LDG_ERR_AOK;
 }
 
-static uint32_t proc_nonblock_set(int32_t fd)
+static uint32_t proc_non_blocking_set(int32_t fd)
 {
     int32_t flags = 0;
 
@@ -320,7 +320,7 @@ uint32_t ldg_sys_proc_spawn(const char *path, const char *const *argv, const cha
     close(pipe_out[LDG_SYS_PROC_PIPE_WR]);
     close(pipe_err[LDG_SYS_PROC_PIPE_WR]);
 
-    ret = proc_nonblock_set(pipe_out[LDG_SYS_PROC_PIPE_RD]);
+    ret = proc_non_blocking_set(pipe_out[LDG_SYS_PROC_PIPE_RD]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         close(pipe_in[LDG_SYS_PROC_PIPE_WR]);
@@ -329,7 +329,7 @@ uint32_t ldg_sys_proc_spawn(const char *path, const char *const *argv, const cha
         return ret;
     }
 
-    ret = proc_nonblock_set(pipe_err[LDG_SYS_PROC_PIPE_RD]);
+    ret = proc_non_blocking_set(pipe_err[LDG_SYS_PROC_PIPE_RD]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         close(pipe_in[LDG_SYS_PROC_PIPE_WR]);
@@ -338,7 +338,7 @@ uint32_t ldg_sys_proc_spawn(const char *path, const char *const *argv, const cha
         return ret;
     }
 
-    ret = proc_nonblock_set(pipe_in[LDG_SYS_PROC_PIPE_WR]);
+    ret = proc_non_blocking_set(pipe_in[LDG_SYS_PROC_PIPE_WR]);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         close(pipe_in[LDG_SYS_PROC_PIPE_WR]);
@@ -497,15 +497,15 @@ uint32_t ldg_sys_proc_close(ldg_sys_proc_t *proc)
     return first;
 }
 
-static uint8_t proc_digits_only_is(const char *text)
+static uint8_t proc_digits_only_is(const char *txt)
 {
     uint64_t idx = 0;
 
-    if (text[idx] == LDG_STR_TERM) { return LDG_TRUTH_FALSE; }
+    if (txt[idx] == LDG_STR_TERM) { return LDG_TRUTH_FALSE; }
 
-    while (text[idx] != LDG_STR_TERM)
+    while (txt[idx] != LDG_STR_TERM)
     {
-        if (ldg_char_digit_is((uint8_t)text[idx]) != LDG_TRUTH_TRUE) { return LDG_TRUTH_FALSE; }
+        if (ldg_char_digit_is((uint8_t)txt[idx]) != LDG_TRUTH_TRUE) { return LDG_TRUTH_FALSE; }
 
         idx++;
     }
@@ -513,7 +513,7 @@ static uint8_t proc_digits_only_is(const char *text)
     return LDG_TRUTH_TRUE;
 }
 
-static uint32_t proc_text_rd(const char *path, char *buff, uint64_t cap)
+static uint32_t proc_txt_rd(const char *path, char *buff, uint64_t cap)
 {
     int32_t fd = 0;
     int64_t got = 0;
@@ -536,20 +536,20 @@ static uint32_t proc_text_rd(const char *path, char *buff, uint64_t cap)
     return LDG_ERR_AOK;
 }
 
-static uint32_t proc_parent_get(const char *pid_text)
+static uint32_t proc_parent_get(const char *pid_txt)
 {
     char path[LDG_SYS_PROC_PATH_CAP] = LDG_ARR_ZERO_INIT;
     char stat[LDG_SYS_PROC_STAT_CAP] = LDG_ARR_ZERO_INIT;
-    char text[LDG_SYS_PROC_DEC_CAP] = LDG_ARR_ZERO_INIT;
+    char txt[LDG_SYS_PROC_DEC_CAP] = LDG_ARR_ZERO_INIT;
     dword_t parent = 0;
     uint64_t idx = 0;
     uint64_t field = 0;
     uint64_t span = 0;
     uint64_t path_len = 0;
 
-    if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_SYS_PROC_FMT_STAT, pid_text) != LDG_ERR_AOK) { return LDG_SYS_PROC_NO_PARENT; }
+    if (ldg_str_fmt(path, sizeof(path), &path_len, LDG_SYS_PROC_FMT_STAT, pid_txt) != LDG_ERR_AOK) { return LDG_SYS_PROC_NO_PARENT; }
 
-    if (proc_text_rd(path, stat, sizeof(stat)) != LDG_ERR_AOK) { return LDG_SYS_PROC_NO_PARENT; }
+    if (proc_txt_rd(path, stat, sizeof(stat)) != LDG_ERR_AOK) { return LDG_SYS_PROC_NO_PARENT; }
 
     while (stat[idx] != LDG_STR_TERM && stat[idx] != LDG_SYS_PROC_PAREN_CLOSE) { idx++; }
 
@@ -564,16 +564,16 @@ static uint32_t proc_parent_get(const char *pid_text)
 
     while (ldg_char_digit_is((uint8_t)stat[idx]) == LDG_TRUTH_TRUE && span + LDG_SYS_PROC_STEP < LDG_SYS_PROC_DEC_CAP)
     {
-        text[span] = stat[idx];
+        txt[span] = stat[idx];
         span++;
         idx++;
     }
 
-    text[span] = LDG_STR_TERM;
+    txt[span] = LDG_STR_TERM;
 
     if (span == 0) { return LDG_SYS_PROC_NO_PARENT; }
 
-    if (ldg_str_to_dec(text, &parent) != LDG_ERR_AOK) { return LDG_SYS_PROC_NO_PARENT; }
+    if (ldg_str_to_dec(txt, &parent) != LDG_ERR_AOK) { return LDG_SYS_PROC_NO_PARENT; }
 
     return parent;
 }
@@ -679,7 +679,7 @@ uint32_t ldg_sys_proc_list(ldg_sys_proc_info_t *out, uint64_t cap, uint64_t *out
 
     while (ent != 0x0 && found < cap)
     {
-        if (proc_digits_only_is(ent->d_name) == LDG_TRUTH_TRUE && ldg_str_fmt(path, sizeof(path), &path_len, LDG_SYS_PROC_FMT_COMM, ent->d_name) == LDG_ERR_AOK && proc_text_rd(path, comm, sizeof(comm)) == LDG_ERR_AOK)
+        if (proc_digits_only_is(ent->d_name) == LDG_TRUTH_TRUE && ldg_str_fmt(path, sizeof(path), &path_len, LDG_SYS_PROC_FMT_COMM, ent->d_name) == LDG_ERR_AOK && proc_txt_rd(path, comm, sizeof(comm)) == LDG_ERR_AOK)
         {
             for (idx = 0; comm[idx] != LDG_STR_TERM; idx++) { if (comm[idx] == LDG_SYS_PROC_NEWLINE)
                 {
@@ -735,7 +735,7 @@ uint8_t ldg_sys_proc_name_running_is(const char *name)
 
     while (ent != 0x0 && res != LDG_TRUTH_TRUE)
     {
-        if (proc_digits_only_is(ent->d_name) == LDG_TRUTH_TRUE && ldg_str_fmt(path, sizeof(path), &path_len, LDG_SYS_PROC_FMT_COMM, ent->d_name) == LDG_ERR_AOK && proc_text_rd(path, comm, sizeof(comm)) == LDG_ERR_AOK)
+        if (proc_digits_only_is(ent->d_name) == LDG_TRUTH_TRUE && ldg_str_fmt(path, sizeof(path), &path_len, LDG_SYS_PROC_FMT_COMM, ent->d_name) == LDG_ERR_AOK && proc_txt_rd(path, comm, sizeof(comm)) == LDG_ERR_AOK)
         {
             for (idx = 0; comm[idx] != LDG_STR_TERM; idx++) { if (comm[idx] == LDG_SYS_PROC_NEWLINE)
                 {
@@ -1011,4 +1011,73 @@ uint32_t ldg_sys_proc_term(ldg_sys_proc_t *proc, uint32_t exit_code)
     if (proc->pid == (uint32_t)getpid()) { _Exit((int32_t)exit_code); }
 
     return ldg_sys_proc_kill(proc);
+}
+
+uint32_t ldg_sys_proc_perm_req(ldg_sys_proc_t *proc, uint32_t perm)
+{
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(perm != LDG_SYS_PROC_PERM_SUSPEND)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (kill((int32_t)proc->pid, LDG_SYS_PROC_SIG_PROBE) == 0) { return LDG_ERR_AOK; }
+
+    if (errno == ESRCH) { return LDG_ERR_NOT_FOUND; }
+
+    return LDG_ERR_DENIED;
+}
+
+uint8_t ldg_sys_proc_perm_has(const ldg_sys_proc_t *proc, uint32_t perm)
+{
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(perm != LDG_SYS_PROC_PERM_SUSPEND)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (kill((int32_t)proc->pid, LDG_SYS_PROC_SIG_PROBE) == 0) { return LDG_TRUTH_TRUE; }
+
+    if (errno == ESRCH) { return LDG_ERR_NOT_FOUND; }
+
+    return LDG_TRUTH_FALSE;
+}
+
+uint32_t ldg_sys_proc_suspend(ldg_sys_proc_t *proc)
+{
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(proc->suspended)) { return LDG_ERR_BUSY; }
+
+    if (LDG_UNLIKELY(kill((int32_t)proc->pid, SIGSTOP) != 0))
+    {
+        if (errno == ESRCH) { return LDG_ERR_NOT_FOUND; }
+
+        return LDG_ERR_DENIED;
+    }
+
+    if (proc->pid != (uint32_t)getpid()) { proc->suspended = LDG_TRUTH_TRUE; }
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_sys_proc_resume(ldg_sys_proc_t *proc)
+{
+    if (LDG_UNLIKELY(!proc)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(proc->handle == LDG_SYS_PROC_HANDLE_NONE)) { return LDG_ERR_NOT_INIT; }
+
+    if (LDG_UNLIKELY(!proc->suspended)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(kill((int32_t)proc->pid, SIGCONT) != 0))
+    {
+        if (errno == ESRCH) { return LDG_ERR_NOT_FOUND; }
+
+        return LDG_ERR_DENIED;
+    }
+
+    proc->suspended = LDG_TRUTH_FALSE;
+    return LDG_ERR_AOK;
 }

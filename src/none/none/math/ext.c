@@ -11,18 +11,18 @@
 
 uint32_t ldg_math_ext_norm_get(ldg_math_ext_t src, ldg_math_field_elem_t *out)
 {
-    ldg_math_field_elem_t lo_reduced = 0;
-    ldg_math_field_elem_t hi_reduced = 0;
-    ldg_math_field_elem_t lo_square = 0;
-    ldg_math_field_elem_t hi_square = 0;
+    ldg_math_field_elem_t low_reduced = 0;
+    ldg_math_field_elem_t high_reduced = 0;
+    ldg_math_field_elem_t low_square = 0;
+    ldg_math_field_elem_t high_square = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    lo_reduced = ldg_math_field_reduce(src.lo);
-    hi_reduced = ldg_math_field_reduce(src.hi);
-    lo_square = ldg_math_field_mul(lo_reduced, lo_reduced);
-    hi_square = ldg_math_field_mul(LDG_MATH_EXT_NON_RESIDUE, ldg_math_field_mul(hi_reduced, hi_reduced));
-    *out = ldg_math_field_sub(lo_square, hi_square);
+    low_reduced = ldg_math_field_reduce(src.low);
+    high_reduced = ldg_math_field_reduce(src.high);
+    low_square = ldg_math_field_mul(low_reduced, low_reduced);
+    high_square = ldg_math_field_mul(LDG_MATH_EXT_NON_RESIDUE, ldg_math_field_mul(high_reduced, high_reduced));
+    *out = ldg_math_field_sub(low_square, high_square);
 
     return LDG_ERR_AOK;
 }
@@ -35,8 +35,8 @@ uint32_t ldg_math_ext_invert_get(ldg_math_ext_t src, ldg_math_ext_t *out)
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    out->lo = LDG_MATH_FIELD_ADD_IDENT;
-    out->hi = LDG_MATH_FIELD_ADD_IDENT;
+    out->low = LDG_MATH_FIELD_ADD_IDENT;
+    out->high = LDG_MATH_FIELD_ADD_IDENT;
 
     if (LDG_UNLIKELY(ldg_math_ext_zero_is(src) == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -48,8 +48,8 @@ uint32_t ldg_math_ext_invert_get(ldg_math_ext_t src, ldg_math_ext_t *out)
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    out->lo = ldg_math_field_mul(ldg_math_field_reduce(src.lo), norm_inverse);
-    out->hi = ldg_math_field_mul(ldg_math_field_neg(ldg_math_field_reduce(src.hi)), norm_inverse);
+    out->low = ldg_math_field_mul(ldg_math_field_reduce(src.low), norm_inverse);
+    out->high = ldg_math_field_mul(ldg_math_field_neg(ldg_math_field_reduce(src.high)), norm_inverse);
 
     return LDG_ERR_AOK;
 }
@@ -63,8 +63,8 @@ uint32_t ldg_math_ext_pwr_get(ldg_math_ext_t base, uint64_t exp, ldg_math_ext_t 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     acc = ldg_math_ext_base_embed(LDG_MATH_FIELD_MUL_IDENT);
-    curr.lo = ldg_math_field_reduce(base.lo);
-    curr.hi = ldg_math_field_reduce(base.hi);
+    curr.low = ldg_math_field_reduce(base.low);
+    curr.high = ldg_math_field_reduce(base.high);
     bit_walk = exp;
 
     while (bit_walk != 0)

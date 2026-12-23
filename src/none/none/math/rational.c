@@ -5,20 +5,20 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 
-#define LDG_MATH_RATIONAL_LIMB_HI_IDX 1
+#define LDG_MATH_RATIONAL_LIMB_HIGH_IDX 1
 #define LDG_MATH_RATIONAL_SIGN_STEP 1
 
 typedef struct ldg_math_rational_wide
 {
     ldg_uint128_t mag;
-    ldg_uint128_t den;
+    ldg_uint128_t denominator;
     uint8_t neg;
     uint8_t pudding[7];
 } ldg_math_rational_wide_t;
 
 static uint8_t rational_uint128_zero_is(const ldg_uint128_t *val)
 {
-    if (val->limb[0] == 0 && val->limb[LDG_MATH_RATIONAL_LIMB_HI_IDX] == 0) { return LDG_TRUTH_TRUE; }
+    if (val->limb[0] == 0 && val->limb[LDG_MATH_RATIONAL_LIMB_HIGH_IDX] == 0) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
@@ -86,35 +86,35 @@ static uint32_t rational_finish(const ldg_math_rational_wide_t *wide, ldg_math_r
 {
     ldg_uint128_t gcd = LDG_STRUCT_ZERO_INIT;
     ldg_uint128_t mag = LDG_STRUCT_ZERO_INIT;
-    ldg_uint128_t den = LDG_STRUCT_ZERO_INIT;
+    ldg_uint128_t denominator = LDG_STRUCT_ZERO_INIT;
     ldg_uint128_t rem = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
 
     if (rational_uint128_zero_is(&wide->mag) == LDG_TRUTH_TRUE)
     {
         out->num = (int64_t)wide->mag.limb[0];
-        out->den = LDG_MATH_RATIONAL_WHOLE_DEN;
+        out->den = LDG_MATH_RATIONAL_WHOLE_DENOMINATOR;
 
         return LDG_ERR_AOK;
     }
 
-    ret = rational_gcd_get(&wide->mag, &wide->den, &gcd);
+    ret = rational_gcd_get(&wide->mag, &wide->denominator, &gcd);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = ldg_arith_uint128_div_compute(&wide->mag, &gcd, &mag, &rem);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_arith_uint128_div_compute(&wide->den, &gcd, &den, &rem);
+    ret = ldg_arith_uint128_div_compute(&wide->denominator, &gcd, &denominator, &rem);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(mag.limb[LDG_MATH_RATIONAL_LIMB_HI_IDX] != 0 || den.limb[LDG_MATH_RATIONAL_LIMB_HI_IDX] != 0)) { return LDG_ERR_RANGE; }
+    if (LDG_UNLIKELY(mag.limb[LDG_MATH_RATIONAL_LIMB_HIGH_IDX] != 0 || denominator.limb[LDG_MATH_RATIONAL_LIMB_HIGH_IDX] != 0)) { return LDG_ERR_RANGE; }
 
     if (wide->neg != LDG_TRUTH_TRUE)
     {
         if (LDG_UNLIKELY(mag.limb[0] > (uint64_t)INT64_MAX)) { return LDG_ERR_RANGE; }
 
         out->num = (int64_t)mag.limb[0];
-        out->den = den.limb[0];
+        out->den = denominator.limb[0];
 
         return LDG_ERR_AOK;
     }
@@ -122,7 +122,7 @@ static uint32_t rational_finish(const ldg_math_rational_wide_t *wide, ldg_math_r
     if (LDG_UNLIKELY(mag.limb[0] > (uint64_t)INT64_MAX + LDG_MATH_RATIONAL_SIGN_STEP)) { return LDG_ERR_RANGE; }
 
     out->num = -(int64_t)(mag.limb[0] - LDG_MATH_RATIONAL_SIGN_STEP) - LDG_MATH_RATIONAL_SIGN_STEP;
-    out->den = den.limb[0];
+    out->den = denominator.limb[0];
 
     return LDG_ERR_AOK;
 }
@@ -148,7 +148,7 @@ static uint32_t rational_sum(const ldg_math_rational_t *lhs, const ldg_math_rati
     ret = rational_uint128_mul(rational_mag_get(rhs->num), lhs->den, &rhs_cross);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = rational_uint128_mul(lhs->den, rhs->den, &wide.den);
+    ret = rational_uint128_mul(lhs->den, rhs->den, &wide.denominator);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (lhs_neg == rhs_neg)
@@ -180,16 +180,16 @@ static uint32_t rational_sum(const ldg_math_rational_t *lhs, const ldg_math_rati
     return rational_finish(&wide, out);
 }
 
-uint32_t ldg_math_rational_set(int64_t num, uint64_t den, ldg_math_rational_t *out)
+uint32_t ldg_math_rational_set(int64_t num, uint64_t denominator, ldg_math_rational_t *out)
 {
     ldg_math_rational_wide_t wide = LDG_STRUCT_ZERO_INIT;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    if (LDG_UNLIKELY(den == 0)) { return LDG_ERR_MATH_VAL_INVALID; }
+    if (LDG_UNLIKELY(denominator == 0)) { return LDG_ERR_MATH_VAL_INVALID; }
 
     wide.mag.limb[0] = rational_mag_get(num);
-    wide.den.limb[0] = den;
+    wide.denominator.limb[0] = denominator;
     wide.neg = rational_neg_is(num);
 
     return rational_finish(&wide, out);
@@ -251,7 +251,7 @@ uint32_t ldg_math_rational_mul(const ldg_math_rational_t *lhs, const ldg_math_ra
     ret = rational_uint128_mul(rational_mag_get(lhs->num), rational_mag_get(rhs->num), &wide.mag);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = rational_uint128_mul(lhs->den, rhs->den, &wide.den);
+    ret = rational_uint128_mul(lhs->den, rhs->den, &wide.denominator);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     wide.neg = (rational_neg_is(lhs->num) != rational_neg_is(rhs->num)) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
@@ -277,7 +277,7 @@ uint32_t ldg_math_rational_div(const ldg_math_rational_t *lhs, const ldg_math_ra
     ret = rational_uint128_mul(rational_mag_get(lhs->num), rhs->den, &wide.mag);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = rational_uint128_mul(lhs->den, rational_mag_get(rhs->num), &wide.den);
+    ret = rational_uint128_mul(lhs->den, rational_mag_get(rhs->num), &wide.denominator);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     wide.neg = (rational_neg_is(lhs->num) != rational_neg_is(rhs->num)) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
@@ -296,13 +296,13 @@ uint32_t ldg_math_rational_neg(const ldg_math_rational_t *val, ldg_math_rational
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     wide.mag.limb[0] = rational_mag_get(val->num);
-    wide.den.limb[0] = val->den;
+    wide.denominator.limb[0] = val->den;
     wide.neg = (val->num > 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 
     return rational_finish(&wide, out);
 }
 
-uint32_t ldg_math_rational_abs(const ldg_math_rational_t *val, ldg_math_rational_t *out)
+uint32_t ldg_math_rational_absolute_get(const ldg_math_rational_t *val, ldg_math_rational_t *out)
 {
     ldg_math_rational_wide_t wide = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
@@ -313,7 +313,7 @@ uint32_t ldg_math_rational_abs(const ldg_math_rational_t *val, ldg_math_rational
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     wide.mag.limb[0] = rational_mag_get(val->num);
-    wide.den.limb[0] = val->den;
+    wide.denominator.limb[0] = val->den;
     wide.neg = LDG_TRUTH_FALSE;
 
     return rational_finish(&wide, out);
@@ -413,7 +413,7 @@ uint32_t ldg_math_rational_uint64_mul(const ldg_math_rational_t *val, uint64_t f
     ret = rational_uint128_mul(rational_mag_get(val->num), factor, &wide.mag);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    wide.den.limb[0] = val->den;
+    wide.denominator.limb[0] = val->den;
     wide.neg = rational_neg_is(val->num);
 
     return rational_finish(&wide, out);

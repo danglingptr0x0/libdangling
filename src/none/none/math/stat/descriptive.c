@@ -177,53 +177,53 @@ LDG_EXPORT uint32_t ldg_math_stat_kurt_get(const double *val, uint64_t cunt, dou
     return LDG_ERR_AOK;
 }
 
-static uint32_t ldg_math_stat_quantile_pick(const double *val, uint64_t cunt, double level, double *scratch, double *out)
+static uint32_t ldg_math_stat_quantile_pick(const double *val, uint64_t cunt, double lvl, double *buff, double *out)
 {
-    uint64_t lo = 0;
-    uint64_t hi = 0;
+    uint64_t low = 0;
+    uint64_t high = 0;
     double pos = 0.0;
     double frac = 0.0;
-    double lo_val = 0.0;
-    double hi_val = 0.0;
+    double low_val = 0.0;
+    double high_val = 0.0;
 
-    if (LDG_UNLIKELY(ldg_mem_cpy(scratch, val, cunt * sizeof(double)) != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(ldg_mem_cpy(buff, val, cunt * sizeof(double)) != LDG_ERR_AOK)) { return LDG_ERR_INVALID; }
 
-    ldg_math_stat_sort(scratch, cunt);
+    ldg_math_stat_sort(buff, cunt);
 
-    pos = level * (double)(cunt - 1);
-    lo = (uint64_t)pos;
-    hi = lo + 1;
-    frac = pos - (double)lo;
-    lo_val = scratch[lo];
-    hi_val = (hi < cunt) ? scratch[hi] : scratch[lo];
-    *out = lo_val + frac * (hi_val - lo_val);
+    pos = lvl * (double)(cunt - 1);
+    low = (uint64_t)pos;
+    high = low + 1;
+    frac = pos - (double)low;
+    low_val = buff[low];
+    high_val = (high < cunt) ? buff[high] : buff[low];
+    *out = low_val + frac * (high_val - low_val);
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_stat_quantile_get(const double *val, uint64_t cunt, double level, double *scratch, uint64_t scratch_cunt, double *out)
+LDG_EXPORT uint32_t ldg_math_stat_quantile_get(const double *val, uint64_t cunt, double lvl, double *buff, uint64_t buff_cunt, double *out)
 {
-    if (LDG_UNLIKELY(!val || !scratch || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!val || !buff || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out = 0.0;
     if (LDG_UNLIKELY(cunt == 0)) { return LDG_ERR_EMPTY; }
 
-    if (LDG_UNLIKELY(scratch_cunt < cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(buff_cunt < cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(level < 0.0 || level > 1.0)) { return LDG_ERR_RANGE; }
+    if (LDG_UNLIKELY(lvl < 0.0 || lvl > 1.0)) { return LDG_ERR_RANGE; }
 
-    return ldg_math_stat_quantile_pick(val, cunt, level, scratch, out);
+    return ldg_math_stat_quantile_pick(val, cunt, lvl, buff, out);
 }
 
-LDG_EXPORT uint32_t ldg_math_stat_median_get(const double *val, uint64_t cunt, double *scratch, uint64_t scratch_cunt, double *out)
+LDG_EXPORT uint32_t ldg_math_stat_median_get(const double *val, uint64_t cunt, double *buff, uint64_t buff_cunt, double *out)
 {
-    if (LDG_UNLIKELY(!val || !scratch || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!val || !buff || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out = 0.0;
     if (LDG_UNLIKELY(cunt == 0)) { return LDG_ERR_EMPTY; }
 
-    if (LDG_UNLIKELY(scratch_cunt < cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(buff_cunt < cunt)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    return ldg_math_stat_quantile_pick(val, cunt, 0.5, scratch, out);
+    return ldg_math_stat_quantile_pick(val, cunt, 0.5, buff, out);
 }
 
 static uint32_t ldg_math_stat_cov_cum(const double *arr_a, const double *arr_b, uint64_t cunt, double *mean_a, double *mean_b, double *m2_a, double *m2_b, double *co_m2)

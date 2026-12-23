@@ -25,7 +25,7 @@
 #define LDG_SYS_CMD_SUBKEY "\\shell\\open\\command"
 #define LDG_SYS_URL_PROTO_VAL "URL Protocol"
 #define LDG_SYS_URL_DESC_PREFIX "URL:"
-#define LDG_SYS_CMD_ARG_TOK "\"%\x31\""
+#define LDG_SYS_CMD_ARGUMENT_TOK "\"%\x31\""
 #define LDG_SYS_CRED_NO_FLAG 0
 #define LDG_SYS_CPU_CLASS_BASE 0
 #define LDG_SYS_CPU_GROUP_BITS 64
@@ -124,7 +124,7 @@ static uint8_t sys_group_holds_is(const GROUP_AFFINITY *affinity, uint32_t cpu_i
     return LDG_TRUTH_FALSE;
 }
 
-uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t level, uint64_t *out)
+uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t lvl, uint64_t *out)
 {
     uint8_t raw[LDG_SYS_CPU_INFO_BUFF_MAX] = LDG_ARR_ZERO_INIT;
     SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *entry = 0x0;
@@ -135,7 +135,7 @@ uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t level, uint64_t 
 
     *out = 0;
 
-    if (LDG_UNLIKELY(level == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(lvl == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     len = (DWORD)LDG_SYS_CPU_INFO_BUFF_MAX;
 
@@ -147,7 +147,7 @@ uint32_t ldg_sys_cpu_cache_width_get(uint32_t cpu_idx, uint32_t level, uint64_t 
 
         if (LDG_UNLIKELY(entry->Size == 0)) { return LDG_ERR_MEM_CORRUPTION; }
 
-        if (entry->Relationship == RelationCache && (uint32_t)entry->Cache.Level == level) { if (sys_group_holds_is(&entry->Cache.GroupMask, cpu_idx) == LDG_TRUTH_TRUE)
+        if (entry->Relationship == RelationCache && (uint32_t)entry->Cache.Level == lvl) { if (sys_group_holds_is(&entry->Cache.GroupMask, cpu_idx) == LDG_TRUTH_TRUE)
             {
                 *out = (uint64_t)entry->Cache.CacheSize;
                 return LDG_ERR_AOK;
@@ -343,13 +343,13 @@ static uint8_t sys_url_scheme_valid_is(const char *scheme)
 
     if (scheme[0] == LDG_STR_TERM) { return LDG_TRUTH_FALSE; }
 
-    if (ldg_char_alpha_is(scheme[0]) != LDG_TRUTH_TRUE) { return LDG_TRUTH_FALSE; }
+    if (ldg_char_alpha_is((uint8_t)scheme[0]) != LDG_TRUTH_TRUE) { return LDG_TRUTH_FALSE; }
 
     for (idx = 0; scheme[idx] != LDG_STR_TERM; idx++)
     {
         if (idx >= LDG_SYS_URL_SCHEME_MAX) { return LDG_TRUTH_FALSE; }
 
-        if (ldg_char_alnum_is(scheme[idx]) == LDG_TRUTH_TRUE) { continue; }
+        if (ldg_char_alnum_is((uint8_t)scheme[idx]) == LDG_TRUTH_TRUE) { continue; }
 
         if (scheme[idx] == '+' || scheme[idx] == '-' || scheme[idx] == '.') { continue; }
 
@@ -421,7 +421,7 @@ uint32_t ldg_sys_url_scheme_reg(const char *scheme, const char *exec_path, const
 
     if (LDG_UNLIKELY(ldg_str_fmt(desc, sizeof(desc), &fmt_len, "%.*s%.*s", (uint32_t)sizeof(LDG_SYS_URL_DESC_PREFIX), LDG_SYS_URL_DESC_PREFIX, (uint32_t)LDG_SYS_APP_NAME_MAX, app_name ? app_name : scheme) != LDG_ERR_AOK)) { return LDG_ERR_IO_FMT; }
 
-    if (LDG_UNLIKELY(ldg_str_fmt(cmd_ln, sizeof(cmd_ln), &fmt_len, "\"%.*s\" %.*s", (uint32_t)LDG_SYS_EXEC_BUFF_MAX, exec_buff, (uint32_t)sizeof(LDG_SYS_CMD_ARG_TOK), LDG_SYS_CMD_ARG_TOK) != LDG_ERR_AOK)) { return LDG_ERR_IO_FMT; }
+    if (LDG_UNLIKELY(ldg_str_fmt(cmd_ln, sizeof(cmd_ln), &fmt_len, "\"%.*s\" %.*s", (uint32_t)LDG_SYS_EXEC_BUFF_MAX, exec_buff, (uint32_t)sizeof(LDG_SYS_CMD_ARGUMENT_TOK), LDG_SYS_CMD_ARGUMENT_TOK) != LDG_ERR_AOK)) { return LDG_ERR_IO_FMT; }
 
     ret = sys_reg_str_set(key_path, 0x0, desc);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -432,7 +432,7 @@ uint32_t ldg_sys_url_scheme_reg(const char *scheme, const char *exec_path, const
     return sys_reg_str_set(cmd_path, 0x0, cmd_ln);
 }
 
-static uint32_t sys_secret_target_build(const char *app, const char *key, WCHAR *wide, int32_t wide_cap)
+static uint32_t sys_secret_tgt_build(const char *app, const char *key, WCHAR *wide, int32_t wide_cap)
 {
     char tgt[LDG_SYS_KEY_BUFF_MAX] = LDG_ARR_ZERO_INIT;
     uint64_t tgt_len = 0;
@@ -446,23 +446,23 @@ static uint32_t sys_secret_target_build(const char *app, const char *key, WCHAR 
 
 uint32_t ldg_sys_secret_set(const char *app, const char *key, const char *secret)
 {
-    WCHAR wide_target[LDG_SYS_KEY_BUFF_MAX] = LDG_ARR_ZERO_INIT;
+    WCHAR wide_tgt[LDG_SYS_KEY_BUFF_MAX] = LDG_ARR_ZERO_INIT;
     CREDENTIALW cred = LDG_STRUCT_ZERO_INIT;
     uint64_t secret_len = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!app || !key || !secret)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    ret = sys_secret_target_build(app, key, wide_target, LDG_SYS_KEY_BUFF_MAX);
+    ret = sys_secret_tgt_build(app, key, wide_tgt, LDG_SYS_KEY_BUFF_MAX);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     secret_len = (uint64_t)strlen(secret);
     if (LDG_UNLIKELY(secret_len > CRED_MAX_CREDENTIAL_BLOB_SIZE)) { return LDG_ERR_OVERFLOW; }
 
     cred.Type = CRED_TYPE_GENERIC;
-    cred.TargetName = wide_target;
+    cred.TargetName = wide_tgt;
     cred.CredentialBlobSize = (DWORD)secret_len;
-    cred.CredentialBlob = (LPBYTE)secret;
+    cred.CredentialBlob = (LPBYTE)(uintptr_t)secret;
     cred.Persist = CRED_PERSIST_LOCAL_MACHINE;
 
     if (LDG_UNLIKELY(!CredWriteW(&cred, LDG_SYS_CRED_NO_FLAG))) { return LDG_ERR_DENIED; }
@@ -472,7 +472,7 @@ uint32_t ldg_sys_secret_set(const char *app, const char *key, const char *secret
 
 uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_t out_size)
 {
-    WCHAR wide_target[LDG_SYS_KEY_BUFF_MAX] = LDG_ARR_ZERO_INIT;
+    WCHAR wide_tgt[LDG_SYS_KEY_BUFF_MAX] = LDG_ARR_ZERO_INIT;
     PCREDENTIALW cred = 0x0;
     uint64_t blob_size = 0;
     uint32_t ret = 0;
@@ -483,10 +483,10 @@ uint32_t ldg_sys_secret_get(const char *app, const char *key, char *out, uint64_
 
     out[0] = LDG_STR_TERM;
 
-    ret = sys_secret_target_build(app, key, wide_target, LDG_SYS_KEY_BUFF_MAX);
+    ret = sys_secret_tgt_build(app, key, wide_tgt, LDG_SYS_KEY_BUFF_MAX);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (!CredReadW(wide_target, CRED_TYPE_GENERIC, LDG_SYS_CRED_NO_FLAG, &cred)) { return LDG_ERR_NOT_FOUND; }
+    if (!CredReadW(wide_tgt, CRED_TYPE_GENERIC, LDG_SYS_CRED_NO_FLAG, &cred)) { return LDG_ERR_NOT_FOUND; }
 
     if (LDG_UNLIKELY(!cred)) { return LDG_ERR_NOT_FOUND; }
 
@@ -643,21 +643,21 @@ static uint32_t sys_notify_arm(void)
     return LDG_ERR_AOK;
 }
 
-static DWORD sys_notify_flag_get(ldg_sys_notify_level_t level)
+static DWORD sys_notify_flag_get(ldg_sys_notify_lvl_t lvl)
 {
-    if (level == LDG_SYS_NOTIFY_LEVEL_LOW) { return NIIF_INFO; }
+    if (lvl == LDG_SYS_NOTIFY_LVL_LOW) { return NIIF_INFO; }
 
-    if (level == LDG_SYS_NOTIFY_LEVEL_CRIT) { return NIIF_ERROR; }
+    if (lvl == LDG_SYS_NOTIFY_LVL_CRIT) { return NIIF_ERROR; }
 
     return NIIF_WARNING;
 }
 
-static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out)
+static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *body, ldg_sys_notify_lvl_t lvl, uint64_t *out)
 {
     NOTIFYICONDATAW icon = LDG_STRUCT_ZERO_INIT;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!title[0] || (uint32_t)level > LDG_SYS_NOTIFY_LEVEL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!title[0] || (uint32_t)lvl > LDG_SYS_NOTIFY_LVL_CRIT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(id && (id <= LDG_SYS_NOTIFY_ICON_ID || id > g_sys_notify.last_id))) { return LDG_ERR_NOT_FOUND; }
 
@@ -684,7 +684,7 @@ static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *b
         icon.hBalloonIcon = g_sys_notify.balloon_icon;
         icon.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
     }
-    else { icon.dwInfoFlags = sys_notify_flag_get(level); }
+    else { icon.dwInfoFlags = sys_notify_flag_get(lvl); }
 
     if (LDG_UNLIKELY(!Shell_NotifyIconW(id ? NIM_MODIFY : NIM_ADD, &icon))) { return id ? LDG_ERR_NOT_FOUND : LDG_ERR_IO_WR; }
 
@@ -692,7 +692,7 @@ static uint32_t sys_notify_publish(uint64_t id, const char *title, const char *b
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_level_t level, uint64_t *out_id)
+uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_lvl_t lvl, uint64_t *out_id)
 {
     uint32_t res = 0;
 
@@ -702,12 +702,12 @@ uint32_t ldg_sys_notify(const char *title, const char *body, ldg_sys_notify_leve
     if (LDG_UNLIKELY(!title)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     AcquireSRWLockExclusive(&g_sys_notify.mut);
-    res = sys_notify_publish(0, title, body, level, out_id);
+    res = sys_notify_publish(0, title, body, lvl, out_id);
     ReleaseSRWLockExclusive(&g_sys_notify.mut);
     return res;
 }
 
-uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_level_t level)
+uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body, ldg_sys_notify_lvl_t lvl)
 {
     uint64_t out = 0;
     uint32_t res = 0;
@@ -717,7 +717,7 @@ uint32_t ldg_sys_notify_replace(uint64_t id, const char *title, const char *body
     if (LDG_UNLIKELY(!id)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     AcquireSRWLockExclusive(&g_sys_notify.mut);
-    res = sys_notify_publish(id, title, body, level, &out);
+    res = sys_notify_publish(id, title, body, lvl, &out);
     ReleaseSRWLockExclusive(&g_sys_notify.mut);
     return res;
 }

@@ -38,7 +38,7 @@ static uint32_t markov_transition_ck(const double *transition, uint32_t state_cu
             col++;
         }
 
-        if (LDG_UNLIKELY(ldg_math_abs_get(total - MARKOV_SHARE_TOTAL) > MARKOV_ROW_TOL)) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(ldg_math_absolute_get(total - MARKOV_SHARE_TOTAL) > MARKOV_ROW_TOL)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
         row_ptr += state_cunt;
         row++;
@@ -50,19 +50,19 @@ static uint32_t markov_transition_ck(const double *transition, uint32_t state_cu
 static uint32_t markov_pivot_find(const double *aug, uint32_t dim, uint32_t col)
 {
     uintptr_t width = (uintptr_t)dim + (uintptr_t)MARKOV_AUG_COL_CUNT;
-    double best_abs = MARKOV_NONE;
-    double curr_abs = MARKOV_NONE;
+    double best_absolute = MARKOV_NONE;
+    double curr_absolute = MARKOV_NONE;
     uint32_t best = col;
     uint32_t row = col;
 
     while (row < dim)
     {
-        curr_abs = ldg_math_abs_get(aug[((uintptr_t)row * width) + (uintptr_t)col]);
+        curr_absolute = ldg_math_absolute_get(aug[((uintptr_t)row * width) + (uintptr_t)col]);
 
-        if (curr_abs > best_abs)
+        if (curr_absolute > best_absolute)
         {
             best = row;
-            best_abs = curr_abs;
+            best_absolute = curr_absolute;
         }
 
         row++;
@@ -150,7 +150,7 @@ static uint32_t markov_solve(double *aug, uint32_t dim, double *out)
     {
         pivot = markov_pivot_find(aug, dim, col);
 
-        if (LDG_UNLIKELY(ldg_math_abs_get(aug[((uintptr_t)pivot * width) + (uintptr_t)col]) <= LDG_MATH_EPSILON)) { return LDG_ERR_MATH_PIVOT; }
+        if (LDG_UNLIKELY(ldg_math_absolute_get(aug[((uintptr_t)pivot * width) + (uintptr_t)col]) <= LDG_MATH_EPSILON)) { return LDG_ERR_MATH_PIVOT; }
 
         if (pivot != col) { markov_row_swap(aug, dim, pivot, col); }
 

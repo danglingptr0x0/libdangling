@@ -51,7 +51,7 @@
 #define AUTOGRAD_CONV_KERNEL_H 4
 #define AUTOGRAD_CONV_KERNEL_W 5
 #define AUTOGRAD_CONV_STRIDE 6
-#define AUTOGRAD_CONV_PAD 7
+#define AUTOGRAD_CONV_PUDDING 7
 #define AUTOGRAD_CONV_WIN_ORIG 1
 #define AUTOGRAD_PAIR_CUM_SEED 0.0
 #define AUTOGRAD_EUCLID_GRAD_FACTOR 2.0
@@ -64,7 +64,7 @@
 #define AUTOGRAD_POOL_MAX_ON 1.0
 #define AUTOGRAD_POOL_MAX_OFF 0.0
 #define AUTOGRAD_POOL_WIN_FIRST 0
-#define AUTOGRAD_CONV_PAD_SIDE_CUNT 2
+#define AUTOGRAD_CONV_PUDDING_SIDE_CUNT 2
 #define AUTOGRAD_GELU_SQRT_2_OVER_PI 0.7978845608
 #define AUTOGRAD_GELU_CUBIC 0.044715
 #define AUTOGRAD_GELU_HALF 0.5
@@ -2242,18 +2242,18 @@ static uint32_t autograd_conv_geom_get(const ldg_math_stat_autograd_t *graph, ui
     out->kernel_h = (uint32_t)val[AUTOGRAD_CONV_KERNEL_H];
     out->kernel_w = (uint32_t)val[AUTOGRAD_CONV_KERNEL_W];
     out->stride = (uint32_t)val[AUTOGRAD_CONV_STRIDE];
-    out->pad = (uint32_t)val[AUTOGRAD_CONV_PAD];
+    out->pad = (uint32_t)val[AUTOGRAD_CONV_PUDDING];
 
     if (LDG_UNLIKELY(out->in_h == 0 || out->in_w == 0 || out->in_c == 0 || out->out_c == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(out->kernel_h == 0 || out->kernel_w == 0 || out->stride == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    span = out->in_h + (AUTOGRAD_CONV_PAD_SIDE_CUNT * out->pad);
+    span = out->in_h + (AUTOGRAD_CONV_PUDDING_SIDE_CUNT * out->pad);
     if (LDG_UNLIKELY(span < out->kernel_h)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     out->out_h = ((span - out->kernel_h) / out->stride) + AUTOGRAD_CONV_WIN_ORIG;
 
-    span = out->in_w + (AUTOGRAD_CONV_PAD_SIDE_CUNT * out->pad);
+    span = out->in_w + (AUTOGRAD_CONV_PUDDING_SIDE_CUNT * out->pad);
     if (LDG_UNLIKELY(span < out->kernel_w)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     out->out_w = ((span - out->kernel_w) / out->stride) + AUTOGRAD_CONV_WIN_ORIG;

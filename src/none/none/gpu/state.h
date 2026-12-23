@@ -19,7 +19,7 @@
 #define LDG_GPU_BIND_WR_QWORDS 12
 #define LDG_GPU_VALIDATION_INST_EXT_CUNT 1
 
-#define LDG_GPU_ALIGN_UP(x, a) (((uint64_t)(x) + ((uint64_t)(a) - 1)) & ~((uint64_t)(a) - 1))
+#define LDG_GPU_ALIGN_UP(val, align) (((uint64_t)(val) + ((uint64_t)(align) - 1)) & ~((uint64_t)(align) - 1))
 
 #define LDG_GPU_UNLOCK_OR_WARN(ctx) \
         do { \
@@ -55,8 +55,8 @@ typedef struct ldg_gpu_buff_entry
 
 typedef struct ldg_gpu_pipeline_entry
 {
-    void *vert_module;
-    void *frag_module;
+    void *vert_mod;
+    void *frag_mod;
     void *layout;
     void *pipeline;
     void *renderpass;
@@ -94,7 +94,7 @@ typedef struct ldg_gpu_swapchain_img
 
 typedef struct ldg_gpu_frame_sync
 {
-    void *img_available_sem;
+    void *img_avail_sem;
     void *render_finished_sem;
     void *in_flight_fence;
     void *cmd_buff;
@@ -108,13 +108,13 @@ typedef struct ldg_gpu_swapchain_entry
     void *depth_mem;
     uint32_t surface_id;
     uint32_t img_cunt;
-    uint32_t w;
-    uint32_t h;
+    uint32_t width;
+    uint32_t height;
     uint32_t color_fmt;
     uint32_t depth_fmt;
     uint32_t present_mode;
     uint32_t cached_renderpass_id;
-    uint32_t current_frame_idx;
+    uint32_t curr_frame_idx;
     uint32_t acquired_img_idx;
     ldg_gpu_swapchain_img_t imgs[LDG_GPU_SWAPCHAIN_IMG_MAX];
     ldg_gpu_frame_sync_t frame_sync[LDG_GPU_FRAME_IN_FLIGHT];
@@ -127,7 +127,7 @@ typedef struct ldg_gpu_renderpass_entry
     void *renderpass;
     uint32_t color_fmt;
     uint32_t depth_fmt;
-    uint8_t load_clear;
+    uint8_t ld_clear;
     uint8_t in_use;
     uint8_t pudding[6];
 } ldg_gpu_renderpass_entry_t;
@@ -177,7 +177,7 @@ typedef struct ldg_gpu_ctx
     uint8_t has_unified_mem;
     uint8_t has_gfx;
     uint8_t has_swapchain_ext;
-    uint8_t has_float64;
+    uint8_t has_fp64;
     uint8_t mut_init;
     uint8_t has_buff_addr;
     uint8_t pudding_ctx[10];
@@ -202,7 +202,7 @@ typedef struct ldg_gpu_ctx
 
 uint32_t ldg_gpu_slab_alloc(ldg_gpu_ctx_t *ctx, uint8_t want_dev_local, uint64_t size, uint64_t alignment, uint32_t mem_type_bits, uint32_t *out_slab_idx, uint64_t *out_offset);
 uint32_t ldg_gpu_spill_slab_create(ldg_gpu_ctx_t *ctx, uint64_t min_size, uint32_t mem_type_bits);
-uint32_t ldg_gpu_cmd_begin_oneshot(ldg_gpu_ctx_t *ctx, void *out_cmd);
+uint32_t ldg_gpu_cmd_begin_one_shot(ldg_gpu_ctx_t *ctx, void *out_cmd);
 uint32_t ldg_gpu_cmd_submit_wait(ldg_gpu_ctx_t *ctx, void *cmd);
 uint32_t ldg_gpu_staging_xfer(ldg_gpu_ctx_t *ctx, uint32_t buff_idx, const void *host_src, void *host_dst, uint64_t size, uint64_t buff_offset);
 

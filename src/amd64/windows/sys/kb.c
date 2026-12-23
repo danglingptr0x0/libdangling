@@ -203,11 +203,13 @@ uint32_t ldg_sys_kb_list(ldg_sys_kb_t *out, uint32_t cap, uint32_t *out_cunt)
     uint8_t dup = LDG_TRUTH_FALSE;
     uint8_t released = LDG_TRUTH_FALSE;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     set = SetupDiGetClassDevsW(&kb_class, 0x0, 0x0, DIGCF_PRESENT);
     if (LDG_UNLIKELY(set == INVALID_HANDLE_VALUE)) { return LDG_ERR_UNSUPPORTED; }
@@ -248,6 +250,12 @@ uint32_t ldg_sys_kb_list(ldg_sys_kb_t *out, uint32_t cap, uint32_t *out_cunt)
     if (!SetupDiDestroyDeviceInfoList(set)) { released = LDG_TRUTH_FALSE; }
 
     if (LDG_UNLIKELY(released != LDG_TRUTH_TRUE)) { return LDG_ERR_IO_CLOSE; }
+
+    if (!out)
+    {
+        *out_cunt = total;
+        return LDG_ERR_AOK;
+    }
 
     *out_cunt = (total > cap) ? cap : total;
 

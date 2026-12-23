@@ -14,29 +14,29 @@ layout(std430, binding = 2) readonly buffer bin_slot_blk
 {
     uint bin_slot[];
 };
-layout(std430, binding = 3) writeonly buffer vel_x_blk
+layout(std430, binding = 3) writeonly buffer velocity_x_blk
 {
-    double vel_x[];
+    double velocity_x[];
 };
-layout(std430, binding = 4) writeonly buffer vel_y_blk
+layout(std430, binding = 4) writeonly buffer velocity_y_blk
 {
-    double vel_y[];
+    double velocity_y[];
 };
-layout(std430, binding = 5) writeonly buffer vel_z_blk
+layout(std430, binding = 5) writeonly buffer velocity_z_blk
 {
-    double vel_z[];
+    double velocity_z[];
 };
-layout(std430, binding = 6) writeonly buffer vel_x_old_blk
+layout(std430, binding = 6) writeonly buffer velocity_x_old_blk
 {
-    double vel_x_old[];
+    double velocity_x_old[];
 };
-layout(std430, binding = 7) writeonly buffer vel_y_old_blk
+layout(std430, binding = 7) writeonly buffer velocity_y_old_blk
 {
-    double vel_y_old[];
+    double velocity_y_old[];
 };
-layout(std430, binding = 8) writeonly buffer vel_z_old_blk
+layout(std430, binding = 8) writeonly buffer velocity_z_old_blk
 {
-    double vel_z_old[];
+    double velocity_z_old[];
 };
 layout(std430, binding = 9) readonly buffer param_blk
 {
@@ -49,7 +49,7 @@ layout(std430, binding = 9) readonly buffer param_blk
     double ball_y;
     double ball_z;
     double ball_r;
-    double ball_vel;
+    double ball_velocity;
     uint nx;
     uint ny;
     uint nz;
@@ -65,14 +65,14 @@ double face_gather(uint comp, double face_x, double face_y, double face_z, out d
     double inv_spacing = 1.0 / spacing;
     double val_sum = 0.0;
     weight_sum = 0.0;
-    int lo_x = int(face_x) - 1;
-    int lo_y = int(face_y) - 1;
-    int lo_z = int(face_z) - 1;
-    for (int cz = lo_z; cz <= lo_z + 2; cz++)
+    int low_x = int(face_x) - 1;
+    int low_y = int(face_y) - 1;
+    int low_z = int(face_z) - 1;
+    for (int cz = low_z; cz <= low_z + 2; cz++)
     {
-        for (int cy = lo_y; cy <= lo_y + 2; cy++)
+        for (int cy = low_y; cy <= low_y + 2; cy++)
         {
-            for (int cx = lo_x; cx <= lo_x + 2; cx++)
+            for (int cx = low_x; cx <= low_x + 2; cx++)
             {
                 if (cx < 0 || cy < 0 || cz < 0 || cx >= int(nx) || cy >= int(ny) || cz >= int(nz)) { continue; }
 
@@ -110,28 +110,28 @@ void main()
     uint idx_z = gl_GlobalInvocationID.z;
     double weight_sum = 0.0;
     double val_sum = 0.0;
-    double vel_val = 0.0;
+    double velocity_val = 0.0;
     if (idx_x <= nx && idx_y < ny && idx_z < nz)
     {
         val_sum = face_gather(0u, double(idx_x), double(idx_y), double(idx_z), weight_sum);
-        vel_val = (weight_sum > 0.0) ? (val_sum / weight_sum) : 0.0;
-        vel_x[(idx_z * ny + idx_y) * (nx + 1u) + idx_x] = vel_val;
-        vel_x_old[(idx_z * ny + idx_y) * (nx + 1u) + idx_x] = vel_val;
+        velocity_val = (weight_sum > 0.0) ? (val_sum / weight_sum) : 0.0;
+        velocity_x[(idx_z * ny + idx_y) * (nx + 1u) + idx_x] = velocity_val;
+        velocity_x_old[(idx_z * ny + idx_y) * (nx + 1u) + idx_x] = velocity_val;
     }
 
     if (idx_x < nx && idx_y <= ny && idx_z < nz)
     {
         val_sum = face_gather(1u, double(idx_x), double(idx_y), double(idx_z), weight_sum);
-        vel_val = (weight_sum > 0.0) ? (val_sum / weight_sum) : 0.0;
-        vel_y[idx_z * nx * (ny + 1u) + idx_y * nx + idx_x] = vel_val;
-        vel_y_old[idx_z * nx * (ny + 1u) + idx_y * nx + idx_x] = vel_val;
+        velocity_val = (weight_sum > 0.0) ? (val_sum / weight_sum) : 0.0;
+        velocity_y[idx_z * nx * (ny + 1u) + idx_y * nx + idx_x] = velocity_val;
+        velocity_y_old[idx_z * nx * (ny + 1u) + idx_y * nx + idx_x] = velocity_val;
     }
 
     if (idx_x < nx && idx_y < ny && idx_z <= nz)
     {
         val_sum = face_gather(2u, double(idx_x), double(idx_y), double(idx_z), weight_sum);
-        vel_val = (weight_sum > 0.0) ? (val_sum / weight_sum) : 0.0;
-        vel_z[(idx_z * ny + idx_y) * nx + idx_x] = vel_val;
-        vel_z_old[(idx_z * ny + idx_y) * nx + idx_x] = vel_val;
+        velocity_val = (weight_sum > 0.0) ? (val_sum / weight_sum) : 0.0;
+        velocity_z[(idx_z * ny + idx_y) * nx + idx_x] = velocity_val;
+        velocity_z_old[(idx_z * ny + idx_y) * nx + idx_x] = velocity_val;
     }
 }

@@ -17,6 +17,7 @@ typedef struct ldg_term_sesh_conf
     ldg_term_emit_conf_t emit;
     uint32_t col_max;
     uint32_t row_max;
+    uint8_t pudding[4];
 } ldg_term_sesh_conf_t;
 
 typedef struct ldg_term_sesh ldg_term_sesh_t;

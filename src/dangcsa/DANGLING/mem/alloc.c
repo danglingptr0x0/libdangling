@@ -106,7 +106,7 @@ static uint32_t mem_hdr_find(const void *ptr, ldg_mem_hdr_t **out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t mem_block_alloc(uint64_t size, void **out)
+static uint32_t mem_blk_alloc(uint64_t size, void **out)
 {
     ldg_mem_hdr_t *hdr = 0x0;
     uint8_t *raw = 0x0;
@@ -210,7 +210,7 @@ static uint32_t mem_block_alloc(uint64_t size, void **out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t mem_block_dealloc(void *ptr)
+static uint32_t mem_blk_dealloc(void *ptr)
 {
     ldg_mem_hdr_t *hdr = 0x0;
     uint64_t poison_len = 0;
@@ -361,14 +361,14 @@ uint8_t ldg_mem_locked_is(void)
 
 uint32_t ldg_mem_alloc(uint64_t size, void **out)
 {
-    return mem_block_alloc(size, out);
+    return mem_blk_alloc(size, out);
 }
 
 uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
 {
     ldg_mem_hdr_t *hdr = 0x0;
     void *new_ptr = 0x0;
-    uint64_t copy_size = 0;
+    uint64_t cpy_size = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -377,7 +377,7 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
 
     if (LDG_UNLIKELY(size == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(!ptr)) { return mem_block_alloc(size, out); }
+    if (LDG_UNLIKELY(!ptr)) { return mem_blk_alloc(size, out); }
 
     if (LDG_UNLIKELY(g_mem.is_init != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
 
@@ -385,8 +385,8 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
 
     if (ldg_mem_slab_owned_is(ptr) == LDG_TRUTH_TRUE)
     {
-        copy_size = ldg_mem_slab_size_get(ptr);
-        if (LDG_UNLIKELY(copy_size == UINT64_MAX)) { return LDG_ERR_MEM_CORRUPTION; }
+        cpy_size = ldg_mem_slab_size_get(ptr);
+        if (LDG_UNLIKELY(cpy_size == UINT64_MAX)) { return LDG_ERR_MEM_CORRUPTION; }
     }
     else
     {
@@ -396,24 +396,24 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
         ret = mem_sentinel_back_ck(hdr);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return LDG_ERR_MEM_CORRUPTION; }
 
-        copy_size = hdr->size;
+        cpy_size = hdr->size;
     }
 
-    ret = mem_block_alloc(size, &new_ptr);
+    ret = mem_blk_alloc(size, &new_ptr);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (copy_size > size) { copy_size = size; }
+    if (cpy_size > size) { cpy_size = size; }
 
-    if (LDG_UNLIKELY(ldg_mem_cpy(new_ptr, ptr, copy_size) != LDG_ERR_AOK))
+    if (LDG_UNLIKELY(ldg_mem_cpy(new_ptr, ptr, cpy_size) != LDG_ERR_AOK))
     {
-        mem_block_dealloc(new_ptr);
+        mem_blk_dealloc(new_ptr);
         return LDG_ERR_MEM_BAD;
     }
 
-    ret = mem_block_dealloc(ptr);
+    ret = mem_blk_dealloc(ptr);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        mem_block_dealloc(new_ptr);
+        mem_blk_dealloc(new_ptr);
         *out = ptr;
         return ret;
     }
@@ -425,7 +425,7 @@ uint32_t ldg_mem_realloc(void *ptr, uint64_t size, void **out)
 
 uint32_t ldg_mem_dealloc(void *ptr)
 {
-    return mem_block_dealloc(ptr);
+    return mem_blk_dealloc(ptr);
 }
 
 uint32_t ldg_mem_pool_create(uint64_t item_size, uint64_t cap, ldg_mem_pool_t **out)
@@ -452,17 +452,17 @@ uint32_t ldg_mem_pool_create(uint64_t item_size, uint64_t cap, ldg_mem_pool_t **
 
     if (LDG_UNLIKELY(g_mem.stats.pool_cunt >= LDG_MEM_POOL_MAX)) { return LDG_ERR_FULL; }
 
-    ret = mem_block_alloc((uint64_t)sizeof(ldg_mem_pool_t), &pool_tmp);
+    ret = mem_blk_alloc((uint64_t)sizeof(ldg_mem_pool_t), &pool_tmp);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     pool = (ldg_mem_pool_t *)pool_tmp;
 
     if (item_size == 0)
     {
-        ret = mem_block_alloc(cap, &buff);
+        ret = mem_blk_alloc(cap, &buff);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
-            mem_block_dealloc(pool);
+            mem_blk_dealloc(pool);
             return LDG_ERR_ALLOC_NULL;
         }
 
@@ -486,7 +486,7 @@ uint32_t ldg_mem_pool_create(uint64_t item_size, uint64_t cap, ldg_mem_pool_t **
     ret = ldg_arith_uint64_add(item_size, LDG_MEM_PTR_ALIGN_BIAS, &aligned_item_size);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        mem_block_dealloc(pool);
+        mem_blk_dealloc(pool);
         return LDG_ERR_OVERFLOW;
     }
 
@@ -494,14 +494,14 @@ uint32_t ldg_mem_pool_create(uint64_t item_size, uint64_t cap, ldg_mem_pool_t **
 
     if (LDG_UNLIKELY(ldg_arith_uint64_mul(aligned_item_size, cap, &buff_size) != LDG_ERR_AOK))
     {
-        mem_block_dealloc(pool);
+        mem_blk_dealloc(pool);
         return LDG_ERR_OVERFLOW;
     }
 
-    ret = mem_block_alloc(buff_size, &buff);
+    ret = mem_blk_alloc(buff_size, &buff);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
-        mem_block_dealloc(pool);
+        mem_blk_dealloc(pool);
         return LDG_ERR_ALLOC_NULL;
     }
 
@@ -641,9 +641,9 @@ uint32_t ldg_mem_pool_destroy(ldg_mem_pool_t **pool)
     (*pool)->is_destroying = LDG_TRUTH_TRUE;
     buff = (*pool)->buff;
 
-    ret = mem_block_dealloc(buff);
+    ret = mem_blk_dealloc(buff);
 
-    if (LDG_LIKELY(mem_block_dealloc(*pool) == LDG_ERR_AOK)) { *pool = 0x0; }
+    if (LDG_LIKELY(mem_blk_dealloc(*pool) == LDG_ERR_AOK)) { *pool = 0x0; }
     else if (ret == LDG_ERR_AOK) { ret = LDG_ERR_MEM_BAD; }
 
     if (LDG_UNLIKELY(g_mem.stats.pool_cunt == 0)) { return (ret != LDG_ERR_AOK) ? ret : LDG_ERR_MEM_CORRUPTION; }

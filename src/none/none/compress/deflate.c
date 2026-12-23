@@ -6,6 +6,7 @@
 #include <dangling/mem/mem.h>
 #include <dangling/mem/alloc.h>
 #include <dangling/compress/deflate.h>
+#include <dangling/hash/adler32.h>
 
 #define LDG_DEFLATE_WINDOW 32768
 #define LDG_DEFLATE_WINDOW_MASK 32767
@@ -20,10 +21,6 @@
 #define LDG_DEFLATE_MAX_MATCH 258
 #define LDG_DEFLATE_CHAIN_MAX 128
 #define LDG_DEFLATE_NIL UINT32_MAX
-#define LDG_DEFLATE_ADLER_BASE 65521
-#define LDG_DEFLATE_ADLER_NMAX 5552
-#define LDG_DEFLATE_ADLER_INIT 1
-#define LDG_DEFLATE_ADLER_SHIFT_MID 16
 #define LDG_DEFLATE_ZLIB_CMF 0x78
 #define LDG_DEFLATE_ZLIB_FLG 0x9C
 #define LDG_DEFLATE_ZLIB_CMF_OFF 0
@@ -64,24 +61,24 @@ typedef struct deflate_state
 {
     uint8_t *out;
     uint64_t out_cap;
-    uint64_t out_cnt;
-    uint32_t bitbuff;
-    uint32_t bitcnt;
+    uint64_t out_cunt;
+    uint32_t bit_buff;
+    uint32_t bit_cunt;
 } deflate_state_t;
 
 static uint32_t deflate_bits_put(deflate_state_t *st, uint32_t val, uint32_t cunt)
 {
-    st->bitbuff = st->bitbuff | (val << st->bitcnt);
-    st->bitcnt = st->bitcnt + cunt;
+    st->bit_buff = st->bit_buff | (val << st->bit_cunt);
+    st->bit_cunt = st->bit_cunt + cunt;
 
-    while (st->bitcnt >= LDG_BYTE_BITS)
+    while (st->bit_cunt >= LDG_BYTE_BITS)
     {
-        if (LDG_UNLIKELY(st->out_cnt >= st->out_cap)) { return LDG_ERR_BOUNDS; }
+        if (LDG_UNLIKELY(st->out_cunt >= st->out_cap)) { return LDG_ERR_BOUNDS; }
 
-        st->out[st->out_cnt] = (uint8_t)(st->bitbuff & LDG_BYTE_MASK);
-        st->out_cnt++;
-        st->bitbuff = st->bitbuff >> LDG_BYTE_BITS;
-        st->bitcnt = st->bitcnt - LDG_BYTE_BITS;
+        st->out[st->out_cunt] = (uint8_t)(st->bit_buff & LDG_BYTE_MASK);
+        st->out_cunt++;
+        st->bit_buff = st->bit_buff >> LDG_BYTE_BITS;
+        st->bit_cunt = st->bit_cunt - LDG_BYTE_BITS;
     }
 
     return LDG_ERR_AOK;
@@ -220,32 +217,6 @@ static void deflate_match_find(const uint8_t *src, uint64_t src_len, uint64_t po
     }
 }
 
-static uint32_t deflate_adler32(const uint8_t *data, uint64_t len)
-{
-    uint32_t lo = LDG_DEFLATE_ADLER_INIT;
-    uint32_t hi = 0;
-    uint64_t idx = 0;
-    uint64_t span = 0;
-
-    while (len > 0)
-    {
-        span = (len < LDG_DEFLATE_ADLER_NMAX) ? len : LDG_DEFLATE_ADLER_NMAX;
-        len = len - span;
-
-        for (idx = 0; idx < span; idx++)
-        {
-            lo = lo + data[idx];
-            hi = hi + lo;
-        }
-
-        data = data + span;
-        lo = lo % LDG_DEFLATE_ADLER_BASE;
-        hi = hi % LDG_DEFLATE_ADLER_BASE;
-    }
-
-    return (hi << LDG_DEFLATE_ADLER_SHIFT_MID) | lo;
-}
-
 static uint32_t deflate_stream_wr(deflate_state_t *st, const uint8_t *src, uint64_t src_len, uint32_t *hd, uint32_t *prev)
 {
     uint64_t pos = 0;
@@ -296,14 +267,14 @@ static uint32_t deflate_stream_wr(deflate_state_t *st, const uint8_t *src, uint6
     ret = deflate_lit_put(st, LDG_DEFLATE_EOB_SYM);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (st->bitcnt > 0)
+    if (st->bit_cunt > 0)
     {
-        if (LDG_UNLIKELY(st->out_cnt >= st->out_cap)) { return LDG_ERR_BOUNDS; }
+        if (LDG_UNLIKELY(st->out_cunt >= st->out_cap)) { return LDG_ERR_BOUNDS; }
 
-        st->out[st->out_cnt] = (uint8_t)(st->bitbuff & LDG_BYTE_MASK);
-        st->out_cnt++;
-        st->bitbuff = LDG_DEFLATE_EMPTY;
-        st->bitcnt = LDG_DEFLATE_EMPTY;
+        st->out[st->out_cunt] = (uint8_t)(st->bit_buff & LDG_BYTE_MASK);
+        st->out_cunt++;
+        st->bit_buff = LDG_DEFLATE_EMPTY;
+        st->bit_cunt = LDG_DEFLATE_EMPTY;
     }
 
     return LDG_ERR_AOK;
@@ -421,22 +392,23 @@ LDG_EXPORT uint32_t ldg_compress_deflate(ldg_compress_deflate_ctx_t *ctx, const 
 
     state.out = dst;
     state.out_cap = dst_cap - LDG_DEFLATE_ZLIB_TRAILER_SIZE;
-    state.out_cnt = LDG_DEFLATE_ZLIB_HDR_SIZE;
-    state.bitbuff = LDG_DEFLATE_EMPTY;
-    state.bitcnt = LDG_DEFLATE_EMPTY;
+    state.out_cunt = LDG_DEFLATE_ZLIB_HDR_SIZE;
+    state.bit_buff = LDG_DEFLATE_EMPTY;
+    state.bit_cunt = LDG_DEFLATE_EMPTY;
 
     ret = deflate_stream_wr(&state, src, src_len, hd, prev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    adler = deflate_adler32(src, src_len);
+    ret = ldg_hash_adler32_compute(src, src_len, &adler);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (idx = 0; idx < LDG_DEFLATE_ZLIB_TRAILER_SIZE; idx++)
     {
         shift = (LDG_DEFLATE_ZLIB_TRAILER_SIZE - idx - LDG_DEFLATE_TRAILER_LAST_BIAS) * LDG_BYTE_BITS;
-        dst[state.out_cnt + idx] = (uint8_t)((adler >> shift) & LDG_BYTE_MASK);
+        dst[state.out_cunt + idx] = (uint8_t)((adler >> shift) & LDG_BYTE_MASK);
     }
 
-    *out_len = state.out_cnt + LDG_DEFLATE_ZLIB_TRAILER_SIZE;
+    *out_len = state.out_cunt + LDG_DEFLATE_ZLIB_TRAILER_SIZE;
 
     return LDG_ERR_AOK;
 }

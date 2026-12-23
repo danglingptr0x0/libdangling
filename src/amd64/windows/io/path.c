@@ -69,19 +69,19 @@ uint8_t ldg_io_path_exists_is(const char *path)
     return LDG_TRUTH_MAYBE;
 }
 
-uint32_t ldg_io_link_create(const char *target, const char *link_path)
+uint32_t ldg_io_link_create(const char *tgt, const char *link_path)
 {
     DWORD flags = 0;
     DWORD attrs = 0;
 
-    if (LDG_UNLIKELY(!target || !link_path)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!tgt || !link_path)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    attrs = GetFileAttributesA(target);
+    attrs = GetFileAttributesA(tgt);
     if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)) { flags = SYMBOLIC_LINK_FLAG_DIRECTORY; }
 
     flags |= SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE;
 
-    if (LDG_UNLIKELY(!CreateSymbolicLinkA(link_path, target, flags))) { return LDG_ERR_IO_PERM; }
+    if (LDG_UNLIKELY(!CreateSymbolicLinkA(link_path, tgt, flags))) { return LDG_ERR_IO_PERM; }
 
     return LDG_ERR_AOK;
 }
@@ -89,7 +89,7 @@ uint32_t ldg_io_link_create(const char *target, const char *link_path)
 uint32_t ldg_io_link_rd(const char *link_path, char *buff, uint64_t buff_size, uint64_t *len)
 {
     DWORD res = 0;
-    HANDLE h = 0x0;
+    HANDLE handle = 0x0;
 
     if (LDG_UNLIKELY(!link_path || !buff || !len)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -99,11 +99,11 @@ uint32_t ldg_io_link_rd(const char *link_path, char *buff, uint64_t buff_size, u
 
     if (LDG_UNLIKELY(memset(buff, 0, (size_t)buff_size) != buff)) { return LDG_ERR_MEM_BAD; }
 
-    h = CreateFileA(link_path, GENERIC_READ, FILE_SHARE_READ, 0x0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0x0);
-    if (LDG_UNLIKELY(h == INVALID_HANDLE_VALUE)) { return LDG_ERR_IO_NOT_FOUND; }
+    handle = CreateFileA(link_path, GENERIC_READ, FILE_SHARE_READ, 0x0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0x0);
+    if (LDG_UNLIKELY(handle == INVALID_HANDLE_VALUE)) { return LDG_ERR_IO_NOT_FOUND; }
 
-    res = GetFinalPathNameByHandleA(h, buff, (DWORD)(buff_size - LDG_STR_TERM_SIZE), FILE_NAME_NORMALIZED);
-    CloseHandle(h);
+    res = GetFinalPathNameByHandleA(handle, buff, (DWORD)(buff_size - LDG_STR_TERM_SIZE), FILE_NAME_NORMALIZED);
+    CloseHandle(handle);
 
     if (LDG_UNLIKELY(res == 0 || res >= buff_size)) { return LDG_ERR_IO_RD; }
 
@@ -530,7 +530,7 @@ uint32_t ldg_io_path_resolve(const char *path, char *buff, uint64_t buff_size)
 
 uint32_t ldg_io_path_expand(const char *path, char *buff, uint64_t buff_size)
 {
-    ldg_mem_pool_t *scratch = 0x0;
+    ldg_mem_pool_t *work_pool = 0x0;
     char *home = 0x0;
     uint32_t ret = 0;
 
@@ -544,24 +544,24 @@ uint32_t ldg_io_path_expand(const char *path, char *buff, uint64_t buff_size)
 
     if (path[1] != LDG_STR_TERM && path_sep_is(path[1]) != LDG_TRUTH_TRUE) { return ldg_io_path_normalize(path, buff, buff_size); }
 
-    ret = ldg_mem_pool_create(0, (uint64_t)LDG_IO_PATH_MAX, &scratch);
+    ret = ldg_mem_pool_create(0, (uint64_t)LDG_IO_PATH_MAX, &work_pool);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_mem_pool_alloc(scratch, (uint64_t)LDG_IO_PATH_MAX, (void **)&home);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    ret = ldg_mem_pool_alloc(work_pool, (uint64_t)LDG_IO_PATH_MAX, (void **)&home);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
     ret = ldg_io_path_user_get(home, LDG_IO_PATH_MAX);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&scratch); return ret; }
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { ldg_mem_pool_destroy(&work_pool); return ret; }
 
     if (path[1] == LDG_STR_TERM)
     {
         ret = ldg_io_path_normalize(home, buff, buff_size);
-        ldg_mem_pool_destroy(&scratch);
+        ldg_mem_pool_destroy(&work_pool);
         return ret;
     }
 
     ret = ldg_io_path_join(home, path + 2, buff, buff_size);
-    ldg_mem_pool_destroy(&scratch);
+    ldg_mem_pool_destroy(&work_pool);
 
     return ret;
 }

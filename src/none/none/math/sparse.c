@@ -1,5 +1,6 @@
 
 #include <dangling/math/sparse.h>
+#include <dangling/math/math.h>
 #include <dangling/mem/alloc.h>
 #include <dangling/core/err.h>
 #include <dangling/mem/cpy.h>
@@ -48,23 +49,23 @@ static void sparse_heap_sift(uint64_t *rows, uint64_t *cols, double *vals, uint6
 {
     uint64_t root = 0;
     uint64_t child = 0;
-    uint64_t target = 0;
+    uint64_t tgt = 0;
 
     root = start;
 
     while ((root * 2 + 1) < cunt)
     {
         child = root * 2 + 1;
-        target = root;
+        tgt = root;
 
-        if (sparse_triplet_gt(rows[child], cols[child], rows[target], cols[target])) { target = child; }
+        if (sparse_triplet_gt(rows[child], cols[child], rows[tgt], cols[tgt])) { tgt = child; }
 
-        if ((child + 1) < cunt && sparse_triplet_gt(rows[child + 1], cols[child + 1], rows[target], cols[target])) { target = child + 1; }
+        if ((child + 1) < cunt && sparse_triplet_gt(rows[child + 1], cols[child + 1], rows[tgt], cols[tgt])) { tgt = child + 1; }
 
-        if (target == root) { return; }
+        if (tgt == root) { return; }
 
-        sparse_triplet_swap(rows, cols, vals, root, target);
-        root = target;
+        sparse_triplet_swap(rows, cols, vals, root, tgt);
+        root = tgt;
     }
 }
 
@@ -413,7 +414,7 @@ LDG_EXPORT uint8_t ldg_math_sparse_symmetric_is(const ldg_math_sparse_t *mat, do
             aji = 0.0;
             if (!sparse_find(mat, col, row, &aji)) { return LDG_TRUTH_FALSE; }
 
-            diff = __builtin_fabs(aij - aji);
+            diff = ldg_math_absolute_get(aij - aji);
             if (diff > tol) { return LDG_TRUTH_FALSE; }
         }
     }

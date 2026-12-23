@@ -781,7 +781,7 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
     double probe_val = 0.0;
     double expect_val = 0.0;
     uint64_t test_cell = 0;
-    uint64_t interior_lo = 0;
+    uint64_t interior_low = 0;
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
@@ -794,8 +794,8 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
     err = ldg_gpu_buff_fill(bridge->dev, slot->tap_param.id, 0, LDG_MATH_PHYS_COMPUTE_TAP_PARAM_SIZE, 0);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    interior_lo = info.pml_depth + 1;
-    for (idx_z = interior_lo; idx_z + interior_lo < info.nz && found == 0; idx_z++) { for (idx_y = interior_lo; idx_y + interior_lo < info.ny && found == 0; idx_y++) { for (idx_x = interior_lo; idx_x + interior_lo < info.nx && found == 0; idx_x++)
+    interior_low = info.pml_depth + 1;
+    for (idx_z = interior_low; idx_z + interior_low < info.nz && found == 0; idx_z++) { for (idx_y = interior_low; idx_y + interior_low < info.ny && found == 0; idx_y++) { for (idx_x = interior_low; idx_x + interior_low < info.nx && found == 0; idx_x++)
             {
                 test_cell = (idx_z * info.ny + idx_y) * info.nx + idx_x;
                 row = info.coeff + (uint64_t)info.mtl[test_cell] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
@@ -831,7 +831,7 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
     err = ldg_gpu_buff_rd(bridge->dev, slot->electric.id, &probe_val, sizeof(double), test_cell * sizeof(double));
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
-    if (LDG_UNLIKELY(!ldg_math_finite_is(probe_val) || ldg_math_abs_get(probe_val - expect_val) > 1.0e-9 * ldg_math_abs_get(expect_val))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
+    if (LDG_UNLIKELY(!ldg_math_finite_is(probe_val) || ldg_math_absolute_get(probe_val - expect_val) > 1.0e-9 * ldg_math_absolute_get(expect_val))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
     impulse_val = 0.0;
     err = ldg_gpu_buff_wr(bridge->dev, slot->magnetic.id, &impulse_val, sizeof(double), (2 * info.cell_cunt + test_cell) * sizeof(double));
@@ -857,7 +857,7 @@ static uint32_t ldg_math_phys_compute_selftest(ldg_math_phys_ctx_t *ctx, uint32_
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
     expect_val = row[LDG_MATH_PHYS_EM_COEFF_DB] / (info.spacing * info.stretch[LDG_MATH_PHYS_EM_STRETCH_KAPPA_HALF * info.nx + test_cell % info.nx]);
-    if (LDG_UNLIKELY(!ldg_math_finite_is(probe_val) || ldg_math_abs_get(probe_val - expect_val) > 1.0e-9 * ldg_math_abs_get(expect_val))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
+    if (LDG_UNLIKELY(!ldg_math_finite_is(probe_val) || ldg_math_absolute_get(probe_val - expect_val) > 1.0e-9 * ldg_math_absolute_get(expect_val))) { return LDG_ERR_MATH_PHYS_DOMAIN; }
 
     err = ldg_gpu_buff_fill(bridge->dev, slot->electric.id, 0, 3 * info.cell_cunt * sizeof(double), 0);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -1136,8 +1136,8 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
     const double *pattern_src = 0x0;
     double param_blk[8] = LDG_ARR_ZERO_INIT;
     double port_val[16] = LDG_ARR_ZERO_INIT;
-    double *coeff_scratch = 0x0;
-    uint32_t *mask_scratch = 0x0;
+    double *coeff_buff = 0x0;
+    uint32_t *mask_buff = 0x0;
     void *blk = 0x0;
     uint64_t mask_word_cunt = 0;
     uint64_t cell = 0;
@@ -1194,7 +1194,7 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
     for (mtl_idx = 0; mtl_idx < info.mtl_cunt; mtl_idx++)
     {
         row = info.coeff + mtl_idx * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-        if (LDG_UNLIKELY(ldg_math_abs_get(row[LDG_MATH_PHYS_EM_COEFF_MU] - LDG_MATH_PHYS_VACUUM_PERMEABILITY) > 0.0)) { return LDG_ERR_UNSUPPORTED; }
+        if (LDG_UNLIKELY(ldg_math_absolute_get(row[LDG_MATH_PHYS_EM_COEFF_MU] - LDG_MATH_PHYS_VACUUM_PERMEABILITY) > 0.0)) { return LDG_ERR_UNSUPPORTED; }
     }
     bridge = (ldg_math_phys_compute_bridge_t *)ctx->compute;
     slot = &bridge->slot[region];
@@ -1316,28 +1316,28 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
         return err;
     }
 
-    coeff_scratch = (double *)blk;
+    coeff_buff = (double *)blk;
     err = ldg_mem_alloc(mask_word_cunt * sizeof(uint32_t), &blk);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK))
     {
-        ret = ldg_mem_dealloc(coeff_scratch);
+        ret = ldg_mem_dealloc(coeff_buff);
         if (ret != LDG_ERR_AOK) { LDG_ERRLOG_WARN("phys: compute slot rollback failed"); }
 
         ret = ldg_math_phys_compute_slot_release(bridge, slot);
         return (ret != LDG_ERR_AOK) ? ret : err;
     }
 
-    mask_scratch = (uint32_t *)blk;
-    ldg_mem_zero(mask_scratch, mask_word_cunt * sizeof(uint32_t));
+    mask_buff = (uint32_t *)blk;
+    ldg_mem_zero(mask_buff, mask_word_cunt * sizeof(uint32_t));
     for (cell = 0; cell < info.cell_cunt; cell++)
     {
         row = info.coeff + (uint64_t)info.mtl[cell] * LDG_MATH_PHYS_EM_COEFF_STRIDE;
-        coeff_scratch[cell] = row[LDG_MATH_PHYS_EM_COEFF_CA];
-        coeff_scratch[info.cell_cunt + cell] = row[LDG_MATH_PHYS_EM_COEFF_CB];
-        if (ldg_math_inf_is(row[LDG_MATH_PHYS_EM_COEFF_SIGMA])) { mask_scratch[cell >> 5] |= 1u << (cell & 31u); }
+        coeff_buff[cell] = row[LDG_MATH_PHYS_EM_COEFF_CA];
+        coeff_buff[info.cell_cunt + cell] = row[LDG_MATH_PHYS_EM_COEFF_CB];
+        if (ldg_math_inf_is(row[LDG_MATH_PHYS_EM_COEFF_SIGMA])) { mask_buff[cell >> 5] |= 1u << (cell & 31u); }
     }
-    err = ldg_gpu_buff_wr(bridge->dev, slot->cell_coeff.id, coeff_scratch, 2 * info.cell_cunt * sizeof(double), 0);
-    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->mask.id, mask_scratch, mask_word_cunt * sizeof(uint32_t), 0); }
+    err = ldg_gpu_buff_wr(bridge->dev, slot->cell_coeff.id, coeff_buff, 2 * info.cell_cunt * sizeof(double), 0);
+    if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->mask.id, mask_buff, mask_word_cunt * sizeof(uint32_t), 0); }
 
     if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_wr(bridge->dev, slot->electric.id, info.electric, 3 * info.cell_cunt * sizeof(double), 0); }
 
@@ -1347,10 +1347,10 @@ uint32_t ldg_math_phys_compute_vk_region_arm(ldg_math_phys_ctx_t *ctx, uint32_t 
 
     if (err == LDG_ERR_AOK) { err = ldg_gpu_buff_fill(bridge->dev, slot->batch_blk.id, 0, LDG_MATH_PHYS_COMPUTE_BATCH_BLK_SIZE, 0); }
 
-    ret = ldg_mem_dealloc(coeff_scratch);
+    ret = ldg_mem_dealloc(coeff_buff);
     if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
 
-    ret = ldg_mem_dealloc(mask_scratch);
+    ret = ldg_mem_dealloc(mask_buff);
     if (ret != LDG_ERR_AOK && err == LDG_ERR_AOK) { err = ret; }
 
     if (LDG_UNLIKELY(err != LDG_ERR_AOK))
@@ -1841,17 +1841,17 @@ static uint32_t ldg_math_phys_compute_series_stage(ldg_math_phys_compute_bridge_
     double sample = 0.0;
     uint64_t slot_idx = 0;
     uint64_t batch_tick = 0;
-    uint64_t global_tick = 0;
+    uint64_t glob_tick = 0;
     uint32_t err = 0;
     if (info->drive_cunt == 0) { return LDG_ERR_AOK; }
 
     ldg_mem_zero(slot->series_span, LDG_MATH_PHYS_EM_DRIVE_CAP * LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT * sizeof(double));
     for (slot_idx = 0; slot_idx < info->drive_cunt; slot_idx++) { for (batch_tick = 0; batch_tick < span; batch_tick++)
         {
-            global_tick = tick_base + batch_tick;
-            if (global_tick < info->drive[slot_idx].tick_start) { continue; }
+            glob_tick = tick_base + batch_tick;
+            if (glob_tick < info->drive[slot_idx].tick_start) { continue; }
 
-            err = ldg_math_phys_sig_sample_get(&info->drive[slot_idx].sig, global_tick - info->drive[slot_idx].tick_start, info->dt_sub, &sample);
+            err = ldg_math_phys_sig_sample_get(&info->drive[slot_idx].sig, glob_tick - info->drive[slot_idx].tick_start, info->dt_sub, &sample);
             if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
 
             slot->series_span[slot_idx * LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT + batch_tick] = sample;
@@ -2046,13 +2046,13 @@ static uint32_t ldg_math_phys_acoustic_footprint_upload(ldg_math_phys_ctx_t *ctx
     double grid_pos[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double radius_cell = LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_RADIUS_CELL;
     double alpha = LDG_MATH_PHYS_ACOUSTIC_MONOPOLE_ALPHA;
-    double dist_sq = 0.0;
+    double dist_square = 0.0;
     double weight = 0.0;
     double weight_sum = 0.0;
     double delta = 0.0;
     uint64_t dim[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t lo[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
-    uint64_t hi[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t low[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
+    uint64_t high[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     uint64_t idx_x = 0;
     uint64_t idx_y = 0;
     uint64_t idx_z = 0;
@@ -2078,32 +2078,32 @@ static uint32_t ldg_math_phys_acoustic_footprint_upload(ldg_math_phys_ctx_t *ctx
         {
             grid_pos[axis] = body_pos[axis] / info->spacing;
             delta = grid_pos[axis] - radius_cell;
-            lo[axis] = (delta > 0.0) ? (uint64_t)delta : 0;
+            low[axis] = (delta > 0.0) ? (uint64_t)delta : 0;
             delta = grid_pos[axis] + radius_cell;
-            hi[axis] = (delta < 0.0) ? 0 : (uint64_t)delta + 1;
-            if (hi[axis] > dim[axis] - 1) { hi[axis] = dim[axis] - 1; }
+            high[axis] = (delta < 0.0) ? 0 : (uint64_t)delta + 1;
+            if (high[axis] > dim[axis] - 1) { high[axis] = dim[axis] - 1; }
         }
         weight_sum = 0.0;
-        for (idx_z = lo[2]; idx_z <= hi[2]; idx_z++) { for (idx_y = lo[1]; idx_y <= hi[1]; idx_y++) { for (idx_x = lo[0]; idx_x <= hi[0]; idx_x++)
+        for (idx_z = low[2]; idx_z <= high[2]; idx_z++) { for (idx_y = low[1]; idx_y <= high[1]; idx_y++) { for (idx_x = low[0]; idx_x <= high[0]; idx_x++)
                 {
-                    dist_sq = ((double)idx_x - grid_pos[0]) * ((double)idx_x - grid_pos[0]) + ((double)idx_y - grid_pos[1]) * ((double)idx_y - grid_pos[1]) + ((double)idx_z - grid_pos[2]) * ((double)idx_z - grid_pos[2]);
-                    if (dist_sq > radius_cell * radius_cell) { continue; }
+                    dist_square = ((double)idx_x - grid_pos[0]) * ((double)idx_x - grid_pos[0]) + ((double)idx_y - grid_pos[1]) * ((double)idx_y - grid_pos[1]) + ((double)idx_z - grid_pos[2]) * ((double)idx_z - grid_pos[2]);
+                    if (dist_square > radius_cell * radius_cell) { continue; }
 
-                    weight_sum += ldg_math_exp_get((0.0 - dist_sq) / (alpha * alpha));
+                    weight_sum += ldg_math_exp_get((0.0 - dist_square) / (alpha * alpha));
                 }
             } }
         if (weight_sum <= 0.0) { continue; }
 
-        for (idx_z = lo[2]; idx_z <= hi[2]; idx_z++)
+        for (idx_z = low[2]; idx_z <= high[2]; idx_z++)
         {
-            for (idx_y = lo[1]; idx_y <= hi[1]; idx_y++)
+            for (idx_y = low[1]; idx_y <= high[1]; idx_y++)
             {
-                for (idx_x = lo[0]; idx_x <= hi[0]; idx_x++)
+                for (idx_x = low[0]; idx_x <= high[0]; idx_x++)
                 {
-                    dist_sq = ((double)idx_x - grid_pos[0]) * ((double)idx_x - grid_pos[0]) + ((double)idx_y - grid_pos[1]) * ((double)idx_y - grid_pos[1]) + ((double)idx_z - grid_pos[2]) * ((double)idx_z - grid_pos[2]);
-                    if (dist_sq > radius_cell * radius_cell) { continue; }
+                    dist_square = ((double)idx_x - grid_pos[0]) * ((double)idx_x - grid_pos[0]) + ((double)idx_y - grid_pos[1]) * ((double)idx_y - grid_pos[1]) + ((double)idx_z - grid_pos[2]) * ((double)idx_z - grid_pos[2]);
+                    if (dist_square > radius_cell * radius_cell) { continue; }
 
-                    weight = ldg_math_exp_get((0.0 - dist_sq) / (alpha * alpha)) / weight_sum;
+                    weight = ldg_math_exp_get((0.0 - dist_square) / (alpha * alpha)) / weight_sum;
                     cell = (idx_z * info->ny + idx_y) * info->nx + idx_x;
                     found = UINT32_MAX;
                     for (entry = 0; entry < footprint_cunt; entry++) { if (slot->footprint_cell_host[entry] == (uint32_t)cell) { found = entry; break; } }
@@ -2191,17 +2191,17 @@ static uint32_t ldg_math_phys_acoustic_series_stage(ldg_math_phys_compute_bridge
     double sample = 0.0;
     uint64_t src = 0;
     uint64_t batch_tick = 0;
-    uint64_t global_tick = 0;
+    uint64_t glob_tick = 0;
     uint64_t sample_idx = 0;
     ldg_mem_zero(slot->series_span, LDG_MATH_PHYS_EM_DRIVE_CAP * LDG_MATH_PHYS_COMPUTE_BATCH_TICK_CUNT * sizeof(double));
     for (src = 0; src < info->mono_cunt && src < LDG_MATH_PHYS_ACOUSTIC_GPU_SRC_MAX; src++)
     {
         for (batch_tick = 0; batch_tick < span; batch_tick++)
         {
-            global_tick = tick_base + batch_tick;
-            if (global_tick < info->mono_tick_start[src]) { continue; }
+            glob_tick = tick_base + batch_tick;
+            if (glob_tick < info->mono_tick_start[src]) { continue; }
 
-            sample_idx = global_tick - info->mono_tick_start[src];
+            sample_idx = glob_tick - info->mono_tick_start[src];
             if (info->mono_series[src] != 0x0)
             {
                 if (sample_idx >= info->mono_series_cunt[src]) { continue; }
@@ -2950,9 +2950,9 @@ extern const uint64_t ldg_math_phys_spirv_atmosphere_vol_size;
 #define ATMOSPHERE_GPU_GATHER_AZIM 16
 #define ATMOSPHERE_GPU_HEMI_POLAR 8
 
-static uint32_t atmosphere_gpu_ceil_div(uint64_t num, uint64_t den)
+static uint32_t atmosphere_gpu_ceil_div(uint64_t num, uint64_t denominator)
 {
-    return (uint32_t)((num + den - 1) / den);
+    return (uint32_t)((num + denominator - 1) / denominator);
 }
 
 static uint32_t atmosphere_gpu_teardown(void *dev, ldg_gpu_buff_t *buff, uint32_t buff_made, uint32_t *pipe, uint32_t pipe_made)
@@ -3161,7 +3161,7 @@ static uint32_t atmosphere_gpu_inputs_upload(void *dev, ldg_gpu_buff_t *buff, co
     return ldg_gpu_buff_fill(dev, buff[ATMOSPHERE_GPU_B_GROUND].id, 0, info->ground_total * sizeof(double), 0);
 }
 
-static uint32_t atmosphere_gpu_readback(void *dev, ldg_gpu_buff_t *buff, const ldg_math_phys_atmosphere_compute_info_t *info)
+static uint32_t atmosphere_gpu_rd_back(void *dev, ldg_gpu_buff_t *buff, const ldg_math_phys_atmosphere_compute_info_t *info)
 {
     uint32_t err = 0;
     err = ldg_gpu_buff_rd(dev, buff[ATMOSPHERE_GPU_B_TRANS].id, info->transmittance, info->trans_total * sizeof(double), 0);
@@ -3195,7 +3195,7 @@ static uint32_t atmosphere_gpu_chain(void *dev, uint32_t *pipe, ldg_gpu_buff_t *
     uint32_t prev_id = UINT32_MAX;
     uint32_t curr_id = 0;
     uint32_t use_ping = 1;
-    uint32_t prevbuf = 0;
+    uint32_t prev_buff = 0;
     uint32_t gflag = 0;
     uint32_t iflag = 0;
     uint32_t err = 0;
@@ -3235,7 +3235,7 @@ static uint32_t atmosphere_gpu_chain(void *dev, uint32_t *pipe, ldg_gpu_buff_t *
 
     for (order = 2; order <= info->hdr->order_cunt; order++)
     {
-        prevbuf = (prev_id == UINT32_MAX) ? buff[ATMOSPHERE_GPU_B_DR].id : prev_id;
+        prev_buff = (prev_id == UINT32_MAX) ? buff[ATMOSPHERE_GPU_B_DR].id : prev_id;
         gflag = (prev_id == UINT32_MAX) ? 0 : 1;
         iflag = (prev_id == UINT32_MAX) ? 1 : 2;
         err = ldg_gpu_buff_wr(dev, buff[ATMOSPHERE_GPU_B_PARAM].id, &gflag, sizeof(uint32_t), ATMOSPHERE_GPU_FLAG_OFFSET);
@@ -3248,7 +3248,7 @@ static uint32_t atmosphere_gpu_chain(void *dev, uint32_t *pipe, ldg_gpu_buff_t *
         ids[4] = buff[ATMOSPHERE_GPU_B_DR].id;
         ids[5] = buff[ATMOSPHERE_GPU_B_DM].id;
         ids[6] = buff[ATMOSPHERE_GPU_B_DF].id;
-        ids[7] = prevbuf;
+        ids[7] = prev_buff;
         ids[8] = buff[ATMOSPHERE_GPU_B_DI].id;
         ids[9] = buff[ATMOSPHERE_GPU_B_GATHER].id;
         ids[10] = buff[ATMOSPHERE_GPU_B_DIRS].id;
@@ -3264,7 +3264,7 @@ static uint32_t atmosphere_gpu_chain(void *dev, uint32_t *pipe, ldg_gpu_buff_t *
         ids[3] = buff[ATMOSPHERE_GPU_B_DR].id;
         ids[4] = buff[ATMOSPHERE_GPU_B_DM].id;
         ids[5] = buff[ATMOSPHERE_GPU_B_DF].id;
-        ids[6] = prevbuf;
+        ids[6] = prev_buff;
         ids[7] = buff[ATMOSPHERE_GPU_B_DI].id;
         ids[8] = buff[ATMOSPHERE_GPU_B_DIRS].id;
         err = atmosphere_gpu_run(dev, pipe[ATMOSPHERE_GPU_PIPE_IRRAD], gsun, 1, 1, ids, 9);
@@ -3288,7 +3288,7 @@ static uint32_t atmosphere_gpu_chain(void *dev, uint32_t *pipe, ldg_gpu_buff_t *
         prev_id = curr_id;
         use_ping = (use_ping != 0) ? 0 : 1;
     }
-    prevbuf = (prev_id == UINT32_MAX) ? buff[ATMOSPHERE_GPU_B_DR].id : prev_id;
+    prev_buff = (prev_id == UINT32_MAX) ? buff[ATMOSPHERE_GPU_B_DR].id : prev_id;
     iflag = (prev_id == UINT32_MAX) ? 1 : 2;
     err = ldg_gpu_buff_wr(dev, buff[ATMOSPHERE_GPU_B_PARAM].id, &iflag, sizeof(uint32_t), ATMOSPHERE_GPU_FLAG_OFFSET);
     if (LDG_UNLIKELY(err != LDG_ERR_AOK)) { return err; }
@@ -3299,7 +3299,7 @@ static uint32_t atmosphere_gpu_chain(void *dev, uint32_t *pipe, ldg_gpu_buff_t *
     ids[3] = buff[ATMOSPHERE_GPU_B_DR].id;
     ids[4] = buff[ATMOSPHERE_GPU_B_DM].id;
     ids[5] = buff[ATMOSPHERE_GPU_B_DF].id;
-    ids[6] = prevbuf;
+    ids[6] = prev_buff;
     ids[7] = buff[ATMOSPHERE_GPU_B_DI].id;
     ids[8] = buff[ATMOSPHERE_GPU_B_DIRS].id;
     err = atmosphere_gpu_run(dev, pipe[ATMOSPHERE_GPU_PIPE_IRRAD], gsun, 1, 1, ids, 9);
@@ -3340,7 +3340,7 @@ uint32_t ldg_math_phys_atmosphere_vk_solve(ldg_math_phys_ctx_t *ctx)
     }
 
     chain_err = atmosphere_gpu_chain(dev, pipe, buff, &info);
-    if (chain_err == LDG_ERR_AOK) { chain_err = atmosphere_gpu_readback(dev, buff, &info); }
+    if (chain_err == LDG_ERR_AOK) { chain_err = atmosphere_gpu_rd_back(dev, buff, &info); }
 
     err = atmosphere_gpu_teardown(dev, buff, ATMOSPHERE_GPU_BUFF_CUNT, pipe, ATMOSPHERE_GPU_PIPE_CUNT);
     if (chain_err != LDG_ERR_AOK) { return chain_err; }

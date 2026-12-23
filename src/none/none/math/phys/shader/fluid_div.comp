@@ -2,17 +2,17 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
-layout(std430, binding = 0) readonly buffer vel_x_blk
+layout(std430, binding = 0) readonly buffer velocity_x_blk
 {
-    double vel_x[];
+    double velocity_x[];
 };
-layout(std430, binding = 1) readonly buffer vel_y_blk
+layout(std430, binding = 1) readonly buffer velocity_y_blk
 {
-    double vel_y[];
+    double velocity_y[];
 };
-layout(std430, binding = 2) readonly buffer vel_z_blk
+layout(std430, binding = 2) readonly buffer velocity_z_blk
 {
-    double vel_z[];
+    double velocity_z[];
 };
 layout(std430, binding = 3) readonly buffer mask_blk
 {
@@ -58,5 +58,5 @@ void main()
     }
 
     double rhs_scale = density * spacing / dt;
-    divergence[cell] = rhs_scale * (vel_x[(idx_z * ny + idx_y) * face_x_row + idx_x + 1u] - vel_x[(idx_z * ny + idx_y) * face_x_row + idx_x] + vel_y[idx_z * face_y_plane + (idx_y + 1u) * nx + idx_x] - vel_y[idx_z * face_y_plane + idx_y * nx + idx_x] + vel_z[((idx_z + 1u) * ny + idx_y) * nx + idx_x] - vel_z[(idx_z * ny + idx_y) * nx + idx_x]);
+    divergence[cell] = rhs_scale * (velocity_x[(idx_z * ny + idx_y) * face_x_row + idx_x + 1u] - velocity_x[(idx_z * ny + idx_y) * face_x_row + idx_x] + velocity_y[idx_z * face_y_plane + (idx_y + 1u) * nx + idx_x] - velocity_y[idx_z * face_y_plane + idx_y * nx + idx_x] + velocity_z[((idx_z + 1u) * ny + idx_y) * nx + idx_x] - velocity_z[(idx_z * ny + idx_y) * nx + idx_x]);
 }

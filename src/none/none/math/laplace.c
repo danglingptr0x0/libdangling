@@ -21,7 +21,7 @@ static uint32_t laplace_alloc_doubles(uint64_t cunt, double **out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t laplace_alloc_u64(uint64_t cunt, uint64_t **out)
+static uint32_t laplace_alloc_uint64(uint64_t cunt, uint64_t **out)
 {
     void *tmp = 0x0;
     uint32_t ret = 0;
@@ -210,7 +210,7 @@ static uint32_t laplace_apply_anchor(ldg_math_laplace_ctx_t *ctx, uint64_t dim, 
 static uint32_t laplace_cg_anchor(ldg_math_laplace_ctx_t *ctx, uint64_t dim, double anchor_term, double tol, uint64_t max_iters, ldg_math_laplace_res_t *res)
 {
     uint64_t iter = 0;
-    double denom = 0.0;
+    double denominator = 0.0;
     double rhs_norm = 0.0;
     double resid_norm = 0.0;
     double rel = 0.0;
@@ -228,7 +228,7 @@ static uint32_t laplace_cg_anchor(ldg_math_laplace_ctx_t *ctx, uint64_t dim, dou
     ret = ldg_math_vec_norm2_get(ctx->rhs, dim, &rhs_norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    denom = (rhs_norm > 0.0) ? rhs_norm : 1.0;
+    denominator = (rhs_norm > 0.0) ? rhs_norm : 1.0;
 
     ret = laplace_apply_anchor(ctx, dim, anchor_term, ctx->sol, ctx->cg_a_dir);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -239,7 +239,7 @@ static uint32_t laplace_cg_anchor(ldg_math_laplace_ctx_t *ctx, uint64_t dim, dou
     ret = ldg_math_vec_norm2_get(ctx->cg_resid, dim, &resid_norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    rel = resid_norm / denom;
+    rel = resid_norm / denominator;
     res->rel_resid = rel;
     if (rel <= tol)
     {
@@ -274,7 +274,7 @@ static uint32_t laplace_cg_anchor(ldg_math_laplace_ctx_t *ctx, uint64_t dim, dou
         ret = ldg_math_vec_norm2_get(ctx->cg_resid, dim, &resid_norm);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        rel = resid_norm / denom;
+        rel = resid_norm / denominator;
         res->iters = iter;
         res->rel_resid = rel;
         if (rel <= tol)
@@ -347,14 +347,14 @@ LDG_EXPORT uint32_t ldg_math_laplace_ctx_create(uint64_t max_verts, uint64_t max
         return ret;
     }
 
-    ret = laplace_alloc_u64(max_verts, &ctx->full_to_free);
+    ret = laplace_alloc_uint64(max_verts, &ctx->full_to_free);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         laplace_ctx_destroy_internal(ctx);
         return ret;
     }
 
-    ret = laplace_alloc_u64(max_verts, &ctx->free_to_full);
+    ret = laplace_alloc_uint64(max_verts, &ctx->free_to_full);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
     {
         laplace_ctx_destroy_internal(ctx);
@@ -592,7 +592,7 @@ LDG_EXPORT uint32_t ldg_math_laplace_resistance_get(ldg_math_laplace_ctx_t *ctx,
     return LDG_ERR_AOK;
 }
 
-LDG_EXPORT uint32_t ldg_math_laplace_tree_cunt_get(ldg_math_laplace_ctx_t *ctx, uint64_t vert_cunt, const ldg_math_laplace_edge_t *edge, uint64_t edge_cunt, double *dense_scratch, double *out)
+LDG_EXPORT uint32_t ldg_math_laplace_tree_cunt_get(ldg_math_laplace_ctx_t *ctx, uint64_t vert_cunt, const ldg_math_laplace_edge_t *edge, uint64_t edge_cunt, double *dense_buff, double *out)
 {
     uint64_t dim = 0;
     uint64_t row = 0;
@@ -604,7 +604,7 @@ LDG_EXPORT uint32_t ldg_math_laplace_tree_cunt_get(ldg_math_laplace_ctx_t *ctx, 
     double weight = 0.0;
     double sum = 0.0;
     double pivot = 0.0;
-    double det = 0.0;
+    double determinant = 0.0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!ctx || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -625,11 +625,11 @@ LDG_EXPORT uint32_t ldg_math_laplace_tree_cunt_get(ldg_math_laplace_ctx_t *ctx, 
         return LDG_ERR_AOK;
     }
 
-    if (LDG_UNLIKELY(!dense_scratch)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!dense_buff)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     dim = vert_cunt - 1;
 
-    for (idx = 0; idx < dim * dim; idx++) { dense_scratch[idx] = 0.0; }
+    for (idx = 0; idx < dim * dim; idx++) { dense_buff[idx] = 0.0; }
 
     for (idx = 0; idx < edge_cunt; idx++)
     {
@@ -637,24 +637,24 @@ LDG_EXPORT uint32_t ldg_math_laplace_tree_cunt_get(ldg_math_laplace_ctx_t *ctx, 
         vert_b = edge[idx].vert_b;
         weight = edge[idx].weight;
 
-        if (vert_a >= 1) { dense_scratch[(vert_a - 1) * dim + (vert_a - 1)] += weight; }
+        if (vert_a >= 1) { dense_buff[(vert_a - 1) * dim + (vert_a - 1)] += weight; }
 
-        if (vert_b >= 1) { dense_scratch[(vert_b - 1) * dim + (vert_b - 1)] += weight; }
+        if (vert_b >= 1) { dense_buff[(vert_b - 1) * dim + (vert_b - 1)] += weight; }
 
         if (vert_a >= 1 && vert_b >= 1)
         {
-            dense_scratch[(vert_a - 1) * dim + (vert_b - 1)] -= weight;
-            dense_scratch[(vert_b - 1) * dim + (vert_a - 1)] -= weight;
+            dense_buff[(vert_a - 1) * dim + (vert_b - 1)] -= weight;
+            dense_buff[(vert_b - 1) * dim + (vert_a - 1)] -= weight;
         }
     }
 
-    det = 1.0;
+    determinant = 1.0;
     for (row = 0; row < dim; row++)
     {
         for (col = 0; col <= row; col++)
         {
-            sum = dense_scratch[row * dim + col];
-            for (inner = 0; inner < col; inner++) { sum -= dense_scratch[row * dim + inner] * dense_scratch[col * dim + inner]; }
+            sum = dense_buff[row * dim + col];
+            for (inner = 0; inner < col; inner++) { sum -= dense_buff[row * dim + inner] * dense_buff[col * dim + inner]; }
 
             if (row == col)
             {
@@ -664,15 +664,15 @@ LDG_EXPORT uint32_t ldg_math_laplace_tree_cunt_get(ldg_math_laplace_ctx_t *ctx, 
                     return LDG_ERR_AOK;
                 }
 
-                pivot = __builtin_sqrt(sum);
-                dense_scratch[row * dim + row] = pivot;
-                det *= pivot;
+                pivot = ldg_math_sqrt_get(sum);
+                dense_buff[row * dim + row] = pivot;
+                determinant *= pivot;
             }
-            else { dense_scratch[row * dim + col] = sum / dense_scratch[col * dim + col]; }
+            else { dense_buff[row * dim + col] = sum / dense_buff[col * dim + col]; }
         }
     }
 
-    *out = det * det;
+    *out = determinant * determinant;
 
     return LDG_ERR_AOK;
 }

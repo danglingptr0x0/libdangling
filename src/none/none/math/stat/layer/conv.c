@@ -12,7 +12,7 @@
 #define LAYER_CONV_NODE_PER_STEP 6
 #define LAYER_CONV_ELEM_PER_OUT 3
 #define LAYER_CONV_WIN_ORIG 1
-#define LAYER_CONV_PAD_SIDE_CUNT 2
+#define LAYER_CONV_PUDDING_SIDE_CUNT 2
 #define LAYER_CONV_GEOM_IN_H 0
 #define LAYER_CONV_GEOM_IN_W 1
 #define LAYER_CONV_GEOM_IN_C 2
@@ -20,7 +20,7 @@
 #define LAYER_CONV_GEOM_KERNEL_H 4
 #define LAYER_CONV_GEOM_KERNEL_W 5
 #define LAYER_CONV_GEOM_STRIDE 6
-#define LAYER_CONV_GEOM_PAD 7
+#define LAYER_CONV_GEOM_PUDDING 7
 #define LAYER_CONV_HOST_NONE 0
 
 static uint32_t layer_conv_chan_get(const ldg_math_stat_layer_t *layer)
@@ -30,7 +30,7 @@ static uint32_t layer_conv_chan_get(const ldg_math_stat_layer_t *layer)
 
 static uint32_t layer_conv_span_get(uint32_t extent, uint32_t kernel, uint32_t stride, uint32_t pad, uint32_t *out)
 {
-    uint32_t span = extent + (LAYER_CONV_PAD_SIDE_CUNT * pad);
+    uint32_t span = extent + (LAYER_CONV_PUDDING_SIDE_CUNT * pad);
 
     *out = 0;
 
@@ -70,10 +70,10 @@ uint32_t ldg_math_stat_layer_conv_shape_set(ldg_math_stat_layer_t *layer)
 
     if (LDG_UNLIKELY(chan == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    ret = layer_conv_span_get(layer->desc.conv_h, layer->desc.kernel_h, layer->desc.kernel_stride, layer->desc.kernel_pad, &out_h);
+    ret = layer_conv_span_get(layer->desc.conv_h, layer->desc.kernel_h, layer->desc.kernel_stride, layer->desc.kernel_pudding, &out_h);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = layer_conv_span_get(layer->desc.conv_w, layer->desc.kernel_w, layer->desc.kernel_stride, layer->desc.kernel_pad, &out_w);
+    ret = layer_conv_span_get(layer->desc.conv_w, layer->desc.kernel_w, layer->desc.kernel_stride, layer->desc.kernel_pudding, &out_w);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     layer->out_dim = out_h * out_w * layer->desc.dim;
@@ -97,7 +97,7 @@ uint32_t ldg_math_stat_layer_conv_host_init(ldg_math_stat_layer_t *layer)
     geom[LAYER_CONV_GEOM_KERNEL_H] = (double)layer->desc.kernel_h;
     geom[LAYER_CONV_GEOM_KERNEL_W] = (double)layer->desc.kernel_w;
     geom[LAYER_CONV_GEOM_STRIDE] = (double)layer->desc.kernel_stride;
-    geom[LAYER_CONV_GEOM_PAD] = (double)layer->desc.kernel_pad;
+    geom[LAYER_CONV_GEOM_PUDDING] = (double)layer->desc.kernel_pudding;
 
     return LDG_ERR_AOK;
 }

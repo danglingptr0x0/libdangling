@@ -1,23 +1,15 @@
 %include "dangling/core/err.inc"
 
-section .data
-    align 64
-
-section .bss
-    align 64
-
 section .text
 
-global ldg_mem_secure_zero
+global ldg_mem_secure_zero:function (ldg_mem_secure_zero.end - ldg_mem_secure_zero)
 ldg_mem_secure_zero:
-    test rcx, rcx
+    test rdi, rdi
     jz .null_err
-    test rdx, rdx
+    test rsi, rsi
     jz .invalid_err
 
-    push rdi
-    mov rdi, rcx
-    mov rcx, rdx
+    mov rcx, rsi
     xor eax, eax
 
     mov rdx, rcx
@@ -49,6 +41,8 @@ ldg_mem_secure_zero:
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
+    xor esi, esi
+    xor edi, edi
     xor r8d, r8d
     xor r9d, r9d
     xor r10d, r10d
@@ -60,8 +54,8 @@ ldg_mem_secure_zero:
     pxor xmm3, xmm3
     pxor xmm4, xmm4
     pxor xmm5, xmm5
-
-    pop rdi
+    pxor xmm6, xmm6
+    pxor xmm7, xmm7
 
 .done:
     ret
@@ -73,21 +67,25 @@ ldg_mem_secure_zero:
 .invalid_err:
     mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret
+.end:
 
-global ldg_mem_secure_cpy
+global ldg_mem_secure_cpy:function (ldg_mem_secure_cpy.end - ldg_mem_secure_cpy)
 ldg_mem_secure_cpy:
-    test rcx, rcx
+    test rdi, rdi
+    jz .copy_null_err
+    test rsi, rsi
     jz .copy_null_err
     test rdx, rdx
-    jz .copy_null_err
-    test r8, r8
     jz .copy_invalid_err
 
-    push rdi
-    push rsi
-    mov rdi, rcx
-    mov rsi, rdx
-    mov rcx, r8
+    mov rax, rdi
+    sub rax, rsi
+    jbe .copy_start
+    cmp rax, rdx
+    jb .copy_invalid_err
+
+.copy_start:
+    mov rcx, rdx
 
     mov r8, rcx
     shr rcx, 3
@@ -122,6 +120,8 @@ ldg_mem_secure_cpy:
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
+    xor esi, esi
+    xor edi, edi
     xor r8d, r8d
     xor r9d, r9d
     xor r10d, r10d
@@ -133,9 +133,8 @@ ldg_mem_secure_cpy:
     pxor xmm3, xmm3
     pxor xmm4, xmm4
     pxor xmm5, xmm5
-
-    pop rsi
-    pop rdi
+    pxor xmm6, xmm6
+    pxor xmm7, xmm7
 
 .copy_done:
     ret
@@ -147,26 +146,23 @@ ldg_mem_secure_cpy:
 .copy_invalid_err:
     mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret
+.end:
 
-global ldg_mem_secure_cmp
+global ldg_mem_secure_cmp:function (ldg_mem_secure_cmp.end - ldg_mem_secure_cmp)
 ldg_mem_secure_cmp:
+    test rdi, rdi
+    jz .cmp_null_err
+    test rsi, rsi
+    jz .cmp_null_err
     test rcx, rcx
     jz .cmp_null_err
+
+    mov dword [rcx], 0
     test rdx, rdx
-    jz .cmp_null_err
-    test r9, r9
-    jz .cmp_null_err
+    jz .cmp_invalid_err
 
-    mov dword [r9], 0
-    test r8, r8
-    jz .cmp_done
-
-    push rdi
-    push rsi
-    mov rdi, rcx
-    mov rsi, rdx
-    mov rcx, r8
-
+    push rcx
+    mov rcx, rdx
     xor eax, eax
 
 .cmp_loop:
@@ -189,51 +185,50 @@ ldg_mem_secure_cmp:
     or al, r8b
     and eax, 1
 
-    mov dword [r9], eax
+    pop rcx
+    mov dword [rcx], eax
 
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
+    xor esi, esi
+    xor edi, edi
     xor r8d, r8d
 
-    pop rsi
-    pop rdi
-
-.cmp_done:
-    xor eax, eax
     ret
 
 .cmp_null_err:
     mov eax, LDG_ERR_FUNC_ARG_NULL
     ret
 
-global ldg_mem_secure_cmov
+.cmp_invalid_err:
+    mov eax, LDG_ERR_FUNC_ARG_INVALID
+    ret
+.end:
+
+global ldg_mem_secure_cmov:function (ldg_mem_secure_cmov.end - ldg_mem_secure_cmov)
 ldg_mem_secure_cmov:
-    test rcx, rcx
+    test rdi, rdi
+    jz .cmov_null_err
+    test rsi, rsi
     jz .cmov_null_err
     test rdx, rdx
-    jz .cmov_null_err
-    test r8, r8
     jz .cmov_invalid_err
 
-    push rdi
-    push rsi
-    mov rdi, rcx
-    mov rsi, rdx
-
-    and r9d, 1
-    neg r9b
-    mov rcx, r8
+    movzx ecx, cl
+    neg ecx
+    sbb ecx, ecx
+    mov r8, rdx
     xor eax, eax
 
 .cmov_loop:
     mov al, byte [rdi]
     xor al, byte [rsi]
-    and al, r9b
+    and al, cl
     xor byte [rdi], al
     inc rdi
     inc rsi
-    dec rcx
+    dec r8
     jnz .cmov_loop
 
     mfence
@@ -241,11 +236,9 @@ ldg_mem_secure_cmov:
     xor eax, eax
     xor ecx, ecx
     xor edx, edx
+    xor esi, esi
+    xor edi, edi
     xor r8d, r8d
-    xor r9d, r9d
-
-    pop rsi
-    pop rdi
 
     ret
 
@@ -256,21 +249,18 @@ ldg_mem_secure_cmov:
 .cmov_invalid_err:
     mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret
+.end:
 
-global ldg_mem_secure_eq_is
+global ldg_mem_secure_eq_is:function (ldg_mem_secure_eq_is.end - ldg_mem_secure_eq_is)
 ldg_mem_secure_eq_is:
-    test rcx, rcx
+    test rdi, rdi
+    jz .eq_null
+    test rsi, rsi
     jz .eq_null
     test rdx, rdx
-    jz .eq_null
-    test r8, r8
     jz .eq_zero_len
 
-    push rdi
-    push rsi
-    mov rdi, rcx
-    mov rsi, rdx
-    mov rcx, r8
+    mov rcx, rdx
     xor eax, eax
 
 .eq_loop:
@@ -296,10 +286,9 @@ ldg_mem_secure_eq_is:
 
     xor ecx, ecx
     xor edx, edx
+    xor esi, esi
+    xor edi, edi
     xor r8d, r8d
-
-    pop rsi
-    pop rdi
 
     ret
 
@@ -308,5 +297,6 @@ ldg_mem_secure_eq_is:
     ret
 
 .eq_zero_len:
-    mov eax, 1
+    mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret
+.end:

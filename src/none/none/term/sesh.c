@@ -38,7 +38,7 @@ struct ldg_term_sesh
     uint32_t col_max;
     uint32_t row_max;
     uint8_t screen_active;
-    uint8_t pudding[7];
+    uint8_t pudding[3];
 };
 
 static uint32_t sesh_grid_build(ldg_term_sesh_t *sesh, uint32_t col_cunt, uint32_t row_cunt)

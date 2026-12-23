@@ -6,14 +6,14 @@
 
 #define LDG_SYS_CLIPBOARD_NO_WINDOW 0x0
 
-uint32_t ldg_sys_clipboard_set(const ldg_byte_t *text, uint64_t len)
+uint32_t ldg_sys_clipboard_set(const ldg_byte_t *txt, uint64_t len)
 {
     HGLOBAL blk = 0x0;
     ldg_byte_t *raw = 0x0;
     uint64_t idx = 0;
     uint32_t ret = LDG_ERR_AOK;
 
-    if (LDG_UNLIKELY(!text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(len == 0 || len > LDG_SYS_CLIPBOARD_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -27,7 +27,7 @@ uint32_t ldg_sys_clipboard_set(const ldg_byte_t *text, uint64_t len)
         return LDG_ERR_MEM_BAD;
     }
 
-    for (idx = 0; idx < len; idx++) { raw[idx] = text[idx]; }
+    for (idx = 0; idx < len; idx++) { raw[idx] = txt[idx]; }
 
     raw[len] = LDG_STR_TERM;
 

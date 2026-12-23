@@ -21,7 +21,7 @@
 #define SHA2_ADJACENT_OFF 1
 #define SHA2_BYTE_BITS 8
 #define SHA2_BYTE_MASK 0xFFU
-#define SHA2_PAD_MARK 0x80U
+#define SHA2_PUDDING_MARK 0x80U
 #define SHA2_NARROW_LEN_SIZE 8
 #define SHA2_WIDE_LEN_SIZE 16
 #define SHA2_BIT_SHIFT 3
@@ -261,8 +261,8 @@ static void sha2_wide_lane_fill(ldg_math_crypto_sha512_t *ctx, const uint64_t *s
         idx++;
     }
 
-    ctx->len_lo = 0;
-    ctx->len_hi = 0;
+    ctx->len_low = 0;
+    ctx->len_high = 0;
     ctx->blk_len = 0;
     ctx->out_size = out_size;
 }
@@ -322,7 +322,7 @@ uint32_t ldg_math_crypto_sha256_finish(ldg_math_crypto_sha256_t *ctx, uint8_t *o
     if (LDG_UNLIKELY(ctx->blk_len >= LDG_MATH_CRYPTO_SHA256_BLK_SIZE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     bit_cunt = ctx->len << SHA2_BIT_SHIFT;
-    ctx->blk[ctx->blk_len] = SHA2_PAD_MARK;
+    ctx->blk[ctx->blk_len] = SHA2_PUDDING_MARK;
     ctx->blk_len++;
 
     while (ctx->blk_len != (LDG_MATH_CRYPTO_SHA256_BLK_SIZE - SHA2_NARROW_LEN_SIZE))
@@ -407,9 +407,9 @@ uint32_t ldg_math_crypto_sha512_update(ldg_math_crypto_sha512_t *ctx, const uint
         }
     }
 
-    ctx->len_lo += len;
+    ctx->len_low += len;
 
-    if (ctx->len_lo < len) { ctx->len_hi++; }
+    if (ctx->len_low < len) { ctx->len_high++; }
 
     return LDG_ERR_AOK;
 }
@@ -417,17 +417,17 @@ uint32_t ldg_math_crypto_sha512_update(ldg_math_crypto_sha512_t *ctx, const uint
 uint32_t ldg_math_crypto_sha512_finish(ldg_math_crypto_sha512_t *ctx, uint8_t *out)
 {
     uint8_t tail[LDG_MATH_CRYPTO_SHA512_OUT_SIZE] = LDG_ARR_ZERO_INIT;
-    uint64_t bit_hi = 0;
-    uint64_t bit_lo = 0;
+    uint64_t bit_high = 0;
+    uint64_t bit_low = 0;
     uint32_t idx = 0;
 
     if (LDG_UNLIKELY(!ctx || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(ctx->blk_len >= LDG_MATH_CRYPTO_SHA512_BLK_SIZE || ctx->out_size > LDG_MATH_CRYPTO_SHA512_OUT_SIZE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    bit_hi = (ctx->len_hi << SHA2_BIT_SHIFT) | (ctx->len_lo >> SHA2_BIT_CARRY_SHIFT);
-    bit_lo = ctx->len_lo << SHA2_BIT_SHIFT;
-    ctx->blk[ctx->blk_len] = SHA2_PAD_MARK;
+    bit_high = (ctx->len_high << SHA2_BIT_SHIFT) | (ctx->len_low >> SHA2_BIT_CARRY_SHIFT);
+    bit_low = ctx->len_low << SHA2_BIT_SHIFT;
+    ctx->blk[ctx->blk_len] = SHA2_PUDDING_MARK;
     ctx->blk_len++;
 
     while (ctx->blk_len != (LDG_MATH_CRYPTO_SHA512_BLK_SIZE - SHA2_WIDE_LEN_SIZE))
@@ -444,8 +444,8 @@ uint32_t ldg_math_crypto_sha512_finish(ldg_math_crypto_sha512_t *ctx, uint8_t *o
         }
     }
 
-    sha2_wide_word_st(ctx->blk + ctx->blk_len, bit_hi, SHA2_WIDE_WORD_SIZE);
-    sha2_wide_word_st(ctx->blk + ctx->blk_len + SHA2_WIDE_WORD_SIZE, bit_lo, SHA2_WIDE_WORD_SIZE);
+    sha2_wide_word_st(ctx->blk + ctx->blk_len, bit_high, SHA2_WIDE_WORD_SIZE);
+    sha2_wide_word_st(ctx->blk + ctx->blk_len + SHA2_WIDE_WORD_SIZE, bit_low, SHA2_WIDE_WORD_SIZE);
     sha2_wide_compress(ctx->lane, ctx->blk);
 
     while (idx < LDG_MATH_CRYPTO_SHA_LANE_CUNT)

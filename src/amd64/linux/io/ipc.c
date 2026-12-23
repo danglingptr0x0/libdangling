@@ -206,9 +206,9 @@ static void io_ipc_list_ln_take(const char *ln, uint64_t len, const char *prefix
 
     name += prefix_len;
 
-    for (idx = 0; idx < *cunt; idx++) { if (ldg_str_cmp(out[idx].text, name, LDG_IO_IPC_NAME_MAX, &order) == LDG_ERR_AOK && order == LDG_ARITH_ORD_EQ) { return; } }
+    for (idx = 0; idx < *cunt; idx++) { if (ldg_str_cmp(out[idx].txt, name, LDG_IO_IPC_NAME_MAX, &order) == LDG_ERR_AOK && order == LDG_ARITH_ORD_EQ) { return; } }
 
-    if (ldg_str_rbrcpy(out[*cunt].text, name, LDG_IO_IPC_NAME_MAX) != LDG_ERR_AOK) { return; }
+    if (ldg_str_rbrcpy(out[*cunt].txt, name, LDG_IO_IPC_NAME_MAX) != LDG_ERR_AOK) { return; }
 
     (*cunt)++;
 }

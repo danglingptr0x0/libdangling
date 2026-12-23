@@ -32,7 +32,7 @@
 #define KEY_VAL_MAX 0x10FFFF
 #define KEY_GROUP_CODE 0
 #define KEY_GROUP_MOD 1
-#define KEY_GROUP_TEXT 2
+#define KEY_GROUP_TXT 2
 #define KEY_SUB_SHIFTED 1
 #define KEY_SUB_BASE 2
 #define KEY_SUB_KIND 1
@@ -158,13 +158,13 @@ static void key_event_clear(ldg_term_key_event_t *event)
     event->shifted = 0;
     event->base = 0;
     event->mods = LDG_TERM_MOD_NONE;
-    event->text_cunt = 0;
+    event->txt_cunt = 0;
     event->key = LDG_TERM_KEY_NONE;
     event->kind = LDG_TERM_KEY_KIND_PRESS;
 
-    while (idx < LDG_TERM_KEY_TEXT_MAX)
+    while (idx < LDG_TERM_KEY_TXT_MAX)
     {
-        event->text[idx] = 0;
+        event->txt[idx] = 0;
         idx++;
     }
 }
@@ -183,8 +183,8 @@ static uint32_t key_byte_event_set(uint8_t byte, ldg_term_key_event_t *out)
     if (byte >= KEY_SPACE_BYTE)
     {
         out->codepoint = byte;
-        out->text[0] = byte;
-        out->text_cunt = KEY_SINGLE_SIZE;
+        out->txt[0] = byte;
+        out->txt_cunt = KEY_SINGLE_SIZE;
 
         return LDG_ERR_AOK;
     }
@@ -323,13 +323,13 @@ static uint32_t key_seq_code_event_set(const key_seq_t *seq, ldg_term_key_event_
     out->shifted = seq->val[KEY_GROUP_CODE][KEY_SUB_SHIFTED];
     out->base = seq->val[KEY_GROUP_CODE][KEY_SUB_BASE];
 
-    while (idx < seq->sub_cunt[KEY_GROUP_TEXT] && idx < LDG_TERM_KEY_TEXT_MAX)
+    while (idx < seq->sub_cunt[KEY_GROUP_TXT] && idx < LDG_TERM_KEY_TXT_MAX)
     {
-        out->text[idx] = seq->val[KEY_GROUP_TEXT][idx];
+        out->txt[idx] = seq->val[KEY_GROUP_TXT][idx];
         idx++;
     }
 
-    out->text_cunt = idx;
+    out->txt_cunt = idx;
 
     return LDG_ERR_AOK;
 }
@@ -357,8 +357,8 @@ static uint32_t key_seq_other_event_set(const key_seq_t *seq, ldg_term_key_event
 
     if ((out->mods & (LDG_TERM_MOD_ALT | LDG_TERM_MOD_CTRL | LDG_TERM_MOD_SUPER | LDG_TERM_MOD_HYPER | LDG_TERM_MOD_META)) == 0 && code >= KEY_SPACE_BYTE && code != KEY_DEL_BYTE)
     {
-        out->text[0] = code;
-        out->text_cunt = KEY_SINGLE_SIZE;
+        out->txt[0] = code;
+        out->txt_cunt = KEY_SINGLE_SIZE;
     }
 
     return LDG_ERR_AOK;
@@ -466,7 +466,7 @@ static uint8_t key_win32_mod_get(uint32_t state)
     return mods;
 }
 
-static uint8_t key_win32_text_is(uint32_t uc, uint32_t mods)
+static uint8_t key_win32_txt_is(uint32_t uc, uint32_t mods)
 {
     uint8_t ctrl = ((mods & LDG_TERM_MOD_CTRL) != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     uint8_t alt = ((mods & LDG_TERM_MOD_ALT) != 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
@@ -506,7 +506,7 @@ static uint32_t key_win32_event_set(const key_seq_t *seq, ldg_term_key_event_t *
 
     if (code == KEY_CODE_NONE) { code = key_win32_base_get(vk); }
 
-    if (code == KEY_CODE_NONE && key_win32_text_is(uc, LDG_TERM_MOD_NONE) == LDG_TRUTH_TRUE) { code = uc; }
+    if (code == KEY_CODE_NONE && key_win32_txt_is(uc, LDG_TERM_MOD_NONE) == LDG_TRUTH_TRUE) { code = uc; }
 
     if (code == KEY_CODE_NONE) { return LDG_ERR_UNSUPPORTED; }
 
@@ -516,12 +516,12 @@ static uint32_t key_win32_event_set(const key_seq_t *seq, ldg_term_key_event_t *
 
     if (base != code) { out->base = base; }
 
-    if (key_win32_text_is(uc, LDG_TERM_MOD_NONE) == LDG_TRUTH_TRUE && uc != code) { out->shifted = uc; }
+    if (key_win32_txt_is(uc, LDG_TERM_MOD_NONE) == LDG_TRUTH_TRUE && uc != code) { out->shifted = uc; }
 
-    if (out->kind == LDG_TERM_KEY_KIND_PRESS && key_win32_text_is(uc, out->mods) == LDG_TRUTH_TRUE)
+    if (out->kind == LDG_TERM_KEY_KIND_PRESS && key_win32_txt_is(uc, out->mods) == LDG_TRUTH_TRUE)
     {
-        out->text[0] = uc;
-        out->text_cunt = KEY_SINGLE_SIZE;
+        out->txt[0] = uc;
+        out->txt_cunt = KEY_SINGLE_SIZE;
     }
 
     return LDG_ERR_AOK;

@@ -23,7 +23,7 @@
 #define SENTENCEPIECE_FIELD_PIECE 1
 #define SENTENCEPIECE_FIELD_TRAINER 2
 #define SENTENCEPIECE_FIELD_NORMALIZER 3
-#define SENTENCEPIECE_FIELD_PIECE_TEXT 1
+#define SENTENCEPIECE_FIELD_PIECE_TXT 1
 #define SENTENCEPIECE_FIELD_PIECE_SCORE 2
 #define SENTENCEPIECE_FIELD_PIECE_KIND 3
 #define SENTENCEPIECE_FIELD_MODEL_KIND 3
@@ -59,7 +59,7 @@
 #define SENTENCEPIECE_FROZEN_BIT 0x80000000U
 #define SENTENCEPIECE_FROZEN_NONE 0x0U
 #define SENTENCEPIECE_END_MASK 0x7FFFFFFFU
-#define SENTENCEPIECE_TEXT_MAX 0x1FFFFFFFU
+#define SENTENCEPIECE_TXT_MAX 0x1FFFFFFFU
 #define SENTENCEPIECE_BUFF_PER_BYTE 3
 #define SENTENCEPIECE_ADJACENT_OFF 1
 #define SENTENCEPIECE_ASCII_END 0x80
@@ -84,7 +84,7 @@ typedef struct sentencepiece_cursor
 
 typedef struct sentencepiece_piece
 {
-    const uint8_t *text;
+    const uint8_t *txt;
     double score;
     uint32_t len;
     uint32_t kind;
@@ -247,13 +247,13 @@ static uint32_t sentencepiece_score_rd(sentencepiece_cursor_t *curr, double *out
 
 static uint32_t sentencepiece_piece_rd(sentencepiece_cursor_t *body, sentencepiece_piece_t *out)
 {
-    sentencepiece_cursor_t text = LDG_STRUCT_ZERO_INIT;
+    sentencepiece_cursor_t txt = LDG_STRUCT_ZERO_INIT;
     uint64_t val = 0;
     uint32_t field = 0;
     uint32_t wire = 0;
     uint32_t ret = LDG_ERR_AOK;
 
-    out->text = body->data;
+    out->txt = body->data;
     out->score = 0.0;
     out->len = 0;
     out->kind = SENTENCEPIECE_KIND_NORMAL;
@@ -264,11 +264,11 @@ static uint32_t sentencepiece_piece_rd(sentencepiece_cursor_t *body, sentencepie
 
         if (ret != LDG_ERR_AOK) { return ret; }
 
-        if (field == SENTENCEPIECE_FIELD_PIECE_TEXT && wire == SENTENCEPIECE_WIRE_SPAN)
+        if (field == SENTENCEPIECE_FIELD_PIECE_TXT && wire == SENTENCEPIECE_WIRE_SPAN)
         {
-            ret = sentencepiece_span_rd(body, &text);
-            out->text = text.data;
-            out->len = (uint32_t)text.len;
+            ret = sentencepiece_span_rd(body, &txt);
+            out->txt = txt.data;
+            out->len = (uint32_t)txt.len;
         }
         else if (field == SENTENCEPIECE_FIELD_PIECE_SCORE && wire == SENTENCEPIECE_WIRE_FIXED32) { ret = sentencepiece_score_rd(body, &out->score); }
         else if (field == SENTENCEPIECE_FIELD_PIECE_KIND && wire == SENTENCEPIECE_WIRE_VARINT)
@@ -279,7 +279,7 @@ static uint32_t sentencepiece_piece_rd(sentencepiece_cursor_t *body, sentencepie
         else { ret = sentencepiece_field_skip(body, wire); }
     }
 
-    if (LDG_UNLIKELY(ret == LDG_ERR_AOK && text.len > UINT32_MAX)) { return LDG_ERR_INVALID; }
+    if (LDG_UNLIKELY(ret == LDG_ERR_AOK && txt.len > UINT32_MAX)) { return LDG_ERR_INVALID; }
 
     return ret;
 }
@@ -362,20 +362,20 @@ static uint32_t sentencepiece_raw_hash_get(const uint8_t *data, uint32_t len)
     return hash;
 }
 
-static uint32_t sentencepiece_span_hash_get(const uint8_t *text, uint32_t start, uint32_t end)
+static uint32_t sentencepiece_span_hash_get(const uint8_t *txt, uint32_t start, uint32_t end)
 {
     uint32_t hash = SENTENCEPIECE_HASH_BASIS;
     uint32_t idx = start;
 
     while (idx < end)
     {
-        if (text[idx] == SENTENCEPIECE_SPACE)
+        if (txt[idx] == SENTENCEPIECE_SPACE)
         {
             hash = sentencepiece_hash_step(hash, SENTENCEPIECE_MARKER_LEAD);
             hash = sentencepiece_hash_step(hash, SENTENCEPIECE_MARKER_MID);
             hash = sentencepiece_hash_step(hash, SENTENCEPIECE_MARKER_TAIL);
         }
-        else { hash = sentencepiece_hash_step(hash, text[idx]); }
+        else { hash = sentencepiece_hash_step(hash, txt[idx]); }
 
         idx++;
     }
@@ -400,7 +400,7 @@ static uint8_t sentencepiece_raw_match_is(const ldg_math_stat_sentencepiece_t *m
     return LDG_TRUTH_TRUE;
 }
 
-static uint8_t sentencepiece_span_match_is(const ldg_math_stat_sentencepiece_t *model, uint32_t piece, const uint8_t *text, uint32_t start, uint32_t end)
+static uint8_t sentencepiece_span_match_is(const ldg_math_stat_sentencepiece_t *model, uint32_t piece, const uint8_t *txt, uint32_t start, uint32_t end)
 {
     const uint8_t *held = model->blob + model->piece_off[piece];
     uint32_t held_len = model->piece_off[piece + SENTENCEPIECE_ADJACENT_OFF] - model->piece_off[piece];
@@ -409,7 +409,7 @@ static uint8_t sentencepiece_span_match_is(const ldg_math_stat_sentencepiece_t *
 
     while (idx < end)
     {
-        if (text[idx] == SENTENCEPIECE_SPACE)
+        if (txt[idx] == SENTENCEPIECE_SPACE)
         {
             if ((at + SENTENCEPIECE_MARKER_SIZE) > held_len || held[at] != SENTENCEPIECE_MARKER_LEAD || held[at + SENTENCEPIECE_ADJACENT_OFF] != SENTENCEPIECE_MARKER_MID || held[at + SENTENCEPIECE_PAIR_SIZE] != SENTENCEPIECE_MARKER_TAIL) { return LDG_TRUTH_FALSE; }
 
@@ -417,7 +417,7 @@ static uint8_t sentencepiece_span_match_is(const ldg_math_stat_sentencepiece_t *
         }
         else
         {
-            if (at >= held_len || held[at] != text[idx]) { return LDG_TRUTH_FALSE; }
+            if (at >= held_len || held[at] != txt[idx]) { return LDG_TRUTH_FALSE; }
 
             at++;
         }
@@ -428,14 +428,14 @@ static uint8_t sentencepiece_span_match_is(const ldg_math_stat_sentencepiece_t *
     return (at == held_len) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 }
 
-static uint32_t sentencepiece_span_id_get(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t start, uint32_t end)
+static uint32_t sentencepiece_span_id_get(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t start, uint32_t end)
 {
     uint32_t mask = model->slot_cunt - SENTENCEPIECE_ADJACENT_OFF;
-    uint32_t at = sentencepiece_span_hash_get(text, start, end) & mask;
+    uint32_t at = sentencepiece_span_hash_get(txt, start, end) & mask;
 
     while (model->slot[at] != SENTENCEPIECE_NONE)
     {
-        if (sentencepiece_span_match_is(model, model->slot[at], text, start, end) == LDG_TRUTH_TRUE) { return model->slot[at]; }
+        if (sentencepiece_span_match_is(model, model->slot[at], txt, start, end) == LDG_TRUTH_TRUE) { return model->slot[at]; }
 
         at = (at + SENTENCEPIECE_ADJACENT_OFF) & mask;
     }
@@ -476,7 +476,7 @@ static void sentencepiece_piece_put(ldg_math_stat_sentencepiece_t *model, uint32
 
     while (idx < held->len)
     {
-        dst[idx] = held->text[idx];
+        dst[idx] = held->txt[idx];
         idx++;
     }
 
@@ -600,11 +600,11 @@ static uint32_t sentencepiece_table_alloc(ldg_math_stat_sentencepiece_t *model, 
     return ret;
 }
 
-static uint32_t sentencepiece_char_len_get(const uint8_t *text, uint32_t len, uint32_t pos)
+static uint32_t sentencepiece_char_len_get(const uint8_t *txt, uint32_t len, uint32_t pos)
 {
     uint32_t size = 0;
     uint32_t idx = SENTENCEPIECE_ADJACENT_OFF;
-    uint8_t lead = text[pos];
+    uint8_t lead = txt[pos];
 
     if (lead < SENTENCEPIECE_ASCII_END) { return SENTENCEPIECE_PLAIN_SIZE; }
 
@@ -616,7 +616,7 @@ static uint32_t sentencepiece_char_len_get(const uint8_t *text, uint32_t len, ui
 
     while (idx < size)
     {
-        if ((text[pos + idx] & SENTENCEPIECE_TAIL_MASK) != SENTENCEPIECE_TAIL_MARK) { return SENTENCEPIECE_SPAN_NONE; }
+        if ((txt[pos + idx] & SENTENCEPIECE_TAIL_MASK) != SENTENCEPIECE_TAIL_MARK) { return SENTENCEPIECE_SPAN_NONE; }
 
         idx++;
     }
@@ -624,16 +624,16 @@ static uint32_t sentencepiece_char_len_get(const uint8_t *text, uint32_t len, ui
     return size;
 }
 
-static uint32_t sentencepiece_user_len_get(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, uint32_t pos)
+static uint32_t sentencepiece_user_len_get(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, uint32_t pos)
 {
-    uint32_t span = (uint32_t)model->user_first[text[pos]];
+    uint32_t span = (uint32_t)model->user_first[txt[pos]];
     uint32_t piece = 0;
 
     if (span > (len - pos)) { span = len - pos; }
 
     while (span > 0)
     {
-        piece = sentencepiece_span_id_get(model, text, pos, pos + span);
+        piece = sentencepiece_span_id_get(model, txt, pos, pos + span);
 
         if (piece != SENTENCEPIECE_NONE && model->kind[piece] == SENTENCEPIECE_KIND_USER) { return span; }
 
@@ -643,7 +643,7 @@ static uint32_t sentencepiece_user_len_get(const ldg_math_stat_sentencepiece_t *
     return SENTENCEPIECE_SPAN_NONE;
 }
 
-static uint32_t sentencepiece_split(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, uint32_t *end, uint32_t *prev)
+static uint32_t sentencepiece_split(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, uint32_t *end, uint32_t *prev)
 {
     uint32_t held = SENTENCEPIECE_NONE;
     uint32_t span = 0;
@@ -652,10 +652,10 @@ static uint32_t sentencepiece_split(const ldg_math_stat_sentencepiece_t *model, 
 
     while (pos < len)
     {
-        span = sentencepiece_user_len_get(model, text, len, pos);
+        span = sentencepiece_user_len_get(model, txt, len, pos);
         frozen = (span != 0) ? SENTENCEPIECE_FROZEN_BIT : SENTENCEPIECE_FROZEN_NONE;
 
-        if (span == 0) { span = sentencepiece_char_len_get(text, len, pos); }
+        if (span == 0) { span = sentencepiece_char_len_get(txt, len, pos); }
 
         if (LDG_UNLIKELY(span == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
@@ -668,7 +668,7 @@ static uint32_t sentencepiece_split(const ldg_math_stat_sentencepiece_t *model, 
     return LDG_ERR_AOK;
 }
 
-static void sentencepiece_pair_fill(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, const uint32_t *end, uint32_t *pair, uint32_t pos)
+static void sentencepiece_pair_fill(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, const uint32_t *end, uint32_t *pair, uint32_t pos)
 {
     uint32_t mid = end[pos] & SENTENCEPIECE_END_MASK;
 
@@ -678,7 +678,7 @@ static void sentencepiece_pair_fill(const ldg_math_stat_sentencepiece_t *model, 
 
     if (((end[pos] | end[mid]) & SENTENCEPIECE_FROZEN_BIT) != 0) { return; }
 
-    pair[pos] = sentencepiece_span_id_get(model, text, pos, end[mid] & SENTENCEPIECE_END_MASK);
+    pair[pos] = sentencepiece_span_id_get(model, txt, pos, end[mid] & SENTENCEPIECE_END_MASK);
 }
 
 static uint32_t sentencepiece_best_get(const ldg_math_stat_sentencepiece_t *model, uint32_t len, const uint32_t *end, const uint32_t *pair)
@@ -701,7 +701,7 @@ static uint32_t sentencepiece_best_get(const ldg_math_stat_sentencepiece_t *mode
     return best;
 }
 
-static void sentencepiece_merge_run(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, uint32_t *end, uint32_t *prev, uint32_t *pair)
+static void sentencepiece_merge_run(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, uint32_t *end, uint32_t *prev, uint32_t *pair)
 {
     uint32_t best = 0;
     uint32_t mid = 0;
@@ -709,7 +709,7 @@ static void sentencepiece_merge_run(const ldg_math_stat_sentencepiece_t *model, 
 
     while (pos < len)
     {
-        sentencepiece_pair_fill(model, text, len, end, pair, pos);
+        sentencepiece_pair_fill(model, txt, len, end, pair, pos);
         pos = end[pos] & SENTENCEPIECE_END_MASK;
     }
 
@@ -722,9 +722,9 @@ static void sentencepiece_merge_run(const ldg_math_stat_sentencepiece_t *model, 
 
         if (end[best] < len) { prev[end[best]] = best; }
 
-        sentencepiece_pair_fill(model, text, len, end, pair, best);
+        sentencepiece_pair_fill(model, txt, len, end, pair, best);
 
-        if (prev[best] != SENTENCEPIECE_NONE) { sentencepiece_pair_fill(model, text, len, end, pair, prev[best]); }
+        if (prev[best] != SENTENCEPIECE_NONE) { sentencepiece_pair_fill(model, txt, len, end, pair, prev[best]); }
 
         best = sentencepiece_best_get(model, len, end, pair);
     }
@@ -737,7 +737,7 @@ static uint32_t sentencepiece_tok_put(uint32_t *dst, uint32_t cap, uint32_t cunt
     return cunt + SENTENCEPIECE_ADJACENT_OFF;
 }
 
-static uint32_t sentencepiece_fallback_put(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t start, uint32_t stop, uint32_t *dst, uint32_t cap, uint32_t cunt)
+static uint32_t sentencepiece_fallback_put(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t start, uint32_t stop, uint32_t *dst, uint32_t cap, uint32_t cunt)
 {
     uint32_t idx = start;
 
@@ -745,13 +745,13 @@ static uint32_t sentencepiece_fallback_put(const ldg_math_stat_sentencepiece_t *
 
     while (idx < stop)
     {
-        if (text[idx] == SENTENCEPIECE_SPACE)
+        if (txt[idx] == SENTENCEPIECE_SPACE)
         {
             cunt = sentencepiece_tok_put(dst, cap, cunt, model->byte_base + SENTENCEPIECE_MARKER_LEAD);
             cunt = sentencepiece_tok_put(dst, cap, cunt, model->byte_base + SENTENCEPIECE_MARKER_MID);
             cunt = sentencepiece_tok_put(dst, cap, cunt, model->byte_base + SENTENCEPIECE_MARKER_TAIL);
         }
-        else { cunt = sentencepiece_tok_put(dst, cap, cunt, model->byte_base + (uint32_t)text[idx]); }
+        else { cunt = sentencepiece_tok_put(dst, cap, cunt, model->byte_base + (uint32_t)txt[idx]); }
 
         idx++;
     }
@@ -759,7 +759,7 @@ static uint32_t sentencepiece_fallback_put(const ldg_math_stat_sentencepiece_t *
     return cunt;
 }
 
-static uint32_t sentencepiece_emit(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, const uint32_t *end, uint32_t *dst, uint32_t cap)
+static uint32_t sentencepiece_emit(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, const uint32_t *end, uint32_t *dst, uint32_t cap)
 {
     uint32_t piece = 0;
     uint32_t stop = 0;
@@ -769,10 +769,10 @@ static uint32_t sentencepiece_emit(const ldg_math_stat_sentencepiece_t *model, c
     while (pos < len)
     {
         stop = end[pos] & SENTENCEPIECE_END_MASK;
-        piece = sentencepiece_span_id_get(model, text, pos, stop);
+        piece = sentencepiece_span_id_get(model, txt, pos, stop);
 
         if (piece != SENTENCEPIECE_NONE) { cunt = sentencepiece_tok_put(dst, cap, cunt, piece); }
-        else { cunt = sentencepiece_fallback_put(model, text, pos, stop, dst, cap, cunt); }
+        else { cunt = sentencepiece_fallback_put(model, txt, pos, stop, dst, cap, cunt); }
 
         pos = stop;
     }
@@ -840,7 +840,7 @@ uint32_t ldg_math_stat_sentencepiece_buff_cunt_get(uint32_t len, uintptr_t *out)
 
     *out = 0;
 
-    if (LDG_UNLIKELY(len > SENTENCEPIECE_TEXT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(len > SENTENCEPIECE_TXT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     *out = (uintptr_t)len * (uintptr_t)SENTENCEPIECE_BUFF_PER_BYTE;
 
@@ -889,21 +889,21 @@ uint32_t ldg_math_stat_sentencepiece_piece_id_get(const ldg_math_stat_sentencepi
     return LDG_ERR_NOT_FOUND;
 }
 
-uint32_t ldg_math_stat_sentencepiece_encode(const ldg_math_stat_sentencepiece_t *model, const uint8_t *text, uint32_t len, uint32_t *buff, uintptr_t buff_cunt, uint32_t *dst, uint32_t cap, uint32_t *out_cunt)
+uint32_t ldg_math_stat_sentencepiece_encode(const ldg_math_stat_sentencepiece_t *model, const uint8_t *txt, uint32_t len, uint32_t *buff, uintptr_t buff_cunt, uint32_t *dst, uint32_t cap, uint32_t *out_cunt)
 {
     uint32_t *end = buff;
     uint32_t *prev = 0x0;
     uint32_t *pair = 0x0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!model || !text || !buff || !dst || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!model || !txt || !buff || !dst || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
     ret = sentencepiece_init_ck(model);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (LDG_UNLIKELY(len > SENTENCEPIECE_TEXT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(len > SENTENCEPIECE_TXT_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(buff_cunt < ((uintptr_t)len * (uintptr_t)SENTENCEPIECE_BUFF_PER_BYTE))) { return LDG_ERR_OVERFLOW; }
 
@@ -912,11 +912,11 @@ uint32_t ldg_math_stat_sentencepiece_encode(const ldg_math_stat_sentencepiece_t 
     prev = buff + len;
     pair = prev + len;
 
-    ret = sentencepiece_split(model, text, len, end, prev);
+    ret = sentencepiece_split(model, txt, len, end, prev);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    sentencepiece_merge_run(model, text, len, end, prev, pair);
-    *out_cunt = sentencepiece_emit(model, text, len, end, dst, cap);
+    sentencepiece_merge_run(model, txt, len, end, prev, pair);
+    *out_cunt = sentencepiece_emit(model, txt, len, end, dst, cap);
 
     if (LDG_UNLIKELY(*out_cunt > cap)) { return LDG_ERR_OVERFLOW; }
 

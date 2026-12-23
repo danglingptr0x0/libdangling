@@ -22,14 +22,14 @@
 
 static uint32_t net_diag_resolve(const char *host, IPAddr *out)
 {
-    struct addrinfo hints = LDG_STRUCT_ZERO_INIT;
+    struct addrinfo hint = LDG_STRUCT_ZERO_INIT;
     struct addrinfo *res = 0x0;
     struct sockaddr_in addr = LDG_STRUCT_ZERO_INIT;
 
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_DGRAM;
+    hint.ai_family = AF_INET;
+    hint.ai_socktype = SOCK_DGRAM;
 
-    if (getaddrinfo(host, 0x0, &hints, &res) != 0 || !res) { return LDG_ERR_NET_DNS; }
+    if (getaddrinfo(host, 0x0, &hint, &res) != 0 || !res) { return LDG_ERR_NET_DNS; }
 
     if (res->ai_addrlen < sizeof(struct sockaddr_in))
     {
@@ -117,7 +117,7 @@ uint32_t ldg_net_diag_dns_list(ldg_net_diag_addr_t *out, uint64_t cap, uint64_t 
     {
         if (node->IpAddress.String[0] == LDG_STR_TERM) { continue; }
 
-        if (ldg_str_rbrcpy(out[*out_cunt].text, node->IpAddress.String, LDG_NET_DIAG_ADDR_CAP) != LDG_ERR_AOK) { continue; }
+        if (ldg_str_rbrcpy(out[*out_cunt].txt, node->IpAddress.String, LDG_NET_DIAG_ADDR_CAP) != LDG_ERR_AOK) { continue; }
 
         (*out_cunt)++;
     }

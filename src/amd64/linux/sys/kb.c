@@ -67,7 +67,7 @@ static uint8_t sys_kb_prefix_is(const char *ln, const char *tag, uint64_t *out_o
     return LDG_TRUTH_TRUE;
 }
 
-static void sys_kb_text_cpy(char *dst, uint64_t cap, const char *src, char stop)
+static void sys_kb_txt_cpy(char *dst, uint64_t cap, const char *src, char stop)
 {
     uint64_t idx = 0;
 
@@ -118,15 +118,15 @@ static uint16_t sys_kb_id_field_get(const char *ln, const char *tag)
     return (uint16_t)(val & UINT16_MAX);
 }
 
-static uint64_t sys_kb_mask_low_get(const char *text)
+static uint64_t sys_kb_mask_low_get(const char *txt)
 {
     uint64_t sep = 0;
     uint64_t start = 0;
     uint64_t val = 0;
 
-    if (ldg_str_char_last_find(text, LDG_SYS_KB_WORD_SEP, LDG_SYS_KB_LN_MAX, &sep) == LDG_ERR_AOK) { start = sep + LDG_SYS_KB_STEP; }
+    if (ldg_str_char_last_find(txt, LDG_SYS_KB_WORD_SEP, LDG_SYS_KB_LN_MAX, &sep) == LDG_ERR_AOK) { start = sep + LDG_SYS_KB_STEP; }
 
-    if (ldg_str_uint_parse(&text[start], LDG_BASE_HEX, LDG_SYS_KB_MASK_DIGIT_MAX, &val) != LDG_ERR_AOK) { return LDG_SYS_KB_MASK_ABSENT; }
+    if (ldg_str_uint_parse(&txt[start], LDG_BASE_HEX, LDG_SYS_KB_MASK_DIGIT_MAX, &val) != LDG_ERR_AOK) { return LDG_SYS_KB_MASK_ABSENT; }
 
     return val;
 }
@@ -161,12 +161,12 @@ static void sys_kb_ln_take(sys_kb_rec_t *rec, const char *ln)
     }
     else if (sys_kb_prefix_is(ln, LDG_SYS_KB_NAME_TAG, &off) == LDG_TRUTH_TRUE)
     {
-        sys_kb_text_cpy(rec->kb.name, LDG_SYS_KB_NAME_MAX, &ln[off], LDG_SYS_KB_QUOTE);
+        sys_kb_txt_cpy(rec->kb.name, LDG_SYS_KB_NAME_MAX, &ln[off], LDG_SYS_KB_QUOTE);
         rec->used = LDG_TRUTH_TRUE;
     }
     else if (sys_kb_prefix_is(ln, LDG_SYS_KB_PHYS_TAG, &off) == LDG_TRUTH_TRUE)
     {
-        sys_kb_text_cpy(rec->phys, LDG_SYS_KB_PHYS_MAX, &ln[off], LDG_STR_TERM);
+        sys_kb_txt_cpy(rec->phys, LDG_SYS_KB_PHYS_MAX, &ln[off], LDG_STR_TERM);
         sys_kb_phys_trim(rec->phys);
         rec->used = LDG_TRUTH_TRUE;
     }
@@ -231,11 +231,13 @@ uint32_t ldg_sys_kb_list(ldg_sys_kb_t *out, uint32_t cap, uint32_t *out_cunt)
     uint8_t whole = LDG_TRUTH_TRUE;
     uint8_t ln_whole = LDG_TRUTH_TRUE;
 
-    if (LDG_UNLIKELY(!out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_cunt = 0;
 
-    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(!out && cap != 0)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(out && cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     devs = fopen(LDG_SYS_KB_DEVS_PATH, LDG_SYS_KB_RD_MODE);
     if (LDG_UNLIKELY(!devs)) { return LDG_ERR_UNSUPPORTED; }
@@ -269,6 +271,12 @@ uint32_t ldg_sys_kb_list(ldg_sys_kb_t *out, uint32_t cap, uint32_t *out_cunt)
 
     ret = sys_kb_rec_commit(&rec, out, cap, &tally);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (!out)
+    {
+        *out_cunt = tally.total;
+        return LDG_ERR_AOK;
+    }
 
     *out_cunt = (tally.total > cap) ? cap : tally.total;
 

@@ -37,7 +37,7 @@ static uint32_t layout_share_total_get(const ldg_term_layout_size_t *size, uint3
     uint32_t idx = 0;
     uint32_t ret = 0;
 
-    ret = ldg_math_rational_set(LDG_TERM_LAYOUT_SHARE_NONE, LDG_MATH_RATIONAL_WHOLE_DEN, out);
+    ret = ldg_math_rational_set(LDG_TERM_LAYOUT_SHARE_NONE, LDG_MATH_RATIONAL_WHOLE_DENOMINATOR, out);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     for (idx = 0; idx < size_cunt; idx++)

@@ -42,8 +42,7 @@
 #define LDG_TERM_VT_ST_CH 0x5C
 #define LDG_TERM_VT_CHARSET_G0 0x28
 #define LDG_TERM_VT_CHARSET_G1 0x29
-#define LDG_TERM_VT_CHARSET_GFX 0x30
-#define LDG_TERM_VT_CHARSET_UK 0x41
+#define LDG_TERM_VT_CHARSET_LN_DRAW 0x30
 #define LDG_TERM_VT_SO_CH 0x0E
 #define LDG_TERM_VT_SI_CH 0x0F
 #define LDG_TERM_VT_HASH_CH 0x23
@@ -236,7 +235,7 @@ static void vt_sgr_apply(ldg_term_vt_t *vt)
 #define LDG_TERM_VT_DEC_WRAP 7
 #define LDG_TERM_VT_DEC_FOCUS 1004
 #define LDG_TERM_VT_DEC_MOUSE_NORMAL 1000
-#define LDG_TERM_VT_DEC_MOUSE_BUTTON 1002
+#define LDG_TERM_VT_DEC_MOUSE_BTN 1002
 #define LDG_TERM_VT_DEC_MOUSE_ANY 1003
 #define LDG_TERM_VT_DEC_MOUSE_SGR 1006
 #define LDG_TERM_VT_ANSI_IRM 4
@@ -315,7 +314,7 @@ static void vt_mode_apply(ldg_term_vt_t *vt, uint8_t en)
         }
         else if (code == LDG_TERM_VT_DEC_FOCUS) { vt_mode_bit_set(vt, LDG_TERM_VT_MODE_FOCUS, en); }
         else if (code == LDG_TERM_VT_DEC_MOUSE_NORMAL) { vt_mode_bit_set(vt, LDG_TERM_VT_MODE_MOUSE_NORMAL, en); }
-        else if (code == LDG_TERM_VT_DEC_MOUSE_BUTTON) { vt_mode_bit_set(vt, LDG_TERM_VT_MODE_MOUSE_BUTTON, en); }
+        else if (code == LDG_TERM_VT_DEC_MOUSE_BTN) { vt_mode_bit_set(vt, LDG_TERM_VT_MODE_MOUSE_BTN, en); }
         else if (code == LDG_TERM_VT_DEC_MOUSE_ANY) { vt_mode_bit_set(vt, LDG_TERM_VT_MODE_MOUSE_ANY, en); }
         else if (code == LDG_TERM_VT_DEC_MOUSE_SGR) { vt_mode_bit_set(vt, LDG_TERM_VT_MODE_MOUSE_SGR, en); }
         else if (code == LDG_TERM_VT_DEC_SCREEN) { ldg_term_reverse_set(vt->term, en); }
@@ -366,7 +365,7 @@ static void vt_mode_apply(ldg_term_vt_t *vt, uint8_t en)
 #define LDG_TERM_VT_NUM_CAP 8
 #define LDG_TERM_VT_SPACE_INTER 0x20
 #define LDG_TERM_VT_DA_KIND 6
-#define LDG_TERM_VT_DA_LEVEL 62
+#define LDG_TERM_VT_DA_LVL 62
 #define LDG_TERM_VT_DA_SIXEL 4
 #define LDG_TERM_VT_DSR_STATUS 5
 #define LDG_TERM_VT_DSR_CURSOR 6
@@ -411,7 +410,7 @@ static void vt_reply_da_wr(ldg_term_vt_t *vt)
 
     if (vt->term->buff)
     {
-        vt_reply_num_wr(vt, LDG_TERM_VT_DA_LEVEL);
+        vt_reply_num_wr(vt, LDG_TERM_VT_DA_LVL);
         vt_reply_byte_wr(vt, ';');
         vt_reply_num_wr(vt, LDG_TERM_VT_DA_SIXEL);
     }
@@ -602,7 +601,7 @@ static uint32_t vt_mode_state_get(const ldg_term_vt_t *vt, uint32_t code)
 
     if (code == LDG_TERM_VT_DEC_MOUSE_NORMAL) { return (vt->mode & LDG_TERM_VT_MODE_MOUSE_NORMAL) ? LDG_TERM_VT_RQM_SET : LDG_TERM_VT_RQM_RST; }
 
-    if (code == LDG_TERM_VT_DEC_MOUSE_BUTTON) { return (vt->mode & LDG_TERM_VT_MODE_MOUSE_BUTTON) ? LDG_TERM_VT_RQM_SET : LDG_TERM_VT_RQM_RST; }
+    if (code == LDG_TERM_VT_DEC_MOUSE_BTN) { return (vt->mode & LDG_TERM_VT_MODE_MOUSE_BTN) ? LDG_TERM_VT_RQM_SET : LDG_TERM_VT_RQM_RST; }
 
     if (code == LDG_TERM_VT_DEC_MOUSE_ANY) { return (vt->mode & LDG_TERM_VT_MODE_MOUSE_ANY) ? LDG_TERM_VT_RQM_SET : LDG_TERM_VT_RQM_RST; }
 
@@ -652,16 +651,16 @@ static void vt_unhandled_mark(ldg_term_vt_t *vt, uint8_t final)
 
     slot = (uint32_t)final - LDG_TERM_VT_FINAL_BASE;
 
-    if (slot >= LDG_TERM_VT_FINAL_SPAN) { vt->unhandled_hi |= LDG_TERM_VT_SLOT_BIT << (slot - LDG_TERM_VT_FINAL_SPAN); }
-    else { vt->unhandled_lo |= LDG_TERM_VT_SLOT_BIT << slot; }
+    if (slot >= LDG_TERM_VT_FINAL_SPAN) { vt->unhandled_high |= LDG_TERM_VT_SLOT_BIT << (slot - LDG_TERM_VT_FINAL_SPAN); }
+    else { vt->unhandled_low |= LDG_TERM_VT_SLOT_BIT << slot; }
 }
 
 #define LDG_TERM_VT_WINOP_TITLE_PUSH 22
 #define LDG_TERM_VT_WINOP_TITLE_POP 23
-#define LDG_TERM_VT_WINOP_PIXEL_ASK 14
-#define LDG_TERM_VT_WINOP_TEXT_ASK 18
-#define LDG_TERM_VT_WINOP_PIXEL_REPLY 4
-#define LDG_TERM_VT_WINOP_TEXT_REPLY 8
+#define LDG_TERM_VT_WINOP_PXL_ASK 14
+#define LDG_TERM_VT_WINOP_TXT_ASK 18
+#define LDG_TERM_VT_WINOP_PXL_REPLY 4
+#define LDG_TERM_VT_WINOP_TXT_REPLY 8
 #define LDG_TERM_VT_CELL_WIDTH_PX 8
 #define LDG_TERM_VT_CELL_HEIGHT_PX 16
 
@@ -712,11 +711,11 @@ static void vt_winop_apply(ldg_term_vt_t *vt, uint32_t op)
         return;
     }
 
-    if (op == LDG_TERM_VT_WINOP_TEXT_ASK)
+    if (op == LDG_TERM_VT_WINOP_TXT_ASK)
     {
         vt_reply_byte_wr(vt, LDG_TERM_VT_ESC_BYTE);
         vt_reply_byte_wr(vt, LDG_TERM_VT_CSI_LEAD);
-        vt_reply_num_wr(vt, LDG_TERM_VT_WINOP_TEXT_REPLY);
+        vt_reply_num_wr(vt, LDG_TERM_VT_WINOP_TXT_REPLY);
         vt_reply_byte_wr(vt, LDG_TERM_VT_OSC_SEP);
         vt_reply_num_wr(vt, vt->term->row_cunt);
         vt_reply_byte_wr(vt, LDG_TERM_VT_OSC_SEP);
@@ -725,11 +724,11 @@ static void vt_winop_apply(ldg_term_vt_t *vt, uint32_t op)
         return;
     }
 
-    if (op == LDG_TERM_VT_WINOP_PIXEL_ASK)
+    if (op == LDG_TERM_VT_WINOP_PXL_ASK)
     {
         vt_reply_byte_wr(vt, LDG_TERM_VT_ESC_BYTE);
         vt_reply_byte_wr(vt, LDG_TERM_VT_CSI_LEAD);
-        vt_reply_num_wr(vt, LDG_TERM_VT_WINOP_PIXEL_REPLY);
+        vt_reply_num_wr(vt, LDG_TERM_VT_WINOP_PXL_REPLY);
         vt_reply_byte_wr(vt, LDG_TERM_VT_OSC_SEP);
         vt_reply_num_wr(vt, vt->term->row_cunt * vt->cell_px_height);
         vt_reply_byte_wr(vt, LDG_TERM_VT_OSC_SEP);
@@ -742,17 +741,17 @@ static void vt_winop_apply(ldg_term_vt_t *vt, uint32_t op)
 #define LDG_TERM_VT_XTMODKEYS_LEAD_CH 0x3E
 #define LDG_TERM_VT_XTMODKEYS_OTHER 4
 #define LDG_TERM_VT_OTHER_KEYS_OFF 0
-#define LDG_TERM_VT_OTHER_KEYS_LEVEL_EXCEPT 1
-#define LDG_TERM_VT_OTHER_KEYS_LEVEL_ALL 2
+#define LDG_TERM_VT_OTHER_KEYS_LVL_EXCEPT 1
+#define LDG_TERM_VT_OTHER_KEYS_LVL_ALL 2
 
 static void vt_other_keys_apply(ldg_term_vt_t *vt, uint8_t final)
 {
-    uint32_t resource = 0;
-    uint32_t level = 0;
+    uint32_t res = 0;
+    uint32_t lvl = 0;
 
-    resource = vt_param_get(vt, LDG_TERM_VT_PARAM_FIRST, LDG_TERM_VT_PARAM_DEFAULT);
+    res = vt_param_get(vt, LDG_TERM_VT_PARAM_FIRST, LDG_TERM_VT_PARAM_DEFAULT);
 
-    if (resource != LDG_TERM_VT_XTMODKEYS_OTHER)
+    if (res != LDG_TERM_VT_XTMODKEYS_OTHER)
     {
         vt_unhandled_mark(vt, final);
         return;
@@ -764,15 +763,15 @@ static void vt_other_keys_apply(ldg_term_vt_t *vt, uint8_t final)
         return;
     }
 
-    level = vt_param_get(vt, LDG_TERM_VT_STEP, LDG_TERM_VT_OTHER_KEYS_OFF);
+    lvl = vt_param_get(vt, LDG_TERM_VT_STEP, LDG_TERM_VT_OTHER_KEYS_OFF);
 
-    if (level > LDG_TERM_VT_OTHER_KEYS_LEVEL_ALL)
+    if (lvl > LDG_TERM_VT_OTHER_KEYS_LVL_ALL)
     {
         vt_unhandled_mark(vt, final);
         return;
     }
 
-    vt->other_keys = level;
+    vt->other_keys = lvl;
 }
 
 static void vt_csi_dispatch(ldg_term_vt_t *vt, uint8_t final)
@@ -1228,7 +1227,7 @@ static void vt_vt52_feed(ldg_term_vt_t *vt, uint8_t byte)
     else if (byte == 'B') { ldg_term_cursor_row_mov(vt->term, step); }
     else if (byte == 'C') { ldg_term_cursor_col_mov(vt->term, step); }
     else if (byte == 'D') { ldg_term_cursor_col_mov(vt->term, -step); }
-    else if (byte == 'F') { ldg_term_charset_set(vt->term, LDG_TRUTH_FALSE, LDG_TERM_CHARSET_GRAPHIC); }
+    else if (byte == 'F') { ldg_term_charset_set(vt->term, LDG_TRUTH_FALSE, LDG_TERM_CHARSET_LN_DRAW); }
     else if (byte == 'G') { ldg_term_charset_set(vt->term, LDG_TRUTH_FALSE, LDG_TERM_CHARSET_ASCII); }
     else if (byte == 'H') { ldg_term_cursor_set(vt->term, LDG_TERM_VT_PARAM_FIRST, LDG_TERM_VT_PARAM_FIRST); }
     else if (byte == 'I') { if (vt->term->cursor_row == vt->term->margin_top) { ldg_term_scroll_down(vt->term, LDG_TERM_VT_STEP); }
@@ -1554,7 +1553,7 @@ static void vt_gfx_parse(const ldg_term_vt_t *vt, vt_gfx_cmd_t *cmd)
 #define LDG_TERM_VT_BYTE_BITS 8
 #define LDG_TERM_VT_FILTER_SUB 1
 #define LDG_TERM_VT_FILTER_UP 2
-#define LDG_TERM_VT_FILTER_AVG 3
+#define LDG_TERM_VT_FILTER_MEAN 3
 #define LDG_TERM_VT_FILTER_PAETH 4
 
 static uint32_t vt_png_dword_get(const uint8_t *src)
@@ -1571,15 +1570,15 @@ static uint32_t vt_png_dword_get(const uint8_t *src)
 
 static uint8_t vt_png_paeth_get(uint8_t lhs, uint8_t above, uint8_t corner)
 {
-    int32_t est = 0;
+    int32_t estimate = 0;
     int32_t da = 0;
     int32_t db = 0;
     int32_t dc = 0;
 
-    est = (int32_t)lhs + (int32_t)above - (int32_t)corner;
-    da = est - (int32_t)lhs;
-    db = est - (int32_t)above;
-    dc = est - (int32_t)corner;
+    estimate = (int32_t)lhs + (int32_t)above - (int32_t)corner;
+    da = estimate - (int32_t)lhs;
+    db = estimate - (int32_t)above;
+    dc = estimate - (int32_t)corner;
 
     if (da < 0) { da = -da; }
 
@@ -1629,7 +1628,7 @@ static void vt_png_unfilter(uint8_t *raw, uint32_t width, uint32_t height, uint3
 
             if (filter == LDG_TERM_VT_FILTER_SUB) { raw[dst + idx] = (uint8_t)(raw[src + idx] + lhs); }
             else if (filter == LDG_TERM_VT_FILTER_UP) { raw[dst + idx] = (uint8_t)(raw[src + idx] + above); }
-            else if (filter == LDG_TERM_VT_FILTER_AVG) { raw[dst + idx] = (uint8_t)(raw[src + idx] + (uint8_t)(((uint32_t)lhs + (uint32_t)above) / LDG_TERM_VT_PAIR_STEP)); }
+            else if (filter == LDG_TERM_VT_FILTER_MEAN) { raw[dst + idx] = (uint8_t)(raw[src + idx] + (uint8_t)(((uint32_t)lhs + (uint32_t)above) / LDG_TERM_VT_PAIR_STEP)); }
             else if (filter == LDG_TERM_VT_FILTER_PAETH) { raw[dst + idx] = (uint8_t)(raw[src + idx] + vt_png_paeth_get(lhs, above, corner)); }
             else { raw[dst + idx] = raw[src + idx]; }
         }
@@ -1654,7 +1653,7 @@ static uint32_t vt_png_decode(ldg_term_vt_t *vt, const uint8_t *src, uint64_t le
     uint64_t pos = 0;
     uint64_t idat = 0;
     uint64_t got = 0;
-    uint64_t pixel = 0;
+    uint64_t pxl = 0;
     uint64_t raw_span = 0;
     uint64_t rgb_span = 0;
     uint8_t gray = 0;
@@ -1727,14 +1726,14 @@ static uint32_t vt_png_decode(ldg_term_vt_t *vt, const uint8_t *src, uint64_t le
     else if (chan == LDG_TERM_VT_PNG_CHAN_RGBA) { *out_fmt = LDG_TERM_IMG_FMT_RGBA; }
     else
     {
-        pixel = (uint64_t)width * (uint64_t)height;
-        while (pixel > 0)
+        pxl = (uint64_t)width * (uint64_t)height;
+        while (pxl > 0)
         {
-            pixel--;
-            gray = vt->term->buff[idat + (pixel * chan)];
-            vt->term->buff[idat + (pixel * LDG_TERM_VT_PNG_CHAN_RGB)] = gray;
-            vt->term->buff[idat + (pixel * LDG_TERM_VT_PNG_CHAN_RGB) + LDG_TERM_VT_STEP] = gray;
-            vt->term->buff[idat + (pixel * LDG_TERM_VT_PNG_CHAN_RGB) + LDG_TERM_VT_PAIR_STEP] = gray;
+            pxl--;
+            gray = vt->term->buff[idat + (pxl * chan)];
+            vt->term->buff[idat + (pxl * LDG_TERM_VT_PNG_CHAN_RGB)] = gray;
+            vt->term->buff[idat + (pxl * LDG_TERM_VT_PNG_CHAN_RGB) + LDG_TERM_VT_STEP] = gray;
+            vt->term->buff[idat + (pxl * LDG_TERM_VT_PNG_CHAN_RGB) + LDG_TERM_VT_PAIR_STEP] = gray;
         }
 
         chan = LDG_TERM_VT_PNG_CHAN_RGB;
@@ -1745,7 +1744,7 @@ static uint32_t vt_png_decode(ldg_term_vt_t *vt, const uint8_t *src, uint64_t le
     *out_height = height;
     *out_size = (uint32_t)((uint64_t)width * (uint64_t)height * (uint64_t)chan);
 
-    for (pixel = 0; pixel < (uint64_t)(*out_size); pixel++) { vt->term->buff[pixel] = vt->term->buff[idat + pixel]; }
+    for (pxl = 0; pxl < (uint64_t)(*out_size); pxl++) { vt->term->buff[pxl] = vt->term->buff[idat + pxl]; }
 
     return LDG_ERR_AOK;
 }
@@ -1857,7 +1856,7 @@ static void vt_gfx_dispatch(ldg_term_vt_t *vt)
 #define LDG_TERM_VT_SIXEL_SCALE 255
 #define LDG_TERM_VT_SIXEL_FULL 100
 #define LDG_TERM_VT_SIXEL_UNIT (LDG_TERM_VT_SIXEL_FULL * LDG_TERM_VT_SIXEL_FULL)
-#define LDG_TERM_VT_SIXEL_LEVEL_NONE 0
+#define LDG_TERM_VT_SIXEL_LVL_NONE 0
 #define LDG_TERM_VT_SIXEL_LIGHT_MID 50
 #define LDG_TERM_VT_SIXEL_MIRROR_MUL 2
 #define LDG_TERM_VT_SIXEL_HUE_TURN 360
@@ -1889,16 +1888,16 @@ static void vt_gfx_dispatch(ldg_term_vt_t *vt)
 #define LDG_TERM_VT_SIXEL_DOT_SQUARE 1
 #define LDG_TERM_VT_SIXEL_DOT_MAX 16
 #define LDG_TERM_VT_SIXEL_ROUND_DIV 2
-#define LDG_TERM_VT_SIXEL_ARG_LIMIT 100000
-#define LDG_TERM_VT_SIXEL_ARG_PAN 0
-#define LDG_TERM_VT_SIXEL_ARG_PAD 1
-#define LDG_TERM_VT_SIXEL_ARG_PH 2
-#define LDG_TERM_VT_SIXEL_ARG_PV 3
-#define LDG_TERM_VT_SIXEL_ARG_SLOT 0
-#define LDG_TERM_VT_SIXEL_ARG_MODEL 1
-#define LDG_TERM_VT_SIXEL_ARG_X 2
-#define LDG_TERM_VT_SIXEL_ARG_Y 3
-#define LDG_TERM_VT_SIXEL_ARG_Z 4
+#define LDG_TERM_VT_SIXEL_ARGUMENT_LIMIT 100000
+#define LDG_TERM_VT_SIXEL_ARGUMENT_PAN 0
+#define LDG_TERM_VT_SIXEL_ARGUMENT_PUDDING 1
+#define LDG_TERM_VT_SIXEL_ARGUMENT_PH 2
+#define LDG_TERM_VT_SIXEL_ARGUMENT_PV 3
+#define LDG_TERM_VT_SIXEL_ARGUMENT_SLOT 0
+#define LDG_TERM_VT_SIXEL_ARGUMENT_MODEL 1
+#define LDG_TERM_VT_SIXEL_ARGUMENT_X 2
+#define LDG_TERM_VT_SIXEL_ARGUMENT_Y 3
+#define LDG_TERM_VT_SIXEL_ARGUMENT_Z 4
 #define LDG_TERM_VT_SIXEL_RATIO_CUNT 2
 #define LDG_TERM_VT_SIXEL_EXTENT_CUNT 4
 #define LDG_TERM_VT_SIXEL_COLOR_DEF_CUNT 5
@@ -1938,7 +1937,7 @@ static void vt_sixel_hls_set(uint8_t *out, uint32_t hue, uint32_t light, uint32_
 
 static void vt_sixel_rst(ldg_term_vt_t *vt)
 {
-    const uint8_t preset[LDG_TERM_VT_SIXEL_PRESET_CUNT][LDG_TERM_RGB_CUNT] = { { LDG_TERM_VT_SIXEL_LEVEL_NONE, LDG_TERM_VT_SIXEL_LEVEL_NONE, LDG_TERM_VT_SIXEL_LEVEL_NONE }, { 20, 20, 80 }, { 80, 13, 13 }, { 20, 80, 20 }, { 80, 20, 80 }, { 20, 80, 80 }, { 80, 80, 20 }, { 53, 53, 53 }, { 26, 26, 26 }, { 33, 33, 60 }, { 60, 26, 26 }, { 33, 60, 33 }, { 60, 33, 60 }, { 33, 60, 60 }, { 60, 60, 33 }, { 80, 80, 80 } };
+    const uint8_t preset[LDG_TERM_VT_SIXEL_PRESET_CUNT][LDG_TERM_RGB_CUNT] = { { LDG_TERM_VT_SIXEL_LVL_NONE, LDG_TERM_VT_SIXEL_LVL_NONE, LDG_TERM_VT_SIXEL_LVL_NONE }, { 20, 20, 80 }, { 80, 13, 13 }, { 20, 80, 20 }, { 80, 20, 80 }, { 20, 80, 80 }, { 80, 80, 20 }, { 53, 53, 53 }, { 26, 26, 26 }, { 33, 33, 60 }, { 60, 26, 26 }, { 33, 60, 33 }, { 60, 33, 60 }, { 33, 60, 60 }, { 60, 60, 33 }, { 80, 80, 80 } };
     uint32_t slot = 0;
     uint32_t chan = 0;
 
@@ -2016,7 +2015,7 @@ static void vt_sixel_begin(ldg_term_vt_t *vt)
     sixel->filled_height = 0;
     sixel->repeat = 0;
     sixel->slot = 0;
-    sixel->arg_cunt = 0;
+    sixel->argument_cunt = 0;
     sixel->cmd = LDG_TERM_VT_SIXEL_CMD_NONE;
     sixel->drawn = LDG_TRUTH_FALSE;
     sixel->active = LDG_TRUTH_TRUE;
@@ -2025,13 +2024,13 @@ static void vt_sixel_begin(ldg_term_vt_t *vt)
 static void vt_sixel_raster_apply(ldg_term_vt_t *vt)
 {
     ldg_term_vt_sixel_t *sixel = &vt->sixel;
-    uint32_t pan = sixel->arg[LDG_TERM_VT_SIXEL_ARG_PAN];
-    uint32_t pad = sixel->arg[LDG_TERM_VT_SIXEL_ARG_PAD];
+    uint32_t pan = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_PAN];
+    uint32_t pad = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_PUDDING];
     uint32_t dot = 0;
 
     if (sixel->drawn == LDG_TRUTH_TRUE) { return; }
 
-    if (sixel->arg_cunt >= LDG_TERM_VT_SIXEL_RATIO_CUNT && pan > 0 && pad > 0)
+    if (sixel->argument_cunt >= LDG_TERM_VT_SIXEL_RATIO_CUNT && pan > 0 && pad > 0)
     {
         dot = (pan + (pad / LDG_TERM_VT_SIXEL_ROUND_DIV)) / pad;
         if (dot == 0) { dot = LDG_TERM_VT_SIXEL_DOT_SQUARE; }
@@ -2041,12 +2040,12 @@ static void vt_sixel_raster_apply(ldg_term_vt_t *vt)
         sixel->dot_height = dot;
     }
 
-    if (sixel->arg_cunt < LDG_TERM_VT_SIXEL_EXTENT_CUNT || sixel->arg[LDG_TERM_VT_SIXEL_ARG_PH] == 0 || sixel->arg[LDG_TERM_VT_SIXEL_ARG_PV] == 0) { return; }
+    if (sixel->argument_cunt < LDG_TERM_VT_SIXEL_EXTENT_CUNT || sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_PH] == 0 || sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_PV] == 0) { return; }
 
-    sixel->ext_width = sixel->arg[LDG_TERM_VT_SIXEL_ARG_PH];
+    sixel->ext_width = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_PH];
     if (sixel->ext_width > sixel->width) { sixel->ext_width = sixel->width; }
 
-    sixel->ext_height = sixel->arg[LDG_TERM_VT_SIXEL_ARG_PV];
+    sixel->ext_height = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_PV];
     if (sixel->ext_height > sixel->height) { sixel->ext_height = sixel->height; }
 
     vt_sixel_row_fill(vt, sixel->ext_height);
@@ -2054,15 +2053,15 @@ static void vt_sixel_raster_apply(ldg_term_vt_t *vt)
 
 static void vt_sixel_color_apply(ldg_term_vt_sixel_t *sixel)
 {
-    uint32_t model = sixel->arg[LDG_TERM_VT_SIXEL_ARG_MODEL];
-    uint32_t val_x = sixel->arg[LDG_TERM_VT_SIXEL_ARG_X];
-    uint32_t val_y = sixel->arg[LDG_TERM_VT_SIXEL_ARG_Y];
-    uint32_t val_z = sixel->arg[LDG_TERM_VT_SIXEL_ARG_Z];
+    uint32_t model = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_MODEL];
+    uint32_t val_x = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_X];
+    uint32_t val_y = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_Y];
+    uint32_t val_z = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_Z];
     uint8_t *reg = 0x0;
 
-    sixel->slot = sixel->arg[LDG_TERM_VT_SIXEL_ARG_SLOT] % LDG_TERM_VT_SIXEL_REG_MAX;
+    sixel->slot = sixel->arg[LDG_TERM_VT_SIXEL_ARGUMENT_SLOT] % LDG_TERM_VT_SIXEL_REG_MAX;
 
-    if (sixel->arg_cunt < LDG_TERM_VT_SIXEL_COLOR_DEF_CUNT) { return; }
+    if (sixel->argument_cunt < LDG_TERM_VT_SIXEL_COLOR_DEF_CUNT) { return; }
 
     reg = sixel->reg[sixel->slot];
 
@@ -2174,18 +2173,18 @@ static void vt_sixel_feed(ldg_term_vt_t *vt, uint8_t byte)
     {
         if (byte >= LDG_TERM_VT_DIGIT_LOW && byte <= LDG_TERM_VT_DIGIT_HIGH)
         {
-            arg = &sixel->arg[sixel->arg_cunt - LDG_TERM_VT_STEP];
-            if (*arg < LDG_TERM_VT_SIXEL_ARG_LIMIT) { *arg = (*arg * LDG_TERM_VT_DECIMAL) + (uint32_t)(byte - LDG_TERM_VT_DIGIT_LOW); }
+            arg = &sixel->arg[sixel->argument_cunt - LDG_TERM_VT_STEP];
+            if (*arg < LDG_TERM_VT_SIXEL_ARGUMENT_LIMIT) { *arg = (*arg * LDG_TERM_VT_DECIMAL) + (uint32_t)(byte - LDG_TERM_VT_DIGIT_LOW); }
 
             return;
         }
 
         if (byte == LDG_TERM_VT_SIXEL_SEP)
         {
-            if (sixel->arg_cunt < LDG_TERM_VT_SIXEL_ARG_MAX)
+            if (sixel->argument_cunt < LDG_TERM_VT_SIXEL_ARGUMENT_MAX)
             {
-                sixel->arg[sixel->arg_cunt] = 0;
-                sixel->arg_cunt++;
+                sixel->arg[sixel->argument_cunt] = 0;
+                sixel->argument_cunt++;
             }
 
             return;
@@ -2198,7 +2197,7 @@ static void vt_sixel_feed(ldg_term_vt_t *vt, uint8_t byte)
     {
         sixel->cmd = byte;
         sixel->arg[LDG_TERM_VT_PARAM_FIRST] = 0;
-        sixel->arg_cunt = LDG_TERM_VT_STEP;
+        sixel->argument_cunt = LDG_TERM_VT_STEP;
         return;
     }
 
@@ -2400,8 +2399,7 @@ static void vt_byte_feed(ldg_term_vt_t *vt, uint8_t byte)
 
     if (vt->state == LDG_TERM_VT_STATE_CHARSET)
     {
-        if (byte == LDG_TERM_VT_CHARSET_GFX) { ldg_term_charset_set(vt->term, vt->charset_slot, LDG_TERM_CHARSET_GRAPHIC); }
-        else if (byte == LDG_TERM_VT_CHARSET_UK) { ldg_term_charset_set(vt->term, vt->charset_slot, LDG_TERM_CHARSET_UK); }
+        if (byte == LDG_TERM_VT_CHARSET_LN_DRAW) { ldg_term_charset_set(vt->term, vt->charset_slot, LDG_TERM_CHARSET_LN_DRAW); }
         else { ldg_term_charset_set(vt->term, vt->charset_slot, LDG_TERM_CHARSET_ASCII); }
 
         vt->state = LDG_TERM_VT_STATE_GROUND;
@@ -2707,20 +2705,20 @@ static uint8_t vt_key_code_x11_ctrl_is(uint32_t code)
     return LDG_TRUTH_FALSE;
 }
 
-static uint8_t vt_other_keys_send_is(uint32_t level, uint32_t mods, uint32_t code)
+static uint8_t vt_other_keys_send_is(uint32_t lvl, uint32_t mods, uint32_t code)
 {
     uint32_t active = 0;
 
     active = mods & LDG_TERM_VT_OTHER_MOD_MASK;
 
-    if (level == LDG_TERM_VT_OTHER_KEYS_LEVEL_ALL)
+    if (lvl == LDG_TERM_VT_OTHER_KEYS_LVL_ALL)
     {
         if ((active & (LDG_TERM_MOD_ALT | LDG_TERM_MOD_CTRL | LDG_TERM_MOD_SUPER | LDG_TERM_MOD_HYPER | LDG_TERM_MOD_META)) != 0) { return LDG_TRUTH_TRUE; }
 
         return LDG_TRUTH_FALSE;
     }
 
-    if (level != LDG_TERM_VT_OTHER_KEYS_LEVEL_EXCEPT) { return LDG_TRUTH_FALSE; }
+    if (lvl != LDG_TERM_VT_OTHER_KEYS_LVL_EXCEPT) { return LDG_TRUTH_FALSE; }
 
     if ((active & LDG_TERM_MOD_CTRL) == 0) { return LDG_TRUTH_FALSE; }
 
@@ -2812,7 +2810,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
         }
     }
 
-    if (param != LDG_TERM_VT_MOD_BASE || ((flags & LDG_TERM_VT_KB_EVENT_TYPE) && event->kind != LDG_TERM_KEY_KIND_PRESS) || ((flags & LDG_TERM_VT_KB_TEXT) && event->text_cunt > 0))
+    if (param != LDG_TERM_VT_MOD_BASE || ((flags & LDG_TERM_VT_KB_EVENT_TYPE) && event->kind != LDG_TERM_KEY_KIND_PRESS) || ((flags & LDG_TERM_VT_KB_TXT) && event->txt_cunt > 0))
     {
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_SEMI);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -2830,12 +2828,12 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    if ((flags & LDG_TERM_VT_KB_TEXT) && event->text_cunt > 0)
+    if ((flags & LDG_TERM_VT_KB_TXT) && event->txt_cunt > 0)
     {
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_SEMI);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        for (idx = 0; idx < event->text_cunt && idx < LDG_TERM_KEY_TEXT_MAX; idx++)
+        for (idx = 0; idx < event->txt_cunt && idx < LDG_TERM_KEY_TXT_MAX; idx++)
         {
             if (idx > 0)
             {
@@ -2843,7 +2841,7 @@ static uint32_t vt_csi_u_wr(const ldg_term_vt_t *vt, const ldg_term_key_event_t 
                 if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
             }
 
-            ret = vt_out_num_wr(out, cap, &len, event->text[idx]);
+            ret = vt_out_num_wr(out, cap, &len, event->txt[idx]);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
         }
     }
@@ -2933,13 +2931,13 @@ uint32_t ldg_term_vt_clipboard_get(ldg_term_vt_t *vt, ldg_byte_t *out, uint64_t 
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_term_clipboard_encode(const ldg_byte_t *text, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len)
+uint32_t ldg_term_clipboard_encode(const ldg_byte_t *txt, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len)
 {
     uint64_t written = 0;
     uint64_t coded = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!text || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!txt || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_len = 0;
 
@@ -2966,7 +2964,7 @@ uint32_t ldg_term_clipboard_encode(const ldg_byte_t *text, uint64_t len, ldg_byt
     ret = vt_out_byte_wr(out, cap, &written, LDG_TERM_VT_OSC_SEP);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_str_base64_encode(text, len, (char *)&out[written], cap - written, &coded);
+    ret = ldg_str_base64_encode(txt, len, (char *)&out[written], cap - written, &coded);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     written += coded;
@@ -3023,7 +3021,7 @@ uint32_t ldg_term_vt_unhandled_get(const ldg_term_vt_t *vt, ldg_byte_t *out, uin
 
     for (slot = 0; slot < LDG_TERM_VT_FINAL_SPAN; slot++)
     {
-        if ((vt->unhandled_lo & (LDG_TERM_VT_SLOT_BIT << slot)) == 0) { continue; }
+        if ((vt->unhandled_low & (LDG_TERM_VT_SLOT_BIT << slot)) == 0) { continue; }
 
         if (found >= cap) { return LDG_ERR_FULL; }
 
@@ -3033,7 +3031,7 @@ uint32_t ldg_term_vt_unhandled_get(const ldg_term_vt_t *vt, ldg_byte_t *out, uin
 
     for (slot = 0; slot < LDG_TERM_VT_FINAL_SPAN; slot++)
     {
-        if ((vt->unhandled_hi & (LDG_TERM_VT_SLOT_BIT << slot)) == 0) { continue; }
+        if ((vt->unhandled_high & (LDG_TERM_VT_SLOT_BIT << slot)) == 0) { continue; }
 
         if (found >= cap) { return LDG_ERR_FULL; }
 
@@ -3055,7 +3053,7 @@ uint32_t ldg_term_vt_cursor_shape_get(const ldg_term_vt_t *vt, uint8_t *out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t vt_legacy_text_wr(const ldg_term_key_event_t *event, ldg_byte_t *out, uint64_t cap, uint64_t *out_len)
+static uint32_t vt_legacy_txt_wr(const ldg_term_key_event_t *event, ldg_byte_t *out, uint64_t cap, uint64_t *out_len)
 {
     uint64_t len = 0;
     uint32_t ret = 0;
@@ -3126,7 +3124,7 @@ uint32_t ldg_term_key_encode(const ldg_term_vt_t *vt, const ldg_term_key_event_t
 
         if (vt_other_keys_send_is(vt->other_keys, mods, code) == LDG_TRUTH_TRUE) { return vt_other_keys_wr(event, out, cap, out_len); }
 
-        return vt_legacy_text_wr(event, out, cap, out_len);
+        return vt_legacy_txt_wr(event, out, cap, out_len);
     }
 
     if (code != LDG_TERM_VT_KEY_CODE_NONE)
@@ -3214,13 +3212,13 @@ uint32_t ldg_term_key_encode(const ldg_term_vt_t *vt, const ldg_term_key_event_t
 #define LDG_TERM_VT_MOUSE_CTRL_BIT 16
 #define LDG_TERM_VT_MOUSE_SGR_LEAD 0x3C
 
-static uint32_t vt_mouse_button_get(const ldg_term_mouse_event_t *event, uint8_t sgr)
+static uint32_t vt_mouse_btn_get(const ldg_term_mouse_event_t *event, uint8_t sgr)
 {
     uint32_t code = 0;
 
-    if (event->button == LDG_TERM_MOUSE_BTN_WHEEL_UP) { code = LDG_TERM_VT_MOUSE_WHEEL_BIT; }
-    else if (event->button == LDG_TERM_MOUSE_BTN_WHEEL_DOWN) { code = LDG_TERM_VT_MOUSE_WHEEL_BIT + LDG_TERM_VT_STEP; }
-    else { code = event->button; }
+    if (event->btn == LDG_TERM_MOUSE_BTN_WHEEL_UP) { code = LDG_TERM_VT_MOUSE_WHEEL_BIT; }
+    else if (event->btn == LDG_TERM_MOUSE_BTN_WHEEL_DOWN) { code = LDG_TERM_VT_MOUSE_WHEEL_BIT + LDG_TERM_VT_STEP; }
+    else { code = event->btn; }
 
     if (event->kind == LDG_TERM_MOUSE_KIND_RELEASE && sgr != LDG_TRUTH_TRUE) { code = LDG_TERM_MOUSE_BTN_NONE; }
 
@@ -3239,14 +3237,14 @@ static uint8_t vt_mouse_wanted_is(const ldg_term_vt_t *vt, const ldg_term_mouse_
 {
     if (event->kind != LDG_TERM_MOUSE_KIND_MOTION)
     {
-        if (vt->mode & (LDG_TERM_VT_MODE_MOUSE_NORMAL | LDG_TERM_VT_MODE_MOUSE_BUTTON | LDG_TERM_VT_MODE_MOUSE_ANY)) { return LDG_TRUTH_TRUE; }
+        if (vt->mode & (LDG_TERM_VT_MODE_MOUSE_NORMAL | LDG_TERM_VT_MODE_MOUSE_BTN | LDG_TERM_VT_MODE_MOUSE_ANY)) { return LDG_TRUTH_TRUE; }
 
         return LDG_TRUTH_FALSE;
     }
 
     if (vt->mode & LDG_TERM_VT_MODE_MOUSE_ANY) { return LDG_TRUTH_TRUE; }
 
-    if ((vt->mode & LDG_TERM_VT_MODE_MOUSE_BUTTON) && event->button != LDG_TERM_MOUSE_BTN_NONE) { return LDG_TRUTH_TRUE; }
+    if ((vt->mode & LDG_TERM_VT_MODE_MOUSE_BTN) && event->btn != LDG_TERM_MOUSE_BTN_NONE) { return LDG_TRUTH_TRUE; }
 
     return LDG_TRUTH_FALSE;
 }
@@ -3329,7 +3327,7 @@ uint32_t ldg_term_mouse_encode(const ldg_term_vt_t *vt, const ldg_term_mouse_eve
 
     if (vt->mode & LDG_TERM_VT_MODE_MOUSE_SGR)
     {
-        code = vt_mouse_button_get(event, LDG_TRUTH_TRUE);
+        code = vt_mouse_btn_get(event, LDG_TRUTH_TRUE);
 
         ret = vt_out_byte_wr(out, cap, &len, LDG_TERM_VT_MOUSE_SGR_LEAD);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -3361,7 +3359,7 @@ uint32_t ldg_term_mouse_encode(const ldg_term_vt_t *vt, const ldg_term_mouse_eve
 
     if (event->col >= LDG_TERM_VT_MOUSE_X10_MAX || event->row >= LDG_TERM_VT_MOUSE_X10_MAX) { return LDG_ERR_BOUNDS; }
 
-    code = vt_mouse_button_get(event, LDG_TRUTH_FALSE);
+    code = vt_mouse_btn_get(event, LDG_TRUTH_FALSE);
 
     ret = vt_out_byte_wr(out, cap, &len, 'M');
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -3396,13 +3394,13 @@ static uint32_t vt_paste_marker_wr(ldg_byte_t *out, uint64_t cap, uint64_t *len,
     return vt_out_byte_wr(out, cap, len, LDG_TERM_VT_TILDE);
 }
 
-uint32_t ldg_term_paste_encode(const ldg_term_vt_t *vt, const ldg_byte_t *text, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len)
+uint32_t ldg_term_paste_encode(const ldg_term_vt_t *vt, const ldg_byte_t *txt, uint64_t len, ldg_byte_t *out, uint64_t cap, uint64_t *out_len)
 {
     uint64_t written = 0;
     uint64_t idx = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!vt || !text || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!vt || !txt || !out || !out_len)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     *out_len = 0;
 
@@ -3416,9 +3414,9 @@ uint32_t ldg_term_paste_encode(const ldg_term_vt_t *vt, const ldg_byte_t *text, 
 
     for (idx = 0; idx < len; idx++)
     {
-        if ((vt->mode & LDG_TERM_VT_MODE_PASTE_BRACKET) && text[idx] == LDG_TERM_VT_ESC_BYTE) { continue; }
+        if ((vt->mode & LDG_TERM_VT_MODE_PASTE_BRACKET) && txt[idx] == LDG_TERM_VT_ESC_BYTE) { continue; }
 
-        ret = vt_out_byte_wr(out, cap, &written, text[idx]);
+        ret = vt_out_byte_wr(out, cap, &written, txt[idx]);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 

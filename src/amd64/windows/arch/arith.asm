@@ -1,18 +1,33 @@
 %include "dangling/core/err.inc"
 
-%macro ARGS_LD 0
+%define ARITH_MXCSR_SLOT rsp + 8
+%define UNWIND_REV 1
+%define UNWIND_NO_FRAME_REG 0
+%define UNWIND_CODE_SIZE 2
+%define UNWIND_PUSH_RBX 0x30
+%define UNWIND_PUSH_R12 0xC0
+%define UNWIND_PUSH_R13 0xD0
+%define UNWIND_PUSH_R14 0xE0
+%define UNWIND_PUSH_R15 0xF0
+%define UNWIND_ALLOC_64 0x72
+
+%macro FUNC_GLOBAL 1
+global %1
+%endmacro
+
+%macro ARGUMENT_LD 0
     mov r9, r8
     mov r10, rcx
     mov r11, rdx
 %endmacro
 
-%macro ARGS_LD4 0
+%macro ARGUMENT_LD4 0
     mov r10, rcx
     mov r11, rdx
     xchg r8, r9
 %endmacro
 
-%macro ARGS_LD_D1 0
+%macro ARGUMENT_LD_D1 0
     mov r10, rdx
 %endmacro
 
@@ -25,11 +40,11 @@ ldg_arith_uint32_add:
     mov dword [r8], 0
     mov eax, ecx
     add eax, edx
-    jc .ovf
+    jc .overflow
     mov dword [r8], eax
     xor eax, eax
     ret
-.ovf:
+.overflow:
     mov eax, LDG_ERR_OVERFLOW
     ret
 .null:
@@ -43,11 +58,11 @@ ldg_arith_uint32_sub:
     mov dword [r8], 0
     mov eax, ecx
     sub eax, edx
-    jc .ovf
+    jc .overflow
     mov dword [r8], eax
     xor eax, eax
     ret
-.ovf:
+.overflow:
     mov eax, LDG_ERR_OVERFLOW
     ret
 .null:
@@ -61,11 +76,11 @@ ldg_arith_uint32_mul:
     mov dword [r8], 0
     mov eax, ecx
     mul edx
-    jc .ovf
+    jc .overflow
     mov dword [r8], eax
     xor eax, eax
     ret
-.ovf:
+.overflow:
     mov eax, LDG_ERR_OVERFLOW
     ret
 .null:
@@ -78,7 +93,7 @@ ldg_arith_uint32_div:
     jz .null
     mov dword [r8], 0
     test edx, edx
-    jz .divzero
+    jz .div_zero
     mov r9d, edx
     mov eax, ecx
     xor edx, edx
@@ -86,7 +101,7 @@ ldg_arith_uint32_div:
     mov dword [r8], eax
     xor eax, eax
     ret
-.divzero:
+.div_zero:
     mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret
 .null:
@@ -100,11 +115,11 @@ ldg_arith_uint64_add:
     mov qword [r8], 0
     mov rax, rcx
     add rax, rdx
-    jc .ovf
+    jc .overflow
     mov qword [r8], rax
     xor eax, eax
     ret
-.ovf:
+.overflow:
     mov eax, LDG_ERR_OVERFLOW
     ret
 .null:
@@ -118,11 +133,11 @@ ldg_arith_uint64_sub:
     mov qword [r8], 0
     mov rax, rcx
     sub rax, rdx
-    jc .ovf
+    jc .overflow
     mov qword [r8], rax
     xor eax, eax
     ret
-.ovf:
+.overflow:
     mov eax, LDG_ERR_OVERFLOW
     ret
 .null:
@@ -136,11 +151,11 @@ ldg_arith_uint64_mul:
     mov qword [r8], 0
     mov rax, rcx
     mul rdx
-    jc .ovf
+    jc .overflow
     mov qword [r8], rax
     xor eax, eax
     ret
-.ovf:
+.overflow:
     mov eax, LDG_ERR_OVERFLOW
     ret
 .null:
@@ -153,7 +168,7 @@ ldg_arith_uint64_div:
     jz .null
     mov qword [r8], 0
     test rdx, rdx
-    jz .divzero
+    jz .div_zero
     mov r9, rdx
     mov rax, rcx
     xor edx, edx
@@ -161,7 +176,7 @@ ldg_arith_uint64_div:
     mov qword [r8], rax
     xor eax, eax
     ret
-.divzero:
+.div_zero:
     mov eax, LDG_ERR_FUNC_ARG_INVALID
     ret
 .null:
@@ -169,3 +184,132 @@ ldg_arith_uint64_div:
     ret
 
 %include "arith_uint128_256.inc"
+
+section .pdata rdata align=4
+    dd ldg_arith_uint128_mul wrt ..imagebase
+    dd ..@ldg_arith_uint128_mul_end wrt ..imagebase
+    dd ..@ldg_arith_uint128_mul_unwind wrt ..imagebase
+    dd ldg_arith_uint128_div wrt ..imagebase
+    dd ..@ldg_arith_uint128_div_end wrt ..imagebase
+    dd ..@ldg_arith_uint128_div_unwind wrt ..imagebase
+    dd ldg_arith_uint256_mul wrt ..imagebase
+    dd ..@ldg_arith_uint256_mul_end wrt ..imagebase
+    dd ..@ldg_arith_uint256_mul_unwind wrt ..imagebase
+    dd ldg_arith_uint256_div wrt ..imagebase
+    dd ..@ldg_arith_uint256_div_end wrt ..imagebase
+    dd ..@ldg_arith_uint256_div_unwind wrt ..imagebase
+    dd ldg_arith_uint128_to_uint256_mul wrt ..imagebase
+    dd ..@ldg_arith_uint128_to_uint256_mul_end wrt ..imagebase
+    dd ..@ldg_arith_uint128_to_uint256_mul_unwind wrt ..imagebase
+    dd ldg_arith_uint128_div_compute wrt ..imagebase
+    dd ..@ldg_arith_uint128_div_compute_end wrt ..imagebase
+    dd ..@ldg_arith_uint128_div_compute_unwind wrt ..imagebase
+    dd ldg_arith_uint256_div_compute wrt ..imagebase
+    dd ..@ldg_arith_uint256_div_compute_end wrt ..imagebase
+    dd ..@ldg_arith_uint256_div_compute_unwind wrt ..imagebase
+
+section .xdata rdata align=8
+..@ldg_arith_uint128_mul_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint128_mul_pushed_r12 - ldg_arith_uint128_mul
+    db (..@ldg_arith_uint128_mul_codes_end - ..@ldg_arith_uint128_mul_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint128_mul_codes:
+    db ..@ldg_arith_uint128_mul_pushed_r12 - ldg_arith_uint128_mul
+    db UNWIND_PUSH_R12
+    db ..@ldg_arith_uint128_mul_pushed_rbx - ldg_arith_uint128_mul
+    db UNWIND_PUSH_RBX
+..@ldg_arith_uint128_mul_codes_end:
+
+align 4, db 0
+..@ldg_arith_uint128_div_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint128_div_pushed_r14 - ldg_arith_uint128_div
+    db (..@ldg_arith_uint128_div_codes_end - ..@ldg_arith_uint128_div_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint128_div_codes:
+    db ..@ldg_arith_uint128_div_pushed_r14 - ldg_arith_uint128_div
+    db UNWIND_PUSH_R14
+    db ..@ldg_arith_uint128_div_pushed_r13 - ldg_arith_uint128_div
+    db UNWIND_PUSH_R13
+    db ..@ldg_arith_uint128_div_pushed_r12 - ldg_arith_uint128_div
+    db UNWIND_PUSH_R12
+    db ..@ldg_arith_uint128_div_pushed_rbx - ldg_arith_uint128_div
+    db UNWIND_PUSH_RBX
+..@ldg_arith_uint128_div_codes_end:
+
+align 4, db 0
+..@ldg_arith_uint256_mul_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint256_mul_allocd - ldg_arith_uint256_mul
+    db (..@ldg_arith_uint256_mul_codes_end - ..@ldg_arith_uint256_mul_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint256_mul_codes:
+    db ..@ldg_arith_uint256_mul_allocd - ldg_arith_uint256_mul
+    db UNWIND_ALLOC_64
+..@ldg_arith_uint256_mul_codes_end:
+
+align 4, db 0
+..@ldg_arith_uint256_div_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint256_div_allocd - ldg_arith_uint256_div
+    db (..@ldg_arith_uint256_div_codes_end - ..@ldg_arith_uint256_div_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint256_div_codes:
+    db ..@ldg_arith_uint256_div_allocd - ldg_arith_uint256_div
+    db UNWIND_ALLOC_64
+    db ..@ldg_arith_uint256_div_pushed_r12 - ldg_arith_uint256_div
+    db UNWIND_PUSH_R12
+    db ..@ldg_arith_uint256_div_pushed_rbx - ldg_arith_uint256_div
+    db UNWIND_PUSH_RBX
+..@ldg_arith_uint256_div_codes_end:
+
+align 4, db 0
+..@ldg_arith_uint128_to_uint256_mul_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint128_to_uint256_mul_pushed_r12 - ldg_arith_uint128_to_uint256_mul
+    db (..@ldg_arith_uint128_to_uint256_mul_codes_end - ..@ldg_arith_uint128_to_uint256_mul_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint128_to_uint256_mul_codes:
+    db ..@ldg_arith_uint128_to_uint256_mul_pushed_r12 - ldg_arith_uint128_to_uint256_mul
+    db UNWIND_PUSH_R12
+    db ..@ldg_arith_uint128_to_uint256_mul_pushed_rbx - ldg_arith_uint128_to_uint256_mul
+    db UNWIND_PUSH_RBX
+..@ldg_arith_uint128_to_uint256_mul_codes_end:
+
+align 4, db 0
+..@ldg_arith_uint128_div_compute_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint128_div_compute_pushed_r15 - ldg_arith_uint128_div_compute
+    db (..@ldg_arith_uint128_div_compute_codes_end - ..@ldg_arith_uint128_div_compute_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint128_div_compute_codes:
+    db ..@ldg_arith_uint128_div_compute_pushed_r15 - ldg_arith_uint128_div_compute
+    db UNWIND_PUSH_R15
+    db ..@ldg_arith_uint128_div_compute_pushed_r14 - ldg_arith_uint128_div_compute
+    db UNWIND_PUSH_R14
+    db ..@ldg_arith_uint128_div_compute_pushed_r13 - ldg_arith_uint128_div_compute
+    db UNWIND_PUSH_R13
+    db ..@ldg_arith_uint128_div_compute_pushed_r12 - ldg_arith_uint128_div_compute
+    db UNWIND_PUSH_R12
+    db ..@ldg_arith_uint128_div_compute_pushed_rbx - ldg_arith_uint128_div_compute
+    db UNWIND_PUSH_RBX
+..@ldg_arith_uint128_div_compute_codes_end:
+
+align 4, db 0
+..@ldg_arith_uint256_div_compute_unwind:
+    db UNWIND_REV
+    db ..@ldg_arith_uint256_div_compute_allocd - ldg_arith_uint256_div_compute
+    db (..@ldg_arith_uint256_div_compute_codes_end - ..@ldg_arith_uint256_div_compute_codes) / UNWIND_CODE_SIZE
+    db UNWIND_NO_FRAME_REG
+..@ldg_arith_uint256_div_compute_codes:
+    db ..@ldg_arith_uint256_div_compute_allocd - ldg_arith_uint256_div_compute
+    db UNWIND_ALLOC_64
+    db ..@ldg_arith_uint256_div_compute_pushed_r13 - ldg_arith_uint256_div_compute
+    db UNWIND_PUSH_R13
+    db ..@ldg_arith_uint256_div_compute_pushed_r12 - ldg_arith_uint256_div_compute
+    db UNWIND_PUSH_R12
+    db ..@ldg_arith_uint256_div_compute_pushed_rbx - ldg_arith_uint256_div_compute
+    db UNWIND_PUSH_RBX
+..@ldg_arith_uint256_div_compute_codes_end:
+align 4, db 0

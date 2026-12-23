@@ -24,26 +24,26 @@
 #define LDG_TERM_RENDER_LUMA_GREEN 587
 #define LDG_TERM_RENDER_LUMA_BLUE 114
 #define LDG_TERM_RENDER_LUMA_SCALE 1000
-#define LDG_TERM_RENDER_ALLOC_CUNT 17
+#define LDG_TERM_RENDER_ALLOC_CUNT 9
 #define LDG_TERM_RENDER_WORD_SHIFT 6
 #define LDG_TERM_RENDER_WORD_MASK 63
-#define LDG_TERM_RENDER_POPCOUNT_M1 0x5555555555555555ULL
-#define LDG_TERM_RENDER_POPCOUNT_M2 0x3333333333333333ULL
-#define LDG_TERM_RENDER_POPCOUNT_M4 0x0F0F0F0F0F0F0F0FULL
-#define LDG_TERM_RENDER_POPCOUNT_H01 0x0101010101010101ULL
-#define LDG_TERM_RENDER_POPCOUNT_SHIFT_1 1
-#define LDG_TERM_RENDER_POPCOUNT_SHIFT_2 2
-#define LDG_TERM_RENDER_POPCOUNT_SHIFT_4 4
-#define LDG_TERM_RENDER_POPCOUNT_SHIFT_OUT 56
+#define LDG_TERM_RENDER_POP_CUNT_M1 0x5555555555555555ULL
+#define LDG_TERM_RENDER_POP_CUNT_M2 0x3333333333333333ULL
+#define LDG_TERM_RENDER_POP_CUNT_M4 0x0F0F0F0F0F0F0F0FULL
+#define LDG_TERM_RENDER_POP_CUNT_H01 0x0101010101010101ULL
+#define LDG_TERM_RENDER_POP_CUNT_SHIFT_1 1
+#define LDG_TERM_RENDER_POP_CUNT_SHIFT_2 2
+#define LDG_TERM_RENDER_POP_CUNT_SHIFT_4 4
+#define LDG_TERM_RENDER_POP_CUNT_SHIFT_OUT 56
 #define LDG_TERM_RENDER_RAMP_SET " .'\x60,:;-~=+*<>!/\\|()[]{}#%&@$"
 #define LDG_TERM_RENDER_LUMA_MAX (LDG_TERM_RENDER_COLOR_MAX * LDG_TERM_RENDER_LUMA_SCALE)
 #define LDG_TERM_RENDER_TRI_VERT_CUNT 3
 #define LDG_TERM_RENDER_CLIP_VERT_MAX 4
-#define LDG_TERM_RENDER_SUBPIXEL_SHIFT 4
-#define LDG_TERM_RENDER_SUBPIXEL_ONE 16
-#define LDG_TERM_RENDER_SUBPIXEL_HALF 8
-#define LDG_TERM_RENDER_FIXED_TO_SUBPIXEL_SHIFT 12
-#define LDG_TERM_RENDER_NDC_TO_SUBPIXEL_SHIFT 13
+#define LDG_TERM_RENDER_SUB_PXL_SHIFT 4
+#define LDG_TERM_RENDER_SUB_PXL_ONE 16
+#define LDG_TERM_RENDER_SUB_PXL_HALF 8
+#define LDG_TERM_RENDER_FIXED_TO_SUB_PXL_SHIFT 12
+#define LDG_TERM_RENDER_NDC_TO_SUB_PXL_SHIFT 13
 #define LDG_TERM_RENDER_NDC_GUARD (4096 * LDG_TERM_RENDER_FIXED_ONE)
 #define LDG_TERM_RENDER_NDC_GUARD_LOW (-LDG_TERM_RENDER_NDC_GUARD)
 #define LDG_TERM_RENDER_NDC_NEAR (-LDG_TERM_RENDER_FIXED_ONE)
@@ -91,6 +91,14 @@
 #define LDG_TERM_RENDER_WINDING_PARITY 2
 #define LDG_TERM_RENDER_GRAD_LERP_ONE 256
 #define LDG_TERM_RENDER_SAMPLE_FIRST 0
+#define LDG_TERM_RENDER_VIEW_ALLOC_CUNT 8
+#define LDG_TERM_RENDER_ROTATION_CUNT 9
+#define LDG_TERM_RENDER_ROTATION_DIM 3
+#define LDG_TERM_RENDER_ROTATION_ELEM(row, col) ((row) * LDG_TERM_RENDER_ROTATION_DIM + (col))
+#define LDG_TERM_RENDER_FRUSTUM_SPAN_MIN 0
+#define LDG_TERM_RENDER_NDC_SPAN (2 * LDG_TERM_RENDER_FIXED_ONE)
+#define LDG_TERM_RENDER_DEPTH_OFFSET_SCALE 2
+#define LDG_TERM_RENDER_ROTATION_SCALE 2
 
 typedef struct render_screen_vert
 {
@@ -102,101 +110,262 @@ typedef struct render_screen_vert
 
 const uint8_t LDG_TERM_RENDER_GLYPH_MASK[LDG_TERM_RENDER_GLYPH_CUNT][LDG_TERM_RENDER_GLYPH_ROW_CUNT] =
 {
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x18, 0x3C, 0x3C, 0x3C, 0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x66, 0x66, 0x66, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x6C, 0x6C, 0xFE, 0x6C, 0x6C, 0x6C, 0xFE, 0x6C, 0x6C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x18, 0x18, 0x7C, 0xC6, 0xC2, 0xC0, 0x7C, 0x06, 0x06, 0x86, 0xC6, 0x7C, 0x18, 0x18, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0xC2, 0xC6, 0x0C, 0x18, 0x30, 0x60, 0xC6, 0x86, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x38, 0x6C, 0x6C, 0x38, 0x76, 0xDC, 0xCC, 0xCC, 0xCC, 0x76, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x30, 0x30, 0x30, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x0C, 0x18, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x3C, 0xFF, 0x3C, 0x66, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x18, 0x30, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x02, 0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0x80, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xCE, 0xDE, 0xF6, 0xE6, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x18, 0x38, 0x78, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0xC6, 0xFE, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0x06, 0x06, 0x3C, 0x06, 0x06, 0x06, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x0C, 0x1C, 0x3C, 0x6C, 0xCC, 0xFE, 0x0C, 0x0C, 0x0C, 0x1E, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFE, 0xC0, 0xC0, 0xC0, 0xFC, 0x06, 0x06, 0x06, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x38, 0x60, 0xC0, 0xC0, 0xFC, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFE, 0xC6, 0x06, 0x06, 0x0C, 0x18, 0x30, 0x30, 0x30, 0x30, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xC6, 0x7C, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xC6, 0x7E, 0x06, 0x06, 0x06, 0x0C, 0x78, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x18, 0x18, 0x30, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0x0C, 0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xDE, 0xDE, 0xDE, 0xDC, 0xC0, 0xC0, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x10, 0x38, 0x6C, 0xC6, 0xC6, 0xFE, 0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFC, 0x66, 0x66, 0x66, 0x7C, 0x66, 0x66, 0x66, 0x66, 0xFC, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x3C, 0x66, 0xC2, 0xC0, 0xC0, 0xC0, 0xC0, 0xC2, 0x66, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xF8, 0x6C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x6C, 0xF8, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFE, 0x66, 0x62, 0x68, 0x78, 0x68, 0x60, 0x62, 0x66, 0xFE, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFE, 0x66, 0x62, 0x68, 0x78, 0x68, 0x60, 0x60, 0x60, 0xF0, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x3C, 0x66, 0xC2, 0xC0, 0xC0, 0xDE, 0xC6, 0xC6, 0x66, 0x3A, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xC6, 0xC6, 0xC6, 0xFE, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x3C, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x1E, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0xCC, 0xCC, 0xCC, 0x78, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xE6, 0x66, 0x66, 0x6C, 0x78, 0x78, 0x6C, 0x66, 0x66, 0xE6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xF0, 0x60, 0x60, 0x60, 0x60, 0x60, 0x60, 0x62, 0x66, 0xFE, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xEE, 0xFE, 0xFE, 0xD6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xE6, 0xF6, 0xFE, 0xDE, 0xCE, 0xC6, 0xC6, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFC, 0x66, 0x66, 0x66, 0x7C, 0x60, 0x60, 0x60, 0x60, 0xF0, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xD6, 0xDE, 0x7C, 0x0C, 0x0E, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFC, 0x66, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0x66, 0x66, 0xE6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0x60, 0x38, 0x0C, 0x06, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x7E, 0x7E, 0x5A, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x6C, 0x38, 0x10, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xC6, 0xC6, 0xC6, 0xD6, 0xD6, 0xD6, 0xFE, 0xEE, 0x6C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xC6, 0xC6, 0x6C, 0x7C, 0x38, 0x38, 0x7C, 0x6C, 0xC6, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xFE, 0xC6, 0x86, 0x0C, 0x18, 0x30, 0x60, 0xC2, 0xC6, 0xFE, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x3C, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x80, 0xC0, 0xE0, 0x70, 0x38, 0x1C, 0x0E, 0x06, 0x02, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x10, 0x38, 0x6C, 0xC6, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00 },
-    { 0x30, 0x30, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x78, 0x0C, 0x7C, 0xCC, 0xCC, 0xCC, 0x76, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0xE0, 0x60, 0x60, 0x78, 0x6C, 0x66, 0x66, 0x66, 0x66, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x7C, 0xC6, 0xC0, 0xC0, 0xC0, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x1C, 0x0C, 0x0C, 0x3C, 0x6C, 0xCC, 0xCC, 0xCC, 0xCC, 0x76, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x7C, 0xC6, 0xFE, 0xC0, 0xC0, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x38, 0x6C, 0x64, 0x60, 0xF0, 0x60, 0x60, 0x60, 0x60, 0xF0, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x76, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0x7C, 0x0C, 0xCC, 0x78, 0x00 },
-    { 0x00, 0x00, 0xE0, 0x60, 0x60, 0x6C, 0x76, 0x66, 0x66, 0x66, 0x66, 0xE6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x18, 0x18, 0x00, 0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x06, 0x06, 0x00, 0x0E, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x66, 0x66, 0x3C, 0x00 },
-    { 0x00, 0x00, 0xE0, 0x60, 0x60, 0x66, 0x6C, 0x78, 0x78, 0x6C, 0x66, 0xE6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xEC, 0xFE, 0xD6, 0xD6, 0xD6, 0xD6, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xDC, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xDC, 0x66, 0x66, 0x66, 0x66, 0x66, 0x7C, 0x60, 0x60, 0xF0, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x76, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0x7C, 0x0C, 0x0C, 0x1E, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xDC, 0x76, 0x66, 0x60, 0x60, 0x60, 0xF0, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x7C, 0xC6, 0x60, 0x38, 0x0C, 0xC6, 0x7C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x10, 0x30, 0x30, 0xFC, 0x30, 0x30, 0x30, 0x30, 0x36, 0x1C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0x76, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xC6, 0xC6, 0xD6, 0xD6, 0xD6, 0xFE, 0x6C, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xC6, 0x6C, 0x38, 0x38, 0x38, 0x6C, 0xC6, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x7E, 0x06, 0x0C, 0xF8, 0x00 },
-    { 0x00, 0x00, 0x00, 0x00, 0x00, 0xFE, 0xCC, 0x18, 0x30, 0x60, 0xC6, 0xFE, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x0E, 0x18, 0x18, 0x18, 0x70, 0x18, 0x18, 0x18, 0x18, 0x0E, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x70, 0x18, 0x18, 0x18, 0x0E, 0x18, 0x18, 0x18, 0x18, 0x70, 0x00, 0x00, 0x00, 0x00 },
-    { 0x00, 0x00, 0x76, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
+    { 0x7E, 0x81, 0xA5, 0x81, 0xBD, 0x99, 0x81, 0x7E },
+    { 0x7E, 0xFF, 0xDB, 0xFF, 0xC3, 0xE7, 0xFF, 0x7E },
+    { 0x6C, 0xFE, 0xFE, 0xFE, 0x7C, 0x38, 0x10, 0x00 },
+    { 0x10, 0x38, 0x7C, 0xFE, 0x7C, 0x38, 0x10, 0x00 },
+    { 0x38, 0x7C, 0x38, 0xFE, 0xFE, 0x7C, 0x38, 0x7C },
+    { 0x10, 0x10, 0x38, 0x7C, 0xFE, 0x7C, 0x38, 0x7C },
+    { 0x00, 0x00, 0x18, 0x3C, 0x3C, 0x18, 0x00, 0x00 },
+    { 0xFF, 0xFF, 0xE7, 0xC3, 0xC3, 0xE7, 0xFF, 0xFF },
+    { 0x00, 0x3C, 0x66, 0x42, 0x42, 0x66, 0x3C, 0x00 },
+    { 0xFF, 0xC3, 0x99, 0xBD, 0xBD, 0x99, 0xC3, 0xFF },
+    { 0x0F, 0x07, 0x0F, 0x7D, 0xCC, 0xCC, 0xCC, 0x78 },
+    { 0x3C, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x7E, 0x18 },
+    { 0x3F, 0x33, 0x3F, 0x30, 0x30, 0x70, 0xF0, 0xE0 },
+    { 0x7F, 0x63, 0x7F, 0x63, 0x63, 0x67, 0xE6, 0xC0 },
+    { 0x99, 0x5A, 0x3C, 0xE7, 0xE7, 0x3C, 0x5A, 0x99 },
+    { 0x80, 0xE0, 0xF8, 0xFE, 0xF8, 0xE0, 0x80, 0x00 },
+    { 0x02, 0x0E, 0x3E, 0xFE, 0x3E, 0x0E, 0x02, 0x00 },
+    { 0x18, 0x3C, 0x7E, 0x18, 0x18, 0x7E, 0x3C, 0x18 },
+    { 0x66, 0x66, 0x66, 0x66, 0x66, 0x00, 0x66, 0x00 },
+    { 0x7F, 0xDB, 0xDB, 0x7B, 0x1B, 0x1B, 0x1B, 0x00 },
+    { 0x3E, 0x63, 0x38, 0x6C, 0x6C, 0x38, 0xCC, 0x78 },
+    { 0x00, 0x00, 0x00, 0x00, 0x7E, 0x7E, 0x7E, 0x00 },
+    { 0x18, 0x3C, 0x7E, 0x18, 0x7E, 0x3C, 0x18, 0xFF },
+    { 0x18, 0x3C, 0x7E, 0x18, 0x18, 0x18, 0x18, 0x00 },
+    { 0x18, 0x18, 0x18, 0x18, 0x7E, 0x3C, 0x18, 0x00 },
+    { 0x00, 0x18, 0x0C, 0xFE, 0x0C, 0x18, 0x00, 0x00 },
+    { 0x00, 0x30, 0x60, 0xFE, 0x60, 0x30, 0x00, 0x00 },
+    { 0x00, 0x00, 0xC0, 0xC0, 0xC0, 0xFE, 0x00, 0x00 },
+    { 0x00, 0x24, 0x66, 0xFF, 0x66, 0x24, 0x00, 0x00 },
+    { 0x00, 0x18, 0x3C, 0x7E, 0xFF, 0xFF, 0x00, 0x00 },
+    { 0x00, 0xFF, 0xFF, 0x7E, 0x3C, 0x18, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
+    { 0x30, 0x78, 0x78, 0x30, 0x30, 0x00, 0x30, 0x00 },
+    { 0x6C, 0x6C, 0x6C, 0x00, 0x00, 0x00, 0x00, 0x00 },
+    { 0x6C, 0x6C, 0xFE, 0x6C, 0xFE, 0x6C, 0x6C, 0x00 },
+    { 0x30, 0x7C, 0xC0, 0x78, 0x0C, 0xF8, 0x30, 0x00 },
+    { 0x00, 0xC6, 0xCC, 0x18, 0x30, 0x66, 0xC6, 0x00 },
+    { 0x38, 0x6C, 0x38, 0x76, 0xDC, 0xCC, 0x76, 0x00 },
+    { 0x60, 0x60, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00 },
+    { 0x18, 0x30, 0x60, 0x60, 0x60, 0x30, 0x18, 0x00 },
+    { 0x60, 0x30, 0x18, 0x18, 0x18, 0x30, 0x60, 0x00 },
+    { 0x00, 0x66, 0x3C, 0xFF, 0x3C, 0x66, 0x00, 0x00 },
+    { 0x00, 0x30, 0x30, 0xFC, 0x30, 0x30, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x30, 0x60 },
+    { 0x00, 0x00, 0x00, 0xFC, 0x00, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x30, 0x00 },
+    { 0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0x80, 0x00 },
+    { 0x7C, 0xC6, 0xCE, 0xDE, 0xF6, 0xE6, 0x7C, 0x00 },
+    { 0x30, 0x70, 0x30, 0x30, 0x30, 0x30, 0xFC, 0x00 },
+    { 0x78, 0xCC, 0x0C, 0x38, 0x60, 0xCC, 0xFC, 0x00 },
+    { 0x78, 0xCC, 0x0C, 0x38, 0x0C, 0xCC, 0x78, 0x00 },
+    { 0x1C, 0x3C, 0x6C, 0xCC, 0xFE, 0x0C, 0x1E, 0x00 },
+    { 0xFC, 0xC0, 0xF8, 0x0C, 0x0C, 0xCC, 0x78, 0x00 },
+    { 0x38, 0x60, 0xC0, 0xF8, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0xFC, 0xCC, 0x0C, 0x18, 0x30, 0x30, 0x30, 0x00 },
+    { 0x78, 0xCC, 0xCC, 0x78, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x78, 0xCC, 0xCC, 0x7C, 0x0C, 0x18, 0x70, 0x00 },
+    { 0x00, 0x30, 0x30, 0x00, 0x00, 0x30, 0x30, 0x00 },
+    { 0x00, 0x30, 0x30, 0x00, 0x00, 0x30, 0x30, 0x60 },
+    { 0x18, 0x30, 0x60, 0xC0, 0x60, 0x30, 0x18, 0x00 },
+    { 0x00, 0x00, 0xFC, 0x00, 0x00, 0xFC, 0x00, 0x00 },
+    { 0x60, 0x30, 0x18, 0x0C, 0x18, 0x30, 0x60, 0x00 },
+    { 0x78, 0xCC, 0x0C, 0x18, 0x30, 0x00, 0x30, 0x00 },
+    { 0x7C, 0xC6, 0xDE, 0xDE, 0xDE, 0xC0, 0x78, 0x00 },
+    { 0x30, 0x78, 0xCC, 0xCC, 0xFC, 0xCC, 0xCC, 0x00 },
+    { 0xFC, 0x66, 0x66, 0x7C, 0x66, 0x66, 0xFC, 0x00 },
+    { 0x3C, 0x66, 0xC0, 0xC0, 0xC0, 0x66, 0x3C, 0x00 },
+    { 0xF8, 0x6C, 0x66, 0x66, 0x66, 0x6C, 0xF8, 0x00 },
+    { 0xFE, 0x62, 0x68, 0x78, 0x68, 0x62, 0xFE, 0x00 },
+    { 0xFE, 0x62, 0x68, 0x78, 0x68, 0x60, 0xF0, 0x00 },
+    { 0x3C, 0x66, 0xC0, 0xC0, 0xCE, 0x66, 0x3E, 0x00 },
+    { 0xCC, 0xCC, 0xCC, 0xFC, 0xCC, 0xCC, 0xCC, 0x00 },
+    { 0x78, 0x30, 0x30, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0x1E, 0x0C, 0x0C, 0x0C, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0xE6, 0x66, 0x6C, 0x78, 0x6C, 0x66, 0xE6, 0x00 },
+    { 0xF0, 0x60, 0x60, 0x60, 0x62, 0x66, 0xFE, 0x00 },
+    { 0xC6, 0xEE, 0xFE, 0xFE, 0xD6, 0xC6, 0xC6, 0x00 },
+    { 0xC6, 0xE6, 0xF6, 0xDE, 0xCE, 0xC6, 0xC6, 0x00 },
+    { 0x38, 0x6C, 0xC6, 0xC6, 0xC6, 0x6C, 0x38, 0x00 },
+    { 0xFC, 0x66, 0x66, 0x7C, 0x60, 0x60, 0xF0, 0x00 },
+    { 0x78, 0xCC, 0xCC, 0xCC, 0xDC, 0x78, 0x1C, 0x00 },
+    { 0xFC, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0xE6, 0x00 },
+    { 0x78, 0xCC, 0xE0, 0x70, 0x1C, 0xCC, 0x78, 0x00 },
+    { 0xFC, 0xB4, 0x30, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xFC, 0x00 },
+    { 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0x78, 0x30, 0x00 },
+    { 0xC6, 0xC6, 0xC6, 0xD6, 0xFE, 0xEE, 0xC6, 0x00 },
+    { 0xC6, 0xC6, 0x6C, 0x38, 0x38, 0x6C, 0xC6, 0x00 },
+    { 0xCC, 0xCC, 0xCC, 0x78, 0x30, 0x30, 0x78, 0x00 },
+    { 0xFE, 0xC6, 0x8C, 0x18, 0x32, 0x66, 0xFE, 0x00 },
+    { 0x78, 0x60, 0x60, 0x60, 0x60, 0x60, 0x78, 0x00 },
+    { 0xC0, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x02, 0x00 },
+    { 0x78, 0x18, 0x18, 0x18, 0x18, 0x18, 0x78, 0x00 },
+    { 0x10, 0x38, 0x6C, 0xC6, 0x00, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF },
+    { 0x30, 0x30, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x78, 0x0C, 0x7C, 0xCC, 0x76, 0x00 },
+    { 0xE0, 0x60, 0x60, 0x7C, 0x66, 0x66, 0xDC, 0x00 },
+    { 0x00, 0x00, 0x78, 0xCC, 0xC0, 0xCC, 0x78, 0x00 },
+    { 0x1C, 0x0C, 0x0C, 0x7C, 0xCC, 0xCC, 0x76, 0x00 },
+    { 0x00, 0x00, 0x78, 0xCC, 0xFC, 0xC0, 0x78, 0x00 },
+    { 0x38, 0x6C, 0x60, 0xF0, 0x60, 0x60, 0xF0, 0x00 },
+    { 0x00, 0x00, 0x76, 0xCC, 0xCC, 0x7C, 0x0C, 0xF8 },
+    { 0xE0, 0x60, 0x6C, 0x76, 0x66, 0x66, 0xE6, 0x00 },
+    { 0x30, 0x00, 0x70, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0x0C, 0x00, 0x0C, 0x0C, 0x0C, 0xCC, 0xCC, 0x78 },
+    { 0xE0, 0x60, 0x66, 0x6C, 0x78, 0x6C, 0xE6, 0x00 },
+    { 0x70, 0x30, 0x30, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0x00, 0x00, 0xCC, 0xFE, 0xFE, 0xD6, 0xC6, 0x00 },
+    { 0x00, 0x00, 0xF8, 0xCC, 0xCC, 0xCC, 0xCC, 0x00 },
+    { 0x00, 0x00, 0x78, 0xCC, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x00, 0x00, 0xDC, 0x66, 0x66, 0x7C, 0x60, 0xF0 },
+    { 0x00, 0x00, 0x76, 0xCC, 0xCC, 0x7C, 0x0C, 0x1E },
+    { 0x00, 0x00, 0xDC, 0x76, 0x66, 0x60, 0xF0, 0x00 },
+    { 0x00, 0x00, 0x7C, 0xC0, 0x78, 0x0C, 0xF8, 0x00 },
+    { 0x10, 0x30, 0x7C, 0x30, 0x30, 0x34, 0x18, 0x00 },
+    { 0x00, 0x00, 0xCC, 0xCC, 0xCC, 0xCC, 0x76, 0x00 },
+    { 0x00, 0x00, 0xCC, 0xCC, 0xCC, 0x78, 0x30, 0x00 },
+    { 0x00, 0x00, 0xC6, 0xD6, 0xFE, 0xFE, 0x6C, 0x00 },
+    { 0x00, 0x00, 0xC6, 0x6C, 0x38, 0x6C, 0xC6, 0x00 },
+    { 0x00, 0x00, 0xCC, 0xCC, 0xCC, 0x7C, 0x0C, 0xF8 },
+    { 0x00, 0x00, 0xFC, 0x98, 0x30, 0x64, 0xFC, 0x00 },
+    { 0x1C, 0x30, 0x30, 0xE0, 0x30, 0x30, 0x1C, 0x00 },
+    { 0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x18, 0x00 },
+    { 0xE0, 0x30, 0x30, 0x1C, 0x30, 0x30, 0xE0, 0x00 },
+    { 0x76, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
+    { 0x00, 0x10, 0x38, 0x6C, 0xC6, 0xC6, 0xFE, 0x00 },
+    { 0x78, 0xCC, 0xC0, 0xCC, 0x78, 0x18, 0x0C, 0x78 },
+    { 0x00, 0xCC, 0x00, 0xCC, 0xCC, 0xCC, 0x7E, 0x00 },
+    { 0x1C, 0x00, 0x78, 0xCC, 0xFC, 0xC0, 0x78, 0x00 },
+    { 0x7E, 0xC3, 0x3C, 0x06, 0x3E, 0x66, 0x3F, 0x00 },
+    { 0xCC, 0x00, 0x78, 0x0C, 0x7C, 0xCC, 0x7E, 0x00 },
+    { 0xE0, 0x00, 0x78, 0x0C, 0x7C, 0xCC, 0x7E, 0x00 },
+    { 0x30, 0x30, 0x78, 0x0C, 0x7C, 0xCC, 0x7E, 0x00 },
+    { 0x00, 0x00, 0x78, 0xC0, 0xC0, 0x78, 0x0C, 0x38 },
+    { 0x7E, 0xC3, 0x3C, 0x66, 0x7E, 0x60, 0x3C, 0x00 },
+    { 0xCC, 0x00, 0x78, 0xCC, 0xFC, 0xC0, 0x78, 0x00 },
+    { 0xE0, 0x00, 0x78, 0xCC, 0xFC, 0xC0, 0x78, 0x00 },
+    { 0xCC, 0x00, 0x70, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0x7C, 0xC6, 0x38, 0x18, 0x18, 0x18, 0x3C, 0x00 },
+    { 0xE0, 0x00, 0x70, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0xC6, 0x38, 0x6C, 0xC6, 0xFE, 0xC6, 0xC6, 0x00 },
+    { 0x30, 0x30, 0x00, 0x78, 0xCC, 0xFC, 0xCC, 0x00 },
+    { 0x1C, 0x00, 0xFC, 0x60, 0x78, 0x60, 0xFC, 0x00 },
+    { 0x00, 0x00, 0x7F, 0x0C, 0x7F, 0xCC, 0x7F, 0x00 },
+    { 0x3E, 0x6C, 0xCC, 0xFE, 0xCC, 0xCC, 0xCE, 0x00 },
+    { 0x78, 0xCC, 0x00, 0x78, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x00, 0xCC, 0x00, 0x78, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x00, 0xE0, 0x00, 0x78, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x78, 0xCC, 0x00, 0xCC, 0xCC, 0xCC, 0x7E, 0x00 },
+    { 0x00, 0xE0, 0x00, 0xCC, 0xCC, 0xCC, 0x7E, 0x00 },
+    { 0x00, 0xCC, 0x00, 0xCC, 0xCC, 0x7C, 0x0C, 0xF8 },
+    { 0xC3, 0x18, 0x3C, 0x66, 0x66, 0x3C, 0x18, 0x00 },
+    { 0xCC, 0x00, 0xCC, 0xCC, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x18, 0x18, 0x7E, 0xC0, 0xC0, 0x7E, 0x18, 0x18 },
+    { 0x38, 0x6C, 0x64, 0xF0, 0x60, 0xE6, 0xFC, 0x00 },
+    { 0xCC, 0xCC, 0x78, 0xFC, 0x30, 0xFC, 0x30, 0x30 },
+    { 0xF8, 0xCC, 0xCC, 0xFA, 0xC6, 0xCF, 0xC6, 0xC7 },
+    { 0x0E, 0x1B, 0x18, 0x3C, 0x18, 0x18, 0xD8, 0x70 },
+    { 0x1C, 0x00, 0x78, 0x0C, 0x7C, 0xCC, 0x7E, 0x00 },
+    { 0x38, 0x00, 0x70, 0x30, 0x30, 0x30, 0x78, 0x00 },
+    { 0x00, 0x1C, 0x00, 0x78, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x00, 0x1C, 0x00, 0xCC, 0xCC, 0xCC, 0x7E, 0x00 },
+    { 0x00, 0xF8, 0x00, 0xF8, 0xCC, 0xCC, 0xCC, 0x00 },
+    { 0xFC, 0x00, 0xCC, 0xEC, 0xFC, 0xDC, 0xCC, 0x00 },
+    { 0x3C, 0x6C, 0x6C, 0x3E, 0x00, 0x7E, 0x00, 0x00 },
+    { 0x38, 0x6C, 0x6C, 0x38, 0x00, 0x7C, 0x00, 0x00 },
+    { 0x30, 0x00, 0x30, 0x60, 0xC0, 0xCC, 0x78, 0x00 },
+    { 0x00, 0x00, 0x00, 0xFC, 0xC0, 0xC0, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0xFC, 0x0C, 0x0C, 0x00, 0x00 },
+    { 0xC3, 0xC6, 0xCC, 0xDE, 0x33, 0x66, 0xCC, 0x0F },
+    { 0xC3, 0xC6, 0xCC, 0xDB, 0x37, 0x6F, 0xCF, 0x03 },
+    { 0x18, 0x18, 0x00, 0x18, 0x18, 0x18, 0x18, 0x00 },
+    { 0x00, 0x33, 0x66, 0xCC, 0x66, 0x33, 0x00, 0x00 },
+    { 0x00, 0xCC, 0x66, 0x33, 0x66, 0xCC, 0x00, 0x00 },
+    { 0x22, 0x88, 0x22, 0x88, 0x22, 0x88, 0x22, 0x88 },
+    { 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA },
+    { 0xDB, 0x77, 0xDB, 0xEE, 0xDB, 0x77, 0xDB, 0xEE },
+    { 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0x18, 0x18, 0xF8, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0xF8, 0x18, 0xF8, 0x18, 0x18, 0x18 },
+    { 0x36, 0x36, 0x36, 0x36, 0xF6, 0x36, 0x36, 0x36 },
+    { 0x00, 0x00, 0x00, 0x00, 0xFE, 0x36, 0x36, 0x36 },
+    { 0x00, 0x00, 0xF8, 0x18, 0xF8, 0x18, 0x18, 0x18 },
+    { 0x36, 0x36, 0xF6, 0x06, 0xF6, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0x36, 0x36, 0x36, 0x36, 0x36, 0x36 },
+    { 0x00, 0x00, 0xFE, 0x06, 0xF6, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0xF6, 0x06, 0xFE, 0x00, 0x00, 0x00 },
+    { 0x36, 0x36, 0x36, 0x36, 0xFE, 0x00, 0x00, 0x00 },
+    { 0x18, 0x18, 0xF8, 0x18, 0xF8, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0xF8, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0x18, 0x18, 0x1F, 0x00, 0x00, 0x00 },
+    { 0x18, 0x18, 0x18, 0x18, 0xFF, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0xFF, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0x18, 0x18, 0x1F, 0x18, 0x18, 0x18 },
+    { 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00 },
+    { 0x18, 0x18, 0x18, 0x18, 0xFF, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0x1F, 0x18, 0x1F, 0x18, 0x18, 0x18 },
+    { 0x36, 0x36, 0x36, 0x36, 0x37, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0x37, 0x30, 0x3F, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x3F, 0x30, 0x37, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0xF7, 0x00, 0xFF, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0xFF, 0x00, 0xF7, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0x37, 0x30, 0x37, 0x36, 0x36, 0x36 },
+    { 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0x00 },
+    { 0x36, 0x36, 0xF7, 0x00, 0xF7, 0x36, 0x36, 0x36 },
+    { 0x18, 0x18, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0x00 },
+    { 0x36, 0x36, 0x36, 0x36, 0xFF, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x18, 0x18, 0x18 },
+    { 0x00, 0x00, 0x00, 0x00, 0xFF, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0x36, 0x36, 0x3F, 0x00, 0x00, 0x00 },
+    { 0x18, 0x18, 0x1F, 0x18, 0x1F, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x1F, 0x18, 0x1F, 0x18, 0x18, 0x18 },
+    { 0x00, 0x00, 0x00, 0x00, 0x3F, 0x36, 0x36, 0x36 },
+    { 0x36, 0x36, 0x36, 0x36, 0xFF, 0x36, 0x36, 0x36 },
+    { 0x18, 0x18, 0xFF, 0x18, 0xFF, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0x18, 0x18, 0xF8, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x1F, 0x18, 0x18, 0x18 },
+    { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF },
+    { 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0, 0xF0 },
+    { 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F },
+    { 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x76, 0xDC, 0xC8, 0xDC, 0x76, 0x00 },
+    { 0x00, 0x78, 0xCC, 0xF8, 0xCC, 0xF8, 0xC0, 0xC0 },
+    { 0x00, 0xFC, 0xCC, 0xC0, 0xC0, 0xC0, 0xC0, 0x00 },
+    { 0x00, 0xFE, 0x6C, 0x6C, 0x6C, 0x6C, 0x6C, 0x00 },
+    { 0xFC, 0xCC, 0x60, 0x30, 0x60, 0xCC, 0xFC, 0x00 },
+    { 0x00, 0x00, 0x7E, 0xD8, 0xD8, 0xD8, 0x70, 0x00 },
+    { 0x00, 0x66, 0x66, 0x66, 0x66, 0x7C, 0x60, 0xC0 },
+    { 0x00, 0x76, 0xDC, 0x18, 0x18, 0x18, 0x18, 0x00 },
+    { 0xFC, 0x30, 0x78, 0xCC, 0xCC, 0x78, 0x30, 0xFC },
+    { 0x38, 0x6C, 0xC6, 0xFE, 0xC6, 0x6C, 0x38, 0x00 },
+    { 0x38, 0x6C, 0xC6, 0xC6, 0x6C, 0x6C, 0xEE, 0x00 },
+    { 0x1C, 0x30, 0x18, 0x7C, 0xCC, 0xCC, 0x78, 0x00 },
+    { 0x00, 0x00, 0x7E, 0xDB, 0xDB, 0x7E, 0x00, 0x00 },
+    { 0x06, 0x0C, 0x7E, 0xDB, 0xDB, 0x7E, 0x60, 0xC0 },
+    { 0x38, 0x60, 0xC0, 0xF8, 0xC0, 0x60, 0x38, 0x00 },
+    { 0x78, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0x00 },
+    { 0x00, 0xFC, 0x00, 0xFC, 0x00, 0xFC, 0x00, 0x00 },
+    { 0x30, 0x30, 0xFC, 0x30, 0x30, 0x00, 0xFC, 0x00 },
+    { 0x60, 0x30, 0x18, 0x30, 0x60, 0x00, 0xFC, 0x00 },
+    { 0x18, 0x30, 0x60, 0x30, 0x18, 0x00, 0xFC, 0x00 },
+    { 0x0E, 0x1B, 0x1B, 0x18, 0x18, 0x18, 0x18, 0x18 },
+    { 0x18, 0x18, 0x18, 0x18, 0x18, 0xD8, 0xD8, 0x70 },
+    { 0x30, 0x30, 0x00, 0xFC, 0x00, 0x30, 0x30, 0x00 },
+    { 0x00, 0x76, 0xDC, 0x00, 0x76, 0xDC, 0x00, 0x00 },
+    { 0x38, 0x6C, 0x6C, 0x38, 0x00, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x18, 0x18, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x18, 0x00, 0x00, 0x00 },
+    { 0x0F, 0x0C, 0x0C, 0x0C, 0xEC, 0x6C, 0x3C, 0x1C },
+    { 0x78, 0x6C, 0x6C, 0x6C, 0x6C, 0x00, 0x00, 0x00 },
+    { 0x70, 0x18, 0x30, 0x60, 0x78, 0x00, 0x00, 0x00 },
+    { 0x00, 0x00, 0x3C, 0x3C, 0x3C, 0x3C, 0x00, 0x00 },
+    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }
 };
 
 static uint8_t render_conf_valid_is(const ldg_term_render_conf_t *conf)
@@ -213,7 +382,7 @@ static uint8_t render_conf_valid_is(const ldg_term_render_conf_t *conf)
 
     if ((LDG_TERM_RENDER_GLYPH_ROW_CUNT % conf->sample_row_cunt) != 0) { return LDG_TRUTH_FALSE; }
 
-    if (conf->cell_aspect_num == 0 || conf->cell_aspect_den == 0) { return LDG_TRUTH_FALSE; }
+    if (conf->cell_aspect_num == 0 || conf->cell_aspect_denominator == 0) { return LDG_TRUTH_FALSE; }
 
     if (conf->vert_max < LDG_TERM_RENDER_TRI_VERT_CUNT) { return LDG_TRUTH_FALSE; }
 
@@ -223,6 +392,8 @@ static uint8_t render_conf_valid_is(const ldg_term_render_conf_t *conf)
 
     if (conf->fit_contrast_min > LDG_TERM_RENDER_FIT_CONTRAST_MAX) { return LDG_TRUTH_FALSE; }
 
+    if (conf->view_cunt == 0 || conf->view_cunt > LDG_TERM_RENDER_VIEW_MAX) { return LDG_TRUTH_FALSE; }
+
     return LDG_TRUTH_TRUE;
 }
 
@@ -231,21 +402,25 @@ static uint64_t render_pool_need_get(const ldg_term_render_conf_t *conf)
     uint64_t sample_cunt = 0;
     uint64_t cell_cunt = 0;
     uint64_t cell_sample_cunt = 0;
+    uint64_t view_total = 0;
     uint64_t total = 0;
 
     cell_cunt = (uint64_t)conf->col_cunt * (uint64_t)conf->row_cunt;
     cell_sample_cunt = (uint64_t)conf->sample_col_cunt * (uint64_t)conf->sample_row_cunt;
     sample_cunt = cell_cunt * cell_sample_cunt;
 
+    view_total = sample_cunt * LDG_TERM_RENDER_RGB_CUNT;
+    view_total += sample_cunt * LDG_TERM_RENDER_RGB_CUNT;
+    view_total += sample_cunt * (uint64_t)sizeof(uint32_t);
+    view_total += cell_cunt * (uint64_t)sizeof(ldg_term_cell_t);
+    view_total += cell_cunt * (uint64_t)sizeof(ldg_term_cell_t);
+    view_total += cell_cunt;
+    view_total += cell_cunt;
+    view_total += cell_cunt;
+    view_total += (uint64_t)LDG_TERM_RENDER_VIEW_ALLOC_CUNT * (uint64_t)LDG_MEM_POOL_VAR_ALIGN;
+
     total = (uint64_t)sizeof(ldg_term_render_t);
-    total += sample_cunt * LDG_TERM_RENDER_RGB_CUNT;
-    total += sample_cunt * LDG_TERM_RENDER_RGB_CUNT;
-    total += sample_cunt * (uint64_t)sizeof(uint32_t);
-    total += cell_cunt * (uint64_t)sizeof(ldg_term_cell_t);
-    total += cell_cunt * (uint64_t)sizeof(ldg_term_cell_t);
-    total += cell_cunt;
-    total += cell_cunt;
-    total += cell_cunt;
+    total += view_total * (uint64_t)conf->view_cunt;
     total += (uint64_t)LDG_TERM_RENDER_GLYPH_CUNT * cell_sample_cunt;
     total += (uint64_t)LDG_TERM_RENDER_GLYPH_CUNT * (uint64_t)sizeof(uint16_t);
     total += (uint64_t)LDG_TERM_RENDER_GLYPH_CUNT;
@@ -335,7 +510,7 @@ static void render_ramp_build(ldg_term_render_t *render)
 
     for (pos = 0; set[pos] != LDG_STR_TERM && render->ramp_cunt < LDG_TERM_RENDER_RAMP_MAX; pos++)
     {
-        glyph = (uint32_t)(uint8_t)set[pos] - LDG_TERM_RENDER_GLYPH_FIRST;
+        glyph = (uint32_t)(uint8_t)set[pos];
         coverage = render->glyph_coverage[glyph];
         dup = LDG_TRUTH_FALSE;
 
@@ -373,12 +548,13 @@ uint32_t ldg_term_render_conf_default_get(ldg_term_render_conf_t *out)
     out->sample_col_cunt = LDG_TERM_RENDER_SAMPLE_COL_DEFAULT;
     out->sample_row_cunt = LDG_TERM_RENDER_SAMPLE_ROW_DEFAULT;
     out->cell_aspect_num = LDG_TERM_RENDER_CELL_ASPECT_NUM_DEFAULT;
-    out->cell_aspect_den = LDG_TERM_RENDER_CELL_ASPECT_DEN_DEFAULT;
+    out->cell_aspect_denominator = LDG_TERM_RENDER_CELL_ASPECT_DENOMINATOR_DEFAULT;
     out->vert_max = LDG_TERM_RENDER_VERT_MAX_DEFAULT;
     out->cross_max = LDG_TERM_RENDER_CROSS_MAX_DEFAULT;
     out->fit_gain_min = LDG_TERM_RENDER_FIT_GAIN_MIN_DEFAULT;
     out->fit_hold = LDG_TERM_RENDER_FIT_HOLD_DEFAULT;
     out->fit_contrast_min = LDG_TERM_RENDER_FIT_CONTRAST_MIN_DEFAULT;
+    out->view_cunt = LDG_TERM_RENDER_VIEW_CUNT_DEFAULT;
     out->fg_only = LDG_TRUTH_FALSE;
     out->bg[LDG_TERM_RENDER_RED_IDX] = LDG_TERM_RENDER_COLOR_MIN;
     out->bg[LDG_TERM_RENDER_GREEN_IDX] = LDG_TERM_RENDER_COLOR_MIN;
@@ -405,10 +581,10 @@ static void render_clip_apply(ldg_term_render_t *render, const ldg_term_rect_t *
     render->clip = *clip;
     render->scroll_col = scroll_col;
     render->scroll_row = scroll_row;
-    render->clip_x_lo = clip->col * render->sample_col_cunt;
-    render->clip_y_lo = clip->row * render->sample_row_cunt;
-    render->clip_x_hi = (clip->col + clip->col_cunt) * render->sample_col_cunt;
-    render->clip_y_hi = (clip->row + clip->row_cunt) * render->sample_row_cunt;
+    render->clip_x_low = clip->col * render->sample_col_cunt;
+    render->clip_y_low = clip->row * render->sample_row_cunt;
+    render->clip_x_high = (clip->col + clip->col_cunt) * render->sample_col_cunt;
+    render->clip_y_high = (clip->row + clip->row_cunt) * render->sample_row_cunt;
 }
 
 static void render_clip_full_apply(ldg_term_render_t *render)
@@ -429,17 +605,18 @@ static void render_orig_get(const ldg_term_render_t *render, int64_t *sample_x, 
 
 static uint8_t render_clip_full_is(const ldg_term_render_t *render)
 {
-    if (render->clip_x_lo != 0 || render->clip_y_lo != 0) { return LDG_TRUTH_FALSE; }
+    if (render->clip_x_low != 0 || render->clip_y_low != 0) { return LDG_TRUTH_FALSE; }
 
-    if (render->clip_x_hi != render->width || render->clip_y_hi != render->height) { return LDG_TRUTH_FALSE; }
+    if (render->clip_x_high != render->width || render->clip_y_high != render->height) { return LDG_TRUTH_FALSE; }
 
     return LDG_TRUTH_TRUE;
 }
 
-static void render_text_cell_put(ldg_term_render_t *render, uint32_t col, uint32_t row, uint8_t ch, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
+static void render_txt_cell_put(ldg_term_render_t *render, uint32_t col, uint32_t row, uint8_t ch, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
 {
     ldg_term_cell_t *cell = 0x0;
     uint64_t cell_idx = 0;
+    uint32_t view = 0;
 
     if (col < render->clip.col || col >= render->clip.col + render->clip.col_cunt) { return; }
 
@@ -448,17 +625,95 @@ static void render_text_cell_put(ldg_term_render_t *render, uint32_t col, uint32
     if (ch < LDG_ASCII_PRINTABLE_MIN || ch > LDG_ASCII_PRINTABLE_MAX) { ch = LDG_ASCII_NONPRINTABLE_CHAR; }
 
     cell_idx = ((uint64_t)row * render->col_cunt) + col;
-    cell = &render->text_cell[cell_idx];
-    cell->ch = ch;
-    cell->attr = LDG_TERM_ATTR_NONE;
-    cell->link = LDG_TERM_LINK_NONE;
-    cell->fg[LDG_TERM_RENDER_RED_IDX] = fg->red;
-    cell->fg[LDG_TERM_RENDER_GREEN_IDX] = fg->green;
-    cell->fg[LDG_TERM_RENDER_BLUE_IDX] = fg->blue;
-    cell->bg[LDG_TERM_RENDER_RED_IDX] = bg->red;
-    cell->bg[LDG_TERM_RENDER_GREEN_IDX] = bg->green;
-    cell->bg[LDG_TERM_RENDER_BLUE_IDX] = bg->blue;
-    render->text_mask[cell_idx] = LDG_TRUTH_TRUE;
+
+    for (view = render->view_low; view < render->view_high; view++)
+    {
+        cell = &render->view[view].txt_cell[cell_idx];
+        cell->ch = ch;
+        cell->attr = LDG_TERM_ATTR_NONE;
+        cell->link = LDG_TERM_LINK_NONE;
+        cell->fg[LDG_TERM_RENDER_RED_IDX] = fg->red;
+        cell->fg[LDG_TERM_RENDER_GREEN_IDX] = fg->green;
+        cell->fg[LDG_TERM_RENDER_BLUE_IDX] = fg->blue;
+        cell->bg[LDG_TERM_RENDER_RED_IDX] = bg->red;
+        cell->bg[LDG_TERM_RENDER_GREEN_IDX] = bg->green;
+        cell->bg[LDG_TERM_RENDER_BLUE_IDX] = bg->blue;
+        render->view[view].txt_mask[cell_idx] = LDG_TRUTH_TRUE;
+    }
+}
+
+static uint32_t render_view_alloc(ldg_mem_pool_t *pool, uint64_t sample_cunt, uint64_t cell_cunt, ldg_term_render_view_t *view)
+{
+    void *tmp = 0x0;
+    uint64_t idx = 0;
+    uint32_t ret = 0;
+
+    ret = ldg_mem_pool_alloc(pool, sample_cunt * LDG_TERM_RENDER_RGB_CUNT, &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->sample_color = (uint8_t *)tmp;
+
+    ret = ldg_mem_pool_alloc(pool, sample_cunt * LDG_TERM_RENDER_RGB_CUNT, &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->sample_prev = (uint8_t *)tmp;
+
+    ret = ldg_mem_zero(view->sample_prev, sample_cunt * LDG_TERM_RENDER_RGB_CUNT);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mem_pool_alloc(pool, sample_cunt * (uint64_t)sizeof(uint32_t), &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->sample_depth = (uint32_t *)tmp;
+
+    ret = ldg_mem_pool_alloc(pool, cell_cunt * (uint64_t)sizeof(ldg_term_cell_t), &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->cell = (ldg_term_cell_t *)tmp;
+
+    ret = ldg_mem_pool_alloc(pool, cell_cunt * (uint64_t)sizeof(ldg_term_cell_t), &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->txt_cell = (ldg_term_cell_t *)tmp;
+
+    ret = ldg_mem_pool_alloc(pool, cell_cunt, &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->txt_mask = (uint8_t *)tmp;
+
+    ret = ldg_mem_pool_alloc(pool, cell_cunt, &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->txt_prev = (uint8_t *)tmp;
+
+    ret = ldg_mem_zero(view->txt_prev, cell_cunt);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_mem_pool_alloc(pool, cell_cunt, &tmp);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    view->cell_ready = (uint8_t *)tmp;
+
+    ret = ldg_mem_zero(view->cell_ready, cell_cunt);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    for (idx = 0; idx < cell_cunt; idx++)
+    {
+        view->cell[idx].ch = (uint8_t)LDG_ASCII_SPACE;
+        view->cell[idx].attr = LDG_TERM_ATTR_NONE;
+        view->cell[idx].link = LDG_TERM_LINK_NONE;
+        view->cell[idx].fg[LDG_TERM_RENDER_RED_IDX] = LDG_TERM_RENDER_COLOR_MIN;
+        view->cell[idx].fg[LDG_TERM_RENDER_GREEN_IDX] = LDG_TERM_RENDER_COLOR_MIN;
+        view->cell[idx].fg[LDG_TERM_RENDER_BLUE_IDX] = LDG_TERM_RENDER_COLOR_MIN;
+        view->cell[idx].bg[LDG_TERM_RENDER_RED_IDX] = LDG_TERM_RENDER_COLOR_MIN;
+        view->cell[idx].bg[LDG_TERM_RENDER_GREEN_IDX] = LDG_TERM_RENDER_COLOR_MIN;
+        view->cell[idx].bg[LDG_TERM_RENDER_BLUE_IDX] = LDG_TERM_RENDER_COLOR_MIN;
+    }
+
+    ret = ldg_term_render_mat4_ident_set(&view->view_proj);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    return ldg_term_render_mat4_ident_set(&view->transform);
 }
 
 uint32_t ldg_term_render_create(ldg_mem_pool_t *pool, const ldg_term_render_conf_t *conf, ldg_term_render_t **out)
@@ -469,7 +724,7 @@ uint32_t ldg_term_render_create(ldg_mem_pool_t *pool, const ldg_term_render_conf
     uint64_t sample_cunt = 0;
     uint64_t cell_cunt = 0;
     uint64_t cell_sample_cunt = 0;
-    uint64_t idx = 0;
+    uint32_t view = 0;
     uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!pool || !conf || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -496,7 +751,7 @@ uint32_t ldg_term_render_create(ldg_mem_pool_t *pool, const ldg_term_render_conf
     render->width = conf->col_cunt * conf->sample_col_cunt;
     render->height = conf->row_cunt * conf->sample_row_cunt;
     render->cell_aspect_num = conf->cell_aspect_num;
-    render->cell_aspect_den = conf->cell_aspect_den;
+    render->cell_aspect_denominator = conf->cell_aspect_denominator;
     render->vert_max = conf->vert_max;
     render->cross_max = conf->cross_max;
     render->depth_test = LDG_TRUTH_TRUE;
@@ -511,55 +766,15 @@ uint32_t ldg_term_render_create(ldg_mem_pool_t *pool, const ldg_term_render_conf
     render->bg[LDG_TERM_RENDER_RED_IDX] = conf->bg[LDG_TERM_RENDER_RED_IDX];
     render->bg[LDG_TERM_RENDER_GREEN_IDX] = conf->bg[LDG_TERM_RENDER_GREEN_IDX];
     render->bg[LDG_TERM_RENDER_BLUE_IDX] = conf->bg[LDG_TERM_RENDER_BLUE_IDX];
+    render->view_cunt = conf->view_cunt;
+    render->view_low = LDG_TERM_RENDER_VIEW_FIRST;
+    render->view_high = conf->view_cunt;
 
-    ret = ldg_mem_pool_alloc(pool, sample_cunt * LDG_TERM_RENDER_RGB_CUNT, &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->sample_color = (uint8_t *)tmp;
-
-    ret = ldg_mem_pool_alloc(pool, sample_cunt * LDG_TERM_RENDER_RGB_CUNT, &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->sample_prev = (uint8_t *)tmp;
-
-    ret = ldg_mem_zero(render->sample_prev, sample_cunt * LDG_TERM_RENDER_RGB_CUNT);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    ret = ldg_mem_pool_alloc(pool, sample_cunt * (uint64_t)sizeof(uint32_t), &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->sample_depth = (uint32_t *)tmp;
-
-    ret = ldg_mem_pool_alloc(pool, cell_cunt * (uint64_t)sizeof(ldg_term_cell_t), &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->cell = (ldg_term_cell_t *)tmp;
-
-    ret = ldg_mem_pool_alloc(pool, cell_cunt * (uint64_t)sizeof(ldg_term_cell_t), &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->text_cell = (ldg_term_cell_t *)tmp;
-
-    ret = ldg_mem_pool_alloc(pool, cell_cunt, &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->text_mask = (uint8_t *)tmp;
-
-    ret = ldg_mem_pool_alloc(pool, cell_cunt, &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->text_prev = (uint8_t *)tmp;
-
-    ret = ldg_mem_zero(render->text_prev, cell_cunt);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    ret = ldg_mem_pool_alloc(pool, cell_cunt, &tmp);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
-
-    render->cell_ready = (uint8_t *)tmp;
-
-    ret = ldg_mem_zero(render->cell_ready, cell_cunt);
-    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    for (view = 0; view < conf->view_cunt; view++)
+    {
+        ret = render_view_alloc(pool, sample_cunt, cell_cunt, &render->view[view]);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
 
     ret = ldg_mem_pool_alloc(pool, (uint64_t)LDG_TERM_RENDER_GLYPH_CUNT * cell_sample_cunt, &tmp);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -607,19 +822,6 @@ uint32_t ldg_term_render_create(ldg_mem_pool_t *pool, const ldg_term_render_conf
     render_glyph_table_build(render);
     render_ramp_build(render);
     render_cell_sample_off_build(render);
-
-    for (idx = 0; idx < cell_cunt; idx++)
-    {
-        render->cell[idx].ch = (uint8_t)LDG_TERM_RENDER_GLYPH_FIRST;
-        render->cell[idx].attr = LDG_TERM_ATTR_NONE;
-        render->cell[idx].link = LDG_TERM_LINK_NONE;
-        render->cell[idx].fg[LDG_TERM_RENDER_RED_IDX] = LDG_TERM_RENDER_COLOR_MIN;
-        render->cell[idx].fg[LDG_TERM_RENDER_GREEN_IDX] = LDG_TERM_RENDER_COLOR_MIN;
-        render->cell[idx].fg[LDG_TERM_RENDER_BLUE_IDX] = LDG_TERM_RENDER_COLOR_MIN;
-        render->cell[idx].bg[LDG_TERM_RENDER_RED_IDX] = LDG_TERM_RENDER_COLOR_MIN;
-        render->cell[idx].bg[LDG_TERM_RENDER_GREEN_IDX] = LDG_TERM_RENDER_COLOR_MIN;
-        render->cell[idx].bg[LDG_TERM_RENDER_BLUE_IDX] = LDG_TERM_RENDER_COLOR_MIN;
-    }
 
     ret = ldg_term_render_mat4_ident_set(&render->transform);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -674,7 +876,7 @@ static uint32_t render_pattern_extend(uint8_t *base, uint64_t seed_size, uint64_
     return LDG_ERR_AOK;
 }
 
-static uint32_t render_clip_clear(ldg_term_render_t *render, const ldg_term_render_color_t *color)
+static void render_view_clip_clear(const ldg_term_render_t *render, ldg_term_render_view_t *view, const ldg_term_render_color_t *color)
 {
     uint8_t *dst = 0x0;
     uint64_t idx = 0;
@@ -683,51 +885,67 @@ static uint32_t render_clip_clear(ldg_term_render_t *render, const ldg_term_rend
     uint32_t col = 0;
     uint32_t row = 0;
 
-    for (sample_y = render->clip_y_lo; sample_y < render->clip_y_hi; sample_y++) { for (sample_x = render->clip_x_lo; sample_x < render->clip_x_hi; sample_x++)
+    for (sample_y = render->clip_y_low; sample_y < render->clip_y_high; sample_y++) { for (sample_x = render->clip_x_low; sample_x < render->clip_x_high; sample_x++)
         {
             idx = ((uint64_t)sample_y * render->width) + sample_x;
-            dst = render->sample_color + (idx * LDG_TERM_RENDER_RGB_CUNT);
+            dst = view->sample_color + (idx * LDG_TERM_RENDER_RGB_CUNT);
             dst[LDG_TERM_RENDER_RED_IDX] = color->red;
             dst[LDG_TERM_RENDER_GREEN_IDX] = color->green;
             dst[LDG_TERM_RENDER_BLUE_IDX] = color->blue;
-            render->sample_depth[idx] = LDG_TERM_RENDER_DEPTH_FAR;
+            view->sample_depth[idx] = LDG_TERM_RENDER_DEPTH_FAR;
         }
     }
 
-    for (row = render->clip.row; row < render->clip.row + render->clip.row_cunt; row++) { for (col = render->clip.col; col < render->clip.col + render->clip.col_cunt; col++) { render->text_mask[((uint64_t)row * render->col_cunt) + col] = LDG_TRUTH_FALSE; } }
-
-    return LDG_ERR_AOK;
+    for (row = render->clip.row; row < render->clip.row + render->clip.row_cunt; row++) { for (col = render->clip.col; col < render->clip.col + render->clip.col_cunt; col++) { view->txt_mask[((uint64_t)row * render->col_cunt) + col] = LDG_TRUTH_FALSE; } }
 }
 
-uint32_t ldg_term_render_clear(ldg_term_render_t *render, const ldg_term_render_color_t *color)
+static uint32_t render_view_full_clear(const ldg_term_render_t *render, ldg_term_render_view_t *view, const ldg_term_render_color_t *color)
 {
     uint64_t sample_cunt = 0;
     uint64_t cell_cunt = 0;
     uint64_t idx = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!render || !color)) { return LDG_ERR_FUNC_ARG_NULL; }
-
-    if (render_clip_full_is(render) != LDG_TRUTH_TRUE) { return render_clip_clear(render, color); }
-
     sample_cunt = (uint64_t)render->width * (uint64_t)render->height;
     cell_cunt = (uint64_t)render->col_cunt * (uint64_t)render->row_cunt;
 
     for (idx = 0; idx < render->width; idx++)
     {
-        render->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_RED_IDX] = color->red;
-        render->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_GREEN_IDX] = color->green;
-        render->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_BLUE_IDX] = color->blue;
-        render->sample_depth[idx] = LDG_TERM_RENDER_DEPTH_FAR;
+        view->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_RED_IDX] = color->red;
+        view->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_GREEN_IDX] = color->green;
+        view->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_BLUE_IDX] = color->blue;
+        view->sample_depth[idx] = LDG_TERM_RENDER_DEPTH_FAR;
     }
 
-    ret = render_pattern_extend(render->sample_color, (uint64_t)render->width * LDG_TERM_RENDER_RGB_CUNT, sample_cunt * LDG_TERM_RENDER_RGB_CUNT);
+    ret = render_pattern_extend(view->sample_color, (uint64_t)render->width * LDG_TERM_RENDER_RGB_CUNT, sample_cunt * LDG_TERM_RENDER_RGB_CUNT);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = render_pattern_extend((uint8_t *)render->sample_depth, (uint64_t)render->width * (uint64_t)sizeof(uint32_t), sample_cunt * (uint64_t)sizeof(uint32_t));
+    ret = render_pattern_extend((uint8_t *)view->sample_depth, (uint64_t)render->width * (uint64_t)sizeof(uint32_t), sample_cunt * (uint64_t)sizeof(uint32_t));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    return ldg_mem_zero(render->text_mask, cell_cunt);
+    return ldg_mem_zero(view->txt_mask, cell_cunt);
+}
+
+uint32_t ldg_term_render_clear(ldg_term_render_t *render, const ldg_term_render_color_t *color)
+{
+    uint32_t view = 0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!render || !color)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    for (view = 0; view < render->view_cunt; view++)
+    {
+        if (render_clip_full_is(render) != LDG_TRUTH_TRUE)
+        {
+            render_view_clip_clear(render, &render->view[view], color);
+            continue;
+        }
+
+        ret = render_view_full_clear(render, &render->view[view], color);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
+
+    return LDG_ERR_AOK;
 }
 
 uint32_t ldg_term_render_depth_test_set(ldg_term_render_t *render, uint8_t en)
@@ -742,12 +960,33 @@ uint32_t ldg_term_render_depth_test_set(ldg_term_render_t *render, uint8_t en)
 uint32_t ldg_term_render_transform_set(ldg_term_render_t *render, const ldg_term_render_mat4_t *transform)
 {
     uint32_t idx = 0;
+    uint32_t view = 0;
+    uint32_t ret = 0;
 
     if (LDG_UNLIKELY(!render || !transform)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     for (idx = 0; idx < LDG_TERM_RENDER_HOMOGENEOUS_CUNT * LDG_TERM_RENDER_HOMOGENEOUS_CUNT; idx++) { render->transform.elem[idx] = transform->elem[idx]; }
 
+    for (view = 0; view < render->view_cunt; view++)
+    {
+        ret = ldg_term_render_mat4_mul(&render->view[view].view_proj, &render->transform, &render->view[view].transform);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
+
     return LDG_ERR_AOK;
+}
+
+uint32_t ldg_term_render_view_transform_set(ldg_term_render_t *render, uint32_t view, const ldg_term_render_mat4_t *view_proj)
+{
+    uint32_t idx = 0;
+
+    if (LDG_UNLIKELY(!render || !view_proj)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(view >= render->view_cunt)) { return LDG_ERR_BOUNDS; }
+
+    for (idx = 0; idx < LDG_TERM_RENDER_HOMOGENEOUS_CUNT * LDG_TERM_RENDER_HOMOGENEOUS_CUNT; idx++) { render->view[view].view_proj.elem[idx] = view_proj->elem[idx]; }
+
+    return ldg_term_render_mat4_mul(&render->view[view].view_proj, &render->transform, &render->view[view].transform);
 }
 
 uint32_t ldg_term_render_light_set(ldg_term_render_t *render, const ldg_term_render_light_t *light)
@@ -827,15 +1066,15 @@ uint32_t ldg_term_render_clip_get(const ldg_term_render_t *render, ldg_term_rect
 
 static void render_sample_put(ldg_term_render_t *render, int64_t sample_x, int64_t sample_y, uint32_t depth, int64_t red, int64_t green, int64_t blue)
 {
+    ldg_term_render_view_t *view = 0x0;
     uint64_t idx = 0;
+    uint32_t sel = 0;
 
-    if (sample_x < (int64_t)render->clip_x_lo || sample_y < (int64_t)render->clip_y_lo) { return; }
+    if (sample_x < (int64_t)render->clip_x_low || sample_y < (int64_t)render->clip_y_low) { return; }
 
-    if (sample_x >= (int64_t)render->clip_x_hi || sample_y >= (int64_t)render->clip_y_hi) { return; }
+    if (sample_x >= (int64_t)render->clip_x_high || sample_y >= (int64_t)render->clip_y_high) { return; }
 
     idx = ((uint64_t)sample_y * render->width) + (uint64_t)sample_x;
-
-    if (render->depth_test == LDG_TRUTH_TRUE && depth > render->sample_depth[idx]) { return; }
 
     if (red < 0) { red = 0; }
 
@@ -849,10 +1088,17 @@ static void render_sample_put(ldg_term_render_t *render, int64_t sample_x, int64
 
     if (blue > LDG_TERM_RENDER_COLOR_MAX) { blue = LDG_TERM_RENDER_COLOR_MAX; }
 
-    render->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_RED_IDX] = (uint8_t)red;
-    render->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_GREEN_IDX] = (uint8_t)green;
-    render->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_BLUE_IDX] = (uint8_t)blue;
-    render->sample_depth[idx] = depth;
+    for (sel = render->view_low; sel < render->view_high; sel++)
+    {
+        view = &render->view[sel];
+
+        if (render->depth_test == LDG_TRUTH_TRUE && depth > view->sample_depth[idx]) { continue; }
+
+        view->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_RED_IDX] = (uint8_t)red;
+        view->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_GREEN_IDX] = (uint8_t)green;
+        view->sample_color[(idx * LDG_TERM_RENDER_RGB_CUNT) + LDG_TERM_RENDER_BLUE_IDX] = (uint8_t)blue;
+        view->sample_depth[idx] = depth;
+    }
 }
 
 static int64_t render_fixed_to_sample_get(ldg_term_render_fixed_t val)
@@ -867,22 +1113,29 @@ static int64_t render_absolute_get(int64_t val)
 
 static void render_sample_st(ldg_term_render_t *render, int64_t sample_x, int64_t sample_y, uint32_t depth, const ldg_term_render_color_t *color)
 {
+    ldg_term_render_view_t *view = 0x0;
     uint64_t idx = 0;
     uint8_t *dst = 0x0;
+    uint32_t sel = 0;
 
-    if (sample_x < (int64_t)render->clip_x_lo || sample_y < (int64_t)render->clip_y_lo) { return; }
+    if (sample_x < (int64_t)render->clip_x_low || sample_y < (int64_t)render->clip_y_low) { return; }
 
-    if (sample_x >= (int64_t)render->clip_x_hi || sample_y >= (int64_t)render->clip_y_hi) { return; }
+    if (sample_x >= (int64_t)render->clip_x_high || sample_y >= (int64_t)render->clip_y_high) { return; }
 
     idx = ((uint64_t)sample_y * render->width) + (uint64_t)sample_x;
 
-    if (render->depth_test == LDG_TRUTH_TRUE && depth > render->sample_depth[idx]) { return; }
+    for (sel = render->view_low; sel < render->view_high; sel++)
+    {
+        view = &render->view[sel];
 
-    dst = render->sample_color + (idx * LDG_TERM_RENDER_RGB_CUNT);
-    dst[LDG_TERM_RENDER_RED_IDX] = color->red;
-    dst[LDG_TERM_RENDER_GREEN_IDX] = color->green;
-    dst[LDG_TERM_RENDER_BLUE_IDX] = color->blue;
-    render->sample_depth[idx] = depth;
+        if (render->depth_test == LDG_TRUTH_TRUE && depth > view->sample_depth[idx]) { continue; }
+
+        dst = view->sample_color + (idx * LDG_TERM_RENDER_RGB_CUNT);
+        dst[LDG_TERM_RENDER_RED_IDX] = color->red;
+        dst[LDG_TERM_RENDER_GREEN_IDX] = color->green;
+        dst[LDG_TERM_RENDER_BLUE_IDX] = color->blue;
+        view->sample_depth[idx] = depth;
+    }
 }
 
 uint32_t ldg_term_render_point_draw(ldg_term_render_t *render, const ldg_term_render_vert2_t *pt)
@@ -997,7 +1250,7 @@ static int64_t render_max3_get(int64_t val_a, int64_t val_b, int64_t val_c)
     return res;
 }
 
-static uint8_t render_span_narrow(int64_t edge_at_min, int64_t step, int64_t min_x, int64_t *span_lo, int64_t *span_hi)
+static uint8_t render_span_narrow(int64_t edge_at_min, int64_t step, int64_t min_x, int64_t *span_low, int64_t *span_high)
 {
     int64_t bound = 0;
 
@@ -1009,7 +1262,7 @@ static uint8_t render_span_narrow(int64_t edge_at_min, int64_t step, int64_t min
 
         bound = min_x + ((-edge_at_min + step - LDG_TERM_RENDER_STEP) / step);
 
-        if (bound > *span_lo) { *span_lo = bound; }
+        if (bound > *span_low) { *span_low = bound; }
 
         return LDG_TRUTH_TRUE;
     }
@@ -1018,7 +1271,7 @@ static uint8_t render_span_narrow(int64_t edge_at_min, int64_t step, int64_t min
 
     bound = min_x + (edge_at_min / -step);
 
-    if (bound < *span_hi) { *span_hi = bound; }
+    if (bound < *span_high) { *span_high = bound; }
 
     return LDG_TRUTH_TRUE;
 }
@@ -1048,8 +1301,8 @@ static void render_tri_raster(ldg_term_render_t *render, const render_screen_ver
     int64_t bary_b = 0;
     int64_t bary_c = 0;
     int64_t inv_area = 0;
-    int64_t span_lo = 0;
-    int64_t span_hi = 0;
+    int64_t span_low = 0;
+    int64_t span_high = 0;
     int64_t red = 0;
     int64_t green = 0;
     int64_t blue = 0;
@@ -1068,49 +1321,49 @@ static void render_tri_raster(ldg_term_render_t *render, const render_screen_ver
     }
 
     inv_area = LDG_TERM_RENDER_INV_AREA_ONE / area;
-    step_a = -(vert_c->pos[LDG_TERM_RENDER_Y_IDX] - vert_b->pos[LDG_TERM_RENDER_Y_IDX]) * LDG_TERM_RENDER_SUBPIXEL_ONE;
-    step_b = -(vert_a->pos[LDG_TERM_RENDER_Y_IDX] - vert_c->pos[LDG_TERM_RENDER_Y_IDX]) * LDG_TERM_RENDER_SUBPIXEL_ONE;
-    step_c = -(vert_b->pos[LDG_TERM_RENDER_Y_IDX] - vert_a->pos[LDG_TERM_RENDER_Y_IDX]) * LDG_TERM_RENDER_SUBPIXEL_ONE;
+    step_a = -(vert_c->pos[LDG_TERM_RENDER_Y_IDX] - vert_b->pos[LDG_TERM_RENDER_Y_IDX]) * LDG_TERM_RENDER_SUB_PXL_ONE;
+    step_b = -(vert_a->pos[LDG_TERM_RENDER_Y_IDX] - vert_c->pos[LDG_TERM_RENDER_Y_IDX]) * LDG_TERM_RENDER_SUB_PXL_ONE;
+    step_c = -(vert_b->pos[LDG_TERM_RENDER_Y_IDX] - vert_a->pos[LDG_TERM_RENDER_Y_IDX]) * LDG_TERM_RENDER_SUB_PXL_ONE;
 
-    min_x = render_min3_get(vert_a->pos[LDG_TERM_RENDER_X_IDX], vert_b->pos[LDG_TERM_RENDER_X_IDX], vert_c->pos[LDG_TERM_RENDER_X_IDX]) >> LDG_TERM_RENDER_SUBPIXEL_SHIFT;
-    min_y = render_min3_get(vert_a->pos[LDG_TERM_RENDER_Y_IDX], vert_b->pos[LDG_TERM_RENDER_Y_IDX], vert_c->pos[LDG_TERM_RENDER_Y_IDX]) >> LDG_TERM_RENDER_SUBPIXEL_SHIFT;
-    max_x = render_max3_get(vert_a->pos[LDG_TERM_RENDER_X_IDX], vert_b->pos[LDG_TERM_RENDER_X_IDX], vert_c->pos[LDG_TERM_RENDER_X_IDX]) >> LDG_TERM_RENDER_SUBPIXEL_SHIFT;
-    max_y = render_max3_get(vert_a->pos[LDG_TERM_RENDER_Y_IDX], vert_b->pos[LDG_TERM_RENDER_Y_IDX], vert_c->pos[LDG_TERM_RENDER_Y_IDX]) >> LDG_TERM_RENDER_SUBPIXEL_SHIFT;
+    min_x = render_min3_get(vert_a->pos[LDG_TERM_RENDER_X_IDX], vert_b->pos[LDG_TERM_RENDER_X_IDX], vert_c->pos[LDG_TERM_RENDER_X_IDX]) >> LDG_TERM_RENDER_SUB_PXL_SHIFT;
+    min_y = render_min3_get(vert_a->pos[LDG_TERM_RENDER_Y_IDX], vert_b->pos[LDG_TERM_RENDER_Y_IDX], vert_c->pos[LDG_TERM_RENDER_Y_IDX]) >> LDG_TERM_RENDER_SUB_PXL_SHIFT;
+    max_x = render_max3_get(vert_a->pos[LDG_TERM_RENDER_X_IDX], vert_b->pos[LDG_TERM_RENDER_X_IDX], vert_c->pos[LDG_TERM_RENDER_X_IDX]) >> LDG_TERM_RENDER_SUB_PXL_SHIFT;
+    max_y = render_max3_get(vert_a->pos[LDG_TERM_RENDER_Y_IDX], vert_b->pos[LDG_TERM_RENDER_Y_IDX], vert_c->pos[LDG_TERM_RENDER_Y_IDX]) >> LDG_TERM_RENDER_SUB_PXL_SHIFT;
 
-    if (min_x < (int64_t)render->clip_x_lo) { min_x = (int64_t)render->clip_x_lo; }
+    if (min_x < (int64_t)render->clip_x_low) { min_x = (int64_t)render->clip_x_low; }
 
-    if (min_y < (int64_t)render->clip_y_lo) { min_y = (int64_t)render->clip_y_lo; }
+    if (min_y < (int64_t)render->clip_y_low) { min_y = (int64_t)render->clip_y_low; }
 
-    if (max_x >= (int64_t)render->clip_x_hi) { max_x = (int64_t)render->clip_x_hi - LDG_TERM_RENDER_STEP; }
+    if (max_x >= (int64_t)render->clip_x_high) { max_x = (int64_t)render->clip_x_high - LDG_TERM_RENDER_STEP; }
 
-    if (max_y >= (int64_t)render->clip_y_hi) { max_y = (int64_t)render->clip_y_hi - LDG_TERM_RENDER_STEP; }
+    if (max_y >= (int64_t)render->clip_y_high) { max_y = (int64_t)render->clip_y_high - LDG_TERM_RENDER_STEP; }
 
-    px = (min_x << LDG_TERM_RENDER_SUBPIXEL_SHIFT) + LDG_TERM_RENDER_SUBPIXEL_HALF;
+    px = (min_x << LDG_TERM_RENDER_SUB_PXL_SHIFT) + LDG_TERM_RENDER_SUB_PXL_HALF;
 
     for (sample_y = min_y; sample_y <= max_y; sample_y++)
     {
-        py = (sample_y << LDG_TERM_RENDER_SUBPIXEL_SHIFT) + LDG_TERM_RENDER_SUBPIXEL_HALF;
+        py = (sample_y << LDG_TERM_RENDER_SUB_PXL_SHIFT) + LDG_TERM_RENDER_SUB_PXL_HALF;
 
         row_a = render_edge_get(vert_b->pos, vert_c->pos, px, py);
         row_b = render_edge_get(vert_c->pos, vert_a->pos, px, py);
         row_c = render_edge_get(vert_a->pos, vert_b->pos, px, py);
 
-        span_lo = min_x;
-        span_hi = max_x;
+        span_low = min_x;
+        span_high = max_x;
 
-        if (render_span_narrow(row_a, step_a, min_x, &span_lo, &span_hi) != LDG_TRUTH_TRUE) { continue; }
+        if (render_span_narrow(row_a, step_a, min_x, &span_low, &span_high) != LDG_TRUTH_TRUE) { continue; }
 
-        if (render_span_narrow(row_b, step_b, min_x, &span_lo, &span_hi) != LDG_TRUTH_TRUE) { continue; }
+        if (render_span_narrow(row_b, step_b, min_x, &span_low, &span_high) != LDG_TRUTH_TRUE) { continue; }
 
-        if (render_span_narrow(row_c, step_c, min_x, &span_lo, &span_hi) != LDG_TRUTH_TRUE) { continue; }
+        if (render_span_narrow(row_c, step_c, min_x, &span_low, &span_high) != LDG_TRUTH_TRUE) { continue; }
 
-        if (span_lo > span_hi) { continue; }
+        if (span_low > span_high) { continue; }
 
-        weight_a = row_a + ((span_lo - min_x) * step_a);
-        weight_b = row_b + ((span_lo - min_x) * step_b);
-        weight_c = row_c + ((span_lo - min_x) * step_c);
+        weight_a = row_a + ((span_low - min_x) * step_a);
+        weight_b = row_b + ((span_low - min_x) * step_b);
+        weight_c = row_c + ((span_low - min_x) * step_c);
 
-        for (sample_x = span_lo; sample_x <= span_hi; sample_x++, weight_a += step_a, weight_b += step_b, weight_c += step_c)
+        for (sample_x = span_low; sample_x <= span_high; sample_x++, weight_a += step_a, weight_b += step_b, weight_c += step_c)
         {
             bary_a = (weight_a * inv_area) >> LDG_TERM_RENDER_BARY_SHIFT;
             bary_b = (weight_b * inv_area) >> LDG_TERM_RENDER_BARY_SHIFT;
@@ -1134,8 +1387,8 @@ static void render_screen_vert_from_vert2_set(const ldg_term_render_t *render, c
     int64_t orig_y = 0;
 
     render_orig_get(render, &orig_x, &orig_y);
-    out->pos[LDG_TERM_RENDER_X_IDX] = (orig_x * LDG_TERM_RENDER_SUBPIXEL_ONE) + ((int64_t)src->pos[LDG_TERM_RENDER_X_IDX] >> LDG_TERM_RENDER_FIXED_TO_SUBPIXEL_SHIFT);
-    out->pos[LDG_TERM_RENDER_Y_IDX] = (orig_y * LDG_TERM_RENDER_SUBPIXEL_ONE) + ((int64_t)src->pos[LDG_TERM_RENDER_Y_IDX] >> LDG_TERM_RENDER_FIXED_TO_SUBPIXEL_SHIFT);
+    out->pos[LDG_TERM_RENDER_X_IDX] = (orig_x * LDG_TERM_RENDER_SUB_PXL_ONE) + ((int64_t)src->pos[LDG_TERM_RENDER_X_IDX] >> LDG_TERM_RENDER_FIXED_TO_SUB_PXL_SHIFT);
+    out->pos[LDG_TERM_RENDER_Y_IDX] = (orig_y * LDG_TERM_RENDER_SUB_PXL_ONE) + ((int64_t)src->pos[LDG_TERM_RENDER_Y_IDX] >> LDG_TERM_RENDER_FIXED_TO_SUB_PXL_SHIFT);
     out->color[LDG_TERM_RENDER_RED_IDX] = src->color.red;
     out->color[LDG_TERM_RENDER_GREEN_IDX] = src->color.green;
     out->color[LDG_TERM_RENDER_BLUE_IDX] = src->color.blue;
@@ -1181,13 +1434,13 @@ uint32_t ldg_term_render_rect_fill(ldg_term_render_t *render, const ldg_term_ren
     x1 = orig_x + render_fixed_to_sample_get(pos[LDG_TERM_RENDER_X_IDX] + extent[LDG_TERM_RENDER_X_IDX]);
     y1 = orig_y + render_fixed_to_sample_get(pos[LDG_TERM_RENDER_Y_IDX] + extent[LDG_TERM_RENDER_Y_IDX]);
 
-    if (x0 < (int64_t)render->clip_x_lo) { x0 = (int64_t)render->clip_x_lo; }
+    if (x0 < (int64_t)render->clip_x_low) { x0 = (int64_t)render->clip_x_low; }
 
-    if (y0 < (int64_t)render->clip_y_lo) { y0 = (int64_t)render->clip_y_lo; }
+    if (y0 < (int64_t)render->clip_y_low) { y0 = (int64_t)render->clip_y_low; }
 
-    if (x1 > (int64_t)render->clip_x_hi) { x1 = (int64_t)render->clip_x_hi; }
+    if (x1 > (int64_t)render->clip_x_high) { x1 = (int64_t)render->clip_x_high; }
 
-    if (y1 > (int64_t)render->clip_y_hi) { y1 = (int64_t)render->clip_y_hi; }
+    if (y1 > (int64_t)render->clip_y_high) { y1 = (int64_t)render->clip_y_high; }
 
     for (sample_y = y0; sample_y < y1; sample_y++) { for (sample_x = x0; sample_x < x1; sample_x++) { render_sample_st(render, sample_x, sample_y, LDG_TERM_RENDER_DEPTH_NEAR, color); } }
 
@@ -1214,16 +1467,16 @@ static uint8_t render_affine2_inv_get(const ldg_term_render_affine2_t *xf, int64
     int64_t elem_d = xf->elem[LDG_TERM_RENDER_AFFINE2_D_IDX];
     int64_t elem_e = xf->elem[LDG_TERM_RENDER_AFFINE2_E_IDX];
     int64_t elem_f = xf->elem[LDG_TERM_RENDER_AFFINE2_F_IDX];
-    int64_t det = 0;
+    int64_t determinant = 0;
 
-    det = ((elem_a * elem_d) - (elem_b * elem_c)) / LDG_TERM_RENDER_FIXED_ONE;
+    determinant = ((elem_a * elem_d) - (elem_b * elem_c)) / LDG_TERM_RENDER_FIXED_ONE;
 
-    if (det == 0) { return LDG_TRUTH_FALSE; }
+    if (determinant == 0) { return LDG_TRUTH_FALSE; }
 
-    out[LDG_TERM_RENDER_AFFINE2_A_IDX] = (elem_d * LDG_TERM_RENDER_FIXED_ONE) / det;
-    out[LDG_TERM_RENDER_AFFINE2_B_IDX] = -(elem_b * LDG_TERM_RENDER_FIXED_ONE) / det;
-    out[LDG_TERM_RENDER_AFFINE2_C_IDX] = -(elem_c * LDG_TERM_RENDER_FIXED_ONE) / det;
-    out[LDG_TERM_RENDER_AFFINE2_D_IDX] = (elem_a * LDG_TERM_RENDER_FIXED_ONE) / det;
+    out[LDG_TERM_RENDER_AFFINE2_A_IDX] = (elem_d * LDG_TERM_RENDER_FIXED_ONE) / determinant;
+    out[LDG_TERM_RENDER_AFFINE2_B_IDX] = -(elem_b * LDG_TERM_RENDER_FIXED_ONE) / determinant;
+    out[LDG_TERM_RENDER_AFFINE2_C_IDX] = -(elem_c * LDG_TERM_RENDER_FIXED_ONE) / determinant;
+    out[LDG_TERM_RENDER_AFFINE2_D_IDX] = (elem_a * LDG_TERM_RENDER_FIXED_ONE) / determinant;
     out[LDG_TERM_RENDER_AFFINE2_E_IDX] = -(((out[LDG_TERM_RENDER_AFFINE2_A_IDX] * elem_e) + (out[LDG_TERM_RENDER_AFFINE2_C_IDX] * elem_f)) / LDG_TERM_RENDER_FIXED_ONE);
     out[LDG_TERM_RENDER_AFFINE2_F_IDX] = -(((out[LDG_TERM_RENDER_AFFINE2_B_IDX] * elem_e) + (out[LDG_TERM_RENDER_AFFINE2_D_IDX] * elem_f)) / LDG_TERM_RENDER_FIXED_ONE);
 
@@ -1252,15 +1505,15 @@ static uint64_t render_isqrt_get(uint64_t val)
     return res;
 }
 
-static uint8_t render_channel_lerp_get(uint8_t lo, uint8_t hi, int64_t weight)
+static uint8_t render_channel_lerp_get(uint8_t low, uint8_t high, int64_t weight)
 {
-    return (uint8_t)((int64_t)lo + ((((int64_t)hi - (int64_t)lo) * weight) / LDG_TERM_RENDER_GRAD_LERP_ONE));
+    return (uint8_t)((int64_t)low + ((((int64_t)high - (int64_t)low) * weight) / LDG_TERM_RENDER_GRAD_LERP_ONE));
 }
 
 static void render_grad_color_get(const ldg_term_render_paint_t *paint, int64_t off, ldg_term_render_color_t *out)
 {
-    const ldg_term_render_grad_stop_t *lo = 0x0;
-    const ldg_term_render_grad_stop_t *hi = 0x0;
+    const ldg_term_render_grad_stop_t *low = 0x0;
+    const ldg_term_render_grad_stop_t *high = 0x0;
     int64_t span = 0;
     int64_t weight = 0;
     uint32_t idx = 0;
@@ -1275,14 +1528,14 @@ static void render_grad_color_get(const ldg_term_render_paint_t *paint, int64_t 
     {
         if (off > paint->stop[idx].off) { continue; }
 
-        lo = &paint->stop[idx - LDG_TERM_RENDER_STEP];
-        hi = &paint->stop[idx];
-        span = (int64_t)hi->off - (int64_t)lo->off;
-        weight = (span <= 0) ? LDG_TERM_RENDER_GRAD_LERP_ONE : ((off - (int64_t)lo->off) * LDG_TERM_RENDER_GRAD_LERP_ONE) / span;
+        low = &paint->stop[idx - LDG_TERM_RENDER_STEP];
+        high = &paint->stop[idx];
+        span = (int64_t)high->off - (int64_t)low->off;
+        weight = (span <= 0) ? LDG_TERM_RENDER_GRAD_LERP_ONE : ((off - (int64_t)low->off) * LDG_TERM_RENDER_GRAD_LERP_ONE) / span;
 
-        out->red = render_channel_lerp_get(lo->color.red, hi->color.red, weight);
-        out->green = render_channel_lerp_get(lo->color.green, hi->color.green, weight);
-        out->blue = render_channel_lerp_get(lo->color.blue, hi->color.blue, weight);
+        out->red = render_channel_lerp_get(low->color.red, high->color.red, weight);
+        out->green = render_channel_lerp_get(low->color.green, high->color.green, weight);
+        out->blue = render_channel_lerp_get(low->color.blue, high->color.blue, weight);
         out->pudding[0] = 0;
         return;
     }
@@ -1330,7 +1583,7 @@ static uint32_t render_poly_row_cross(ldg_term_render_t *render, const ldg_term_
     int64_t x1 = 0;
     int64_t y1 = 0;
     int64_t cross_x = 0;
-    int64_t cross_hi = 0;
+    int64_t cross_high = 0;
     int64_t dir = 0;
     uint64_t base = 0;
     uint64_t curr = 0;
@@ -1341,7 +1594,7 @@ static uint32_t render_poly_row_cross(ldg_term_render_t *render, const ldg_term_
     uint32_t probe = 0;
 
     *out_cunt = 0;
-    cross_hi = ((int64_t)render->clip_x_hi + LDG_TERM_RENDER_STEP) * LDG_TERM_RENDER_FIXED_ONE;
+    cross_high = ((int64_t)render->clip_x_high + LDG_TERM_RENDER_STEP) * LDG_TERM_RENDER_FIXED_ONE;
 
     for (contour = 0; contour < contour_cunt; contour++)
     {
@@ -1369,7 +1622,7 @@ static uint32_t render_poly_row_cross(ldg_term_render_t *render, const ldg_term_
 
                 if (cross_x < 0) { cross_x = 0; }
 
-                if (cross_x > cross_hi) { cross_x = cross_hi; }
+                if (cross_x > cross_high) { cross_x = cross_high; }
 
                 render->cross_buff[cunt] = (cross_x * LDG_TERM_RENDER_CROSS_PAIR) + dir;
                 probe = cunt;
@@ -1405,8 +1658,8 @@ static void render_poly_row_span(ldg_term_render_t *render, uint32_t cross_cunt,
 {
     ldg_term_render_color_t color = LDG_STRUCT_ZERO_INIT;
     int64_t winding = 0;
-    int64_t span_lo = 0;
-    int64_t span_hi = 0;
+    int64_t span_low = 0;
+    int64_t span_high = 0;
     int64_t sample_x = 0;
     int64_t pos_y = 0;
     uint32_t idx = 0;
@@ -1423,14 +1676,14 @@ static void render_poly_row_span(ldg_term_render_t *render, uint32_t cross_cunt,
 
         if (inside != LDG_TRUTH_TRUE) { continue; }
 
-        span_lo = render_span_edge_get(render->cross_buff[idx] / LDG_TERM_RENDER_CROSS_PAIR);
-        span_hi = render_span_edge_get(render->cross_buff[idx + LDG_TERM_RENDER_STEP] / LDG_TERM_RENDER_CROSS_PAIR);
+        span_low = render_span_edge_get(render->cross_buff[idx] / LDG_TERM_RENDER_CROSS_PAIR);
+        span_high = render_span_edge_get(render->cross_buff[idx + LDG_TERM_RENDER_STEP] / LDG_TERM_RENDER_CROSS_PAIR);
 
-        if (span_lo < (int64_t)render->clip_x_lo) { span_lo = (int64_t)render->clip_x_lo; }
+        if (span_low < (int64_t)render->clip_x_low) { span_low = (int64_t)render->clip_x_low; }
 
-        if (span_hi > (int64_t)render->clip_x_hi) { span_hi = (int64_t)render->clip_x_hi; }
+        if (span_high > (int64_t)render->clip_x_high) { span_high = (int64_t)render->clip_x_high; }
 
-        for (sample_x = span_lo; sample_x < span_hi; sample_x++)
+        for (sample_x = span_low; sample_x < span_high; sample_x++)
         {
             render_paint_color_get(paint, inv, (sample_x * LDG_TERM_RENDER_FIXED_ONE) + LDG_TERM_RENDER_FIXED_HALF - orig_x, pos_y - orig_y, &color);
             render_sample_st(render, sample_x, sample_y, LDG_TERM_RENDER_DEPTH_NEAR, &color);
@@ -1469,8 +1722,8 @@ uint32_t ldg_term_render_poly_fill(ldg_term_render_t *render, const ldg_term_ren
     int64_t pos_y = 0;
     int64_t y_min = INT64_MAX;
     int64_t y_max = INT64_MIN;
-    int64_t row_lo = 0;
-    int64_t row_hi = 0;
+    int64_t row_low = 0;
+    int64_t row_high = 0;
     int64_t sample_y = 0;
     uint64_t pt_cunt = 0;
     uint64_t idx = 0;
@@ -1513,14 +1766,14 @@ uint32_t ldg_term_render_poly_fill(ldg_term_render_t *render, const ldg_term_ren
         if (pos_y > y_max) { y_max = pos_y; }
     }
 
-    row_lo = render_row_get(y_min);
-    row_hi = render_row_get(y_max) + LDG_TERM_RENDER_STEP;
+    row_low = render_row_get(y_min);
+    row_high = render_row_get(y_max) + LDG_TERM_RENDER_STEP;
 
-    if (row_lo < (int64_t)render->clip_y_lo) { row_lo = (int64_t)render->clip_y_lo; }
+    if (row_low < (int64_t)render->clip_y_low) { row_low = (int64_t)render->clip_y_low; }
 
-    if (row_hi > (int64_t)render->clip_y_hi) { row_hi = (int64_t)render->clip_y_hi; }
+    if (row_high > (int64_t)render->clip_y_high) { row_high = (int64_t)render->clip_y_high; }
 
-    for (sample_y = row_lo; sample_y < row_hi; sample_y++)
+    for (sample_y = row_low; sample_y < row_high; sample_y++)
     {
         ret = render_poly_row_cross(render, pt, contour_len, contour_cunt, map, orig_x, orig_y, (sample_y * LDG_TERM_RENDER_FIXED_ONE) + LDG_TERM_RENDER_FIXED_HALF, &cross_cunt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -1531,14 +1784,14 @@ uint32_t ldg_term_render_poly_fill(ldg_term_render_t *render, const ldg_term_ren
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_term_render_text_draw(ldg_term_render_t *render, uint32_t col, uint32_t row, const char *text, uint64_t len, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
+uint32_t ldg_term_render_txt_draw(ldg_term_render_t *render, uint32_t col, uint32_t row, const char *txt, uint64_t len, const ldg_term_render_color_t *fg, const ldg_term_render_color_t *bg)
 {
     uint64_t idx = 0;
     uint64_t local_col = 0;
     uint64_t canvas_col = 0;
     uint64_t canvas_row = 0;
 
-    if (LDG_UNLIKELY(!render || !text || !fg || !bg)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!render || !txt || !fg || !bg)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (row < render->scroll_row) { return LDG_ERR_AOK; }
 
@@ -1556,7 +1809,7 @@ uint32_t ldg_term_render_text_draw(ldg_term_render_t *render, uint32_t col, uint
 
         if (canvas_col >= (uint64_t)render->clip.col + render->clip.col_cunt) { break; }
 
-        render_text_cell_put(render, (uint32_t)canvas_col, (uint32_t)canvas_row, (uint8_t)text[idx], fg, bg);
+        render_txt_cell_put(render, (uint32_t)canvas_col, (uint32_t)canvas_row, (uint8_t)txt[idx], fg, bg);
     }
 
     return LDG_ERR_AOK;
@@ -1569,10 +1822,10 @@ uint32_t ldg_term_render_frame_draw(ldg_term_render_t *render, const char *title
     const ldg_term_render_color_t *lhs = 0x0;
     const ldg_term_render_color_t *rhs = 0x0;
     uint64_t idx = 0;
-    uint32_t col_lo = 0;
-    uint32_t col_hi = 0;
-    uint32_t row_lo = 0;
-    uint32_t row_hi = 0;
+    uint32_t col_low = 0;
+    uint32_t col_high = 0;
+    uint32_t row_low = 0;
+    uint32_t row_high = 0;
     uint32_t col = 0;
     uint32_t row = 0;
 
@@ -1589,35 +1842,35 @@ uint32_t ldg_term_render_frame_draw(ldg_term_render_t *render, const char *title
     lhs = ((style->accent_edge & LDG_TERM_RENDER_FRAME_EDGE_LHS) != 0) ? &style->accent : &style->border;
     rhs = ((style->accent_edge & LDG_TERM_RENDER_FRAME_EDGE_RHS) != 0) ? &style->accent : &style->border;
 
-    col_lo = render->clip.col;
-    row_lo = render->clip.row;
-    col_hi = col_lo + render->clip.col_cunt - LDG_TERM_RENDER_STEP;
-    row_hi = row_lo + render->clip.row_cunt - LDG_TERM_RENDER_STEP;
+    col_low = render->clip.col;
+    row_low = render->clip.row;
+    col_high = col_low + render->clip.col_cunt - LDG_TERM_RENDER_STEP;
+    row_high = row_low + render->clip.row_cunt - LDG_TERM_RENDER_STEP;
 
-    for (col = col_lo + LDG_TERM_RENDER_STEP; col < col_hi; col++)
+    for (col = col_low + LDG_TERM_RENDER_STEP; col < col_high; col++)
     {
-        render_text_cell_put(render, col, row_lo, LDG_TERM_RENDER_FRAME_HORIZONTAL, top, &style->bg);
-        render_text_cell_put(render, col, row_hi, LDG_TERM_RENDER_FRAME_HORIZONTAL, bottom, &style->bg);
+        render_txt_cell_put(render, col, row_low, LDG_TERM_RENDER_FRAME_HORIZONTAL, top, &style->bg);
+        render_txt_cell_put(render, col, row_high, LDG_TERM_RENDER_FRAME_HORIZONTAL, bottom, &style->bg);
     }
 
-    for (row = row_lo + LDG_TERM_RENDER_STEP; row < row_hi; row++)
+    for (row = row_low + LDG_TERM_RENDER_STEP; row < row_high; row++)
     {
-        render_text_cell_put(render, col_lo, row, LDG_TERM_RENDER_FRAME_VERTICAL, lhs, &style->bg);
-        render_text_cell_put(render, col_hi, row, LDG_TERM_RENDER_FRAME_VERTICAL, rhs, &style->bg);
+        render_txt_cell_put(render, col_low, row, LDG_TERM_RENDER_FRAME_VERTICAL, lhs, &style->bg);
+        render_txt_cell_put(render, col_high, row, LDG_TERM_RENDER_FRAME_VERTICAL, rhs, &style->bg);
     }
 
-    render_text_cell_put(render, col_lo, row_lo, LDG_TERM_RENDER_FRAME_CORNER, (top == &style->accent || lhs == &style->accent) ? &style->accent : &style->border, &style->bg);
-    render_text_cell_put(render, col_hi, row_lo, LDG_TERM_RENDER_FRAME_CORNER, (top == &style->accent || rhs == &style->accent) ? &style->accent : &style->border, &style->bg);
-    render_text_cell_put(render, col_lo, row_hi, LDG_TERM_RENDER_FRAME_CORNER, (bottom == &style->accent || lhs == &style->accent) ? &style->accent : &style->border, &style->bg);
-    render_text_cell_put(render, col_hi, row_hi, LDG_TERM_RENDER_FRAME_CORNER, (bottom == &style->accent || rhs == &style->accent) ? &style->accent : &style->border, &style->bg);
+    render_txt_cell_put(render, col_low, row_low, LDG_TERM_RENDER_FRAME_CORNER, (top == &style->accent || lhs == &style->accent) ? &style->accent : &style->border, &style->bg);
+    render_txt_cell_put(render, col_high, row_low, LDG_TERM_RENDER_FRAME_CORNER, (top == &style->accent || rhs == &style->accent) ? &style->accent : &style->border, &style->bg);
+    render_txt_cell_put(render, col_low, row_high, LDG_TERM_RENDER_FRAME_CORNER, (bottom == &style->accent || lhs == &style->accent) ? &style->accent : &style->border, &style->bg);
+    render_txt_cell_put(render, col_high, row_high, LDG_TERM_RENDER_FRAME_CORNER, (bottom == &style->accent || rhs == &style->accent) ? &style->accent : &style->border, &style->bg);
 
     for (idx = 0; idx < len; idx++)
     {
-        col = col_lo + LDG_TERM_RENDER_STEP + (uint32_t)idx;
+        col = col_low + LDG_TERM_RENDER_STEP + (uint32_t)idx;
 
         if (idx >= (uint64_t)render->clip.col_cunt - LDG_TERM_RENDER_FRAME_EDGE_CUNT) { break; }
 
-        render_text_cell_put(render, col, row_lo, (uint8_t)title[idx], &style->title_fg, &style->title_bg);
+        render_txt_cell_put(render, col, row_low, (uint8_t)title[idx], &style->title_fg, &style->title_bg);
     }
 
     return LDG_ERR_AOK;
@@ -1641,7 +1894,7 @@ static int64_t render_channel_lit_get(int64_t base, uint8_t ambient, uint8_t dif
     return render_clamp_get((base * intensity) / LDG_TERM_RENDER_COLOR_MAX, LDG_TERM_RENDER_COLOR_MIN, LDG_TERM_RENDER_COLOR_MAX);
 }
 
-static void render_vert3_transform(const ldg_term_render_t *render, const ldg_term_render_vert3_t *src, ldg_term_render_clip_vert_t *out)
+static void render_vert3_transform(const ldg_term_render_t *render, const ldg_term_render_mat4_t *transform, const ldg_term_render_vert3_t *src, ldg_term_render_clip_vert_t *out)
 {
     int64_t in[LDG_TERM_RENDER_HOMOGENEOUS_CUNT] = LDG_ARR_ZERO_INIT;
     int64_t cum = 0;
@@ -1659,7 +1912,7 @@ static void render_vert3_transform(const ldg_term_render_t *render, const ldg_te
     {
         cum = 0;
 
-        for (col = 0; col < LDG_TERM_RENDER_HOMOGENEOUS_CUNT; col++) { cum += (int64_t)render->transform.elem[LDG_TERM_RENDER_ELEM(row, col)] * in[col]; }
+        for (col = 0; col < LDG_TERM_RENDER_HOMOGENEOUS_CUNT; col++) { cum += (int64_t)transform->elem[LDG_TERM_RENDER_ELEM(row, col)] * in[col]; }
 
         out->pos[row] = render_clamp_get(cum >> LDG_TERM_RENDER_FIXED_SHIFT, LDG_TERM_RENDER_CLIP_COORD_MIN, LDG_TERM_RENDER_CLIP_COORD_MAX);
     }
@@ -1713,8 +1966,8 @@ static void render_screen_vert_from_clip_set(const ldg_term_render_t *render, co
     ndc_y = render_clamp_get((src->pos[LDG_TERM_RENDER_Y_IDX] << LDG_TERM_RENDER_FIXED_SHIFT) / divisor, LDG_TERM_RENDER_NDC_GUARD_LOW, LDG_TERM_RENDER_NDC_GUARD);
     ndc_z = render_clamp_get((src->pos[LDG_TERM_RENDER_Z_IDX] << LDG_TERM_RENDER_FIXED_SHIFT) / divisor, LDG_TERM_RENDER_NDC_NEAR, LDG_TERM_RENDER_NDC_FAR);
 
-    out->pos[LDG_TERM_RENDER_X_IDX] = ((int64_t)render->clip_x_lo * LDG_TERM_RENDER_SUBPIXEL_ONE) + (((ndc_x + LDG_TERM_RENDER_FIXED_ONE) * ((int64_t)render->clip_x_hi - (int64_t)render->clip_x_lo)) >> LDG_TERM_RENDER_NDC_TO_SUBPIXEL_SHIFT);
-    out->pos[LDG_TERM_RENDER_Y_IDX] = ((int64_t)render->clip_y_lo * LDG_TERM_RENDER_SUBPIXEL_ONE) + (((LDG_TERM_RENDER_FIXED_ONE - ndc_y) * ((int64_t)render->clip_y_hi - (int64_t)render->clip_y_lo)) >> LDG_TERM_RENDER_NDC_TO_SUBPIXEL_SHIFT);
+    out->pos[LDG_TERM_RENDER_X_IDX] = ((int64_t)render->clip_x_low * LDG_TERM_RENDER_SUB_PXL_ONE) + (((ndc_x + LDG_TERM_RENDER_FIXED_ONE) * ((int64_t)render->clip_x_high - (int64_t)render->clip_x_low)) >> LDG_TERM_RENDER_NDC_TO_SUB_PXL_SHIFT);
+    out->pos[LDG_TERM_RENDER_Y_IDX] = ((int64_t)render->clip_y_low * LDG_TERM_RENDER_SUB_PXL_ONE) + (((LDG_TERM_RENDER_FIXED_ONE - ndc_y) * ((int64_t)render->clip_y_high - (int64_t)render->clip_y_low)) >> LDG_TERM_RENDER_NDC_TO_SUB_PXL_SHIFT);
 
     depth = (ndc_z + LDG_TERM_RENDER_FIXED_ONE) << LDG_TERM_RENDER_DEPTH_SCALE_SHIFT;
     depth = render_clamp_get(depth, LDG_TERM_RENDER_DEPTH_NEAR + LDG_TERM_RENDER_STEP, (int64_t)LDG_TERM_RENDER_DEPTH_FAR - LDG_TERM_RENDER_STEP);
@@ -1777,21 +2030,36 @@ static void render_clip_tri_draw(ldg_term_render_t *render, const ldg_term_rende
 
 uint32_t ldg_term_render_tri3_draw(ldg_term_render_t *render, const ldg_term_render_vert3_t *vert_a, const ldg_term_render_vert3_t *vert_b, const ldg_term_render_vert3_t *vert_c)
 {
+    const ldg_term_render_mat4_t *transform = 0x0;
+    uint32_t view = 0;
+
     if (LDG_UNLIKELY(!render || !vert_a || !vert_b || !vert_c)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    render_vert3_transform(render, vert_a, &render->vert_buff[0]);
-    render_vert3_transform(render, vert_b, &render->vert_buff[LDG_TERM_RENDER_STEP]);
-    render_vert3_transform(render, vert_c, &render->vert_buff[LDG_TERM_RENDER_STEP + LDG_TERM_RENDER_STEP]);
+    for (view = 0; view < render->view_cunt; view++)
+    {
+        transform = &render->view[view].transform;
+        render->view_low = view;
+        render->view_high = view + LDG_TERM_RENDER_STEP;
 
-    render_clip_tri_draw(render, &render->vert_buff[0], &render->vert_buff[LDG_TERM_RENDER_STEP], &render->vert_buff[LDG_TERM_RENDER_STEP + LDG_TERM_RENDER_STEP]);
+        render_vert3_transform(render, transform, vert_a, &render->vert_buff[0]);
+        render_vert3_transform(render, transform, vert_b, &render->vert_buff[LDG_TERM_RENDER_STEP]);
+        render_vert3_transform(render, transform, vert_c, &render->vert_buff[LDG_TERM_RENDER_STEP + LDG_TERM_RENDER_STEP]);
+
+        render_clip_tri_draw(render, &render->vert_buff[0], &render->vert_buff[LDG_TERM_RENDER_STEP], &render->vert_buff[LDG_TERM_RENDER_STEP + LDG_TERM_RENDER_STEP]);
+    }
+
+    render->view_low = LDG_TERM_RENDER_VIEW_FIRST;
+    render->view_high = render->view_cunt;
 
     return LDG_ERR_AOK;
 }
 
 uint32_t ldg_term_render_mesh_draw(ldg_term_render_t *render, const ldg_term_render_vert3_t *vert, uint32_t vert_cunt, const uint32_t *idx, uint32_t idx_cunt)
 {
+    const ldg_term_render_mat4_t *transform = 0x0;
     uint32_t pos = 0;
     uint32_t tri = 0;
+    uint32_t view = 0;
 
     if (LDG_UNLIKELY(!render || !vert || !idx)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -1801,9 +2069,19 @@ uint32_t ldg_term_render_mesh_draw(ldg_term_render_t *render, const ldg_term_ren
 
     for (pos = 0; pos < idx_cunt; pos++) { if (LDG_UNLIKELY(idx[pos] >= vert_cunt)) { return LDG_ERR_BOUNDS; } }
 
-    for (pos = 0; pos < vert_cunt; pos++) { render_vert3_transform(render, &vert[pos], &render->vert_buff[pos]); }
+    for (view = 0; view < render->view_cunt; view++)
+    {
+        transform = &render->view[view].transform;
+        render->view_low = view;
+        render->view_high = view + LDG_TERM_RENDER_STEP;
 
-    for (tri = 0; tri < idx_cunt; tri += LDG_TERM_RENDER_TRI_VERT_CUNT) { render_clip_tri_draw(render, &render->vert_buff[idx[tri]], &render->vert_buff[idx[tri + LDG_TERM_RENDER_STEP]], &render->vert_buff[idx[tri + LDG_TERM_RENDER_STEP + LDG_TERM_RENDER_STEP]]); }
+        for (pos = 0; pos < vert_cunt; pos++) { render_vert3_transform(render, transform, &vert[pos], &render->vert_buff[pos]); }
+
+        for (tri = 0; tri < idx_cunt; tri += LDG_TERM_RENDER_TRI_VERT_CUNT) { render_clip_tri_draw(render, &render->vert_buff[idx[tri]], &render->vert_buff[idx[tri + LDG_TERM_RENDER_STEP]], &render->vert_buff[idx[tri + LDG_TERM_RENDER_STEP + LDG_TERM_RENDER_STEP]]); }
+    }
+
+    render->view_low = LDG_TERM_RENDER_VIEW_FIRST;
+    render->view_high = render->view_cunt;
 
     return LDG_ERR_AOK;
 }
@@ -1870,13 +2148,13 @@ static int64_t render_fixed_bg_residual_get(const ldg_term_render_t *render, con
     return residual;
 }
 
-static uint32_t render_popcount_get(uint64_t word)
+static uint32_t render_pop_cunt_get(uint64_t word)
 {
-    word = word - ((word >> LDG_TERM_RENDER_POPCOUNT_SHIFT_1) & LDG_TERM_RENDER_POPCOUNT_M1);
-    word = (word & LDG_TERM_RENDER_POPCOUNT_M2) + ((word >> LDG_TERM_RENDER_POPCOUNT_SHIFT_2) & LDG_TERM_RENDER_POPCOUNT_M2);
-    word = (word + (word >> LDG_TERM_RENDER_POPCOUNT_SHIFT_4)) & LDG_TERM_RENDER_POPCOUNT_M4;
+    word = word - ((word >> LDG_TERM_RENDER_POP_CUNT_SHIFT_1) & LDG_TERM_RENDER_POP_CUNT_M1);
+    word = (word & LDG_TERM_RENDER_POP_CUNT_M2) + ((word >> LDG_TERM_RENDER_POP_CUNT_SHIFT_2) & LDG_TERM_RENDER_POP_CUNT_M2);
+    word = (word + (word >> LDG_TERM_RENDER_POP_CUNT_SHIFT_4)) & LDG_TERM_RENDER_POP_CUNT_M4;
 
-    return (uint32_t)((word * LDG_TERM_RENDER_POPCOUNT_H01) >> LDG_TERM_RENDER_POPCOUNT_SHIFT_OUT);
+    return (uint32_t)((word * LDG_TERM_RENDER_POP_CUNT_H01) >> LDG_TERM_RENDER_POP_CUNT_SHIFT_OUT);
 }
 
 static void render_candidate_eval(const ldg_term_render_t *render, const uint8_t *cell_base, uint32_t glyph, const int64_t *total, const int64_t *square_total, int64_t cell_sample_cunt, int64_t *best_residual, uint32_t *best_glyph, int64_t *best_on_sum)
@@ -1931,7 +2209,7 @@ static void render_candidate_hamming_eval(const ldg_term_render_t *render, const
     for (glyph = 0; glyph < LDG_TERM_RENDER_GLYPH_CUNT; glyph++)
     {
         bits = &render->glyph_bits[glyph * LDG_TERM_RENDER_BIT_WORD_CUNT];
-        dist = render_popcount_get(bits[0] ^ cell_bits[0]) + render_popcount_get(bits[LDG_TERM_RENDER_STEP] ^ cell_bits[LDG_TERM_RENDER_STEP]);
+        dist = render_pop_cunt_get(bits[0] ^ cell_bits[0]) + render_pop_cunt_get(bits[LDG_TERM_RENDER_STEP] ^ cell_bits[LDG_TERM_RENDER_STEP]);
         if ((int64_t)dist <= cell_sample_cunt)
         {
             inverse = (uint32_t)cell_sample_cunt - dist;
@@ -1996,7 +2274,7 @@ static void render_cell_colors_set(const ldg_term_render_t *render, ldg_term_cel
 
     on_cunt = render->glyph_coverage[glyph];
     off_cunt = cell_sample_cunt - on_cunt;
-    out->ch = (uint8_t)(LDG_TERM_RENDER_GLYPH_FIRST + glyph);
+    out->ch = (uint8_t)glyph;
 
     for (channel = 0; channel < LDG_TERM_RENDER_RGB_CUNT; channel++)
     {
@@ -2019,7 +2297,7 @@ static uint8_t render_gain_enough_is(int64_t candidate, int64_t baseline, uint32
     return LDG_TRUTH_FALSE;
 }
 
-static void render_cell_resolve(const ldg_term_render_t *render, uint32_t col, uint32_t row, uint8_t ready, ldg_term_cell_t *out)
+static void render_cell_resolve(const ldg_term_render_t *render, const ldg_term_render_view_t *view, uint32_t col, uint32_t row, uint8_t ready, ldg_term_cell_t *out)
 {
     const uint8_t *cell_base = 0x0;
     const uint8_t *sample = 0x0;
@@ -2056,7 +2334,7 @@ static void render_cell_resolve(const ldg_term_render_t *render, uint32_t col, u
     cell_sample_cunt = (int64_t)render->sample_col_cunt * (int64_t)render->sample_row_cunt;
     if (LDG_UNLIKELY(cell_sample_cunt == 0)) { return; }
 
-    cell_base = render->sample_color + ((((uint64_t)row * render->sample_row_cunt * render->width) + ((uint64_t)col * render->sample_col_cunt)) * LDG_TERM_RENDER_RGB_CUNT);
+    cell_base = view->sample_color + ((((uint64_t)row * render->sample_row_cunt * render->width) + ((uint64_t)col * render->sample_col_cunt)) * LDG_TERM_RENDER_RGB_CUNT);
 
     for (sample_row = 0; sample_row < render->sample_row_cunt; sample_row++)
     {
@@ -2120,9 +2398,9 @@ static void render_cell_resolve(const ldg_term_render_t *render, uint32_t col, u
         for (channel = 0; channel < LDG_TERM_RENDER_RGB_CUNT; channel++) { base_on_sum[channel] = best_on_sum[channel]; }
     }
 
-    if (render->fit_hold > 0 && ready == LDG_TRUTH_TRUE && out->ch >= LDG_TERM_RENDER_GLYPH_FIRST && out->ch < LDG_TERM_RENDER_GLYPH_FIRST + LDG_TERM_RENDER_GLYPH_CUNT)
+    if (render->fit_hold > 0 && ready == LDG_TRUTH_TRUE)
     {
-        prev_glyph = (uint32_t)out->ch - LDG_TERM_RENDER_GLYPH_FIRST;
+        prev_glyph = (uint32_t)out->ch;
 
         if (prev_glyph != chosen_glyph)
         {
@@ -2153,7 +2431,7 @@ static uint8_t render_span_differ_is(const uint8_t *lhs, const uint8_t *rhs, uin
     return (ord != LDG_MEM_ORD_EQ) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
 }
 
-static uint8_t render_band_diff_get(const ldg_term_render_t *render, uint32_t row, uint8_t *row_diff)
+static uint8_t render_band_difference_get(const ldg_term_render_t *render, const ldg_term_render_view_t *view, uint32_t row, uint8_t *row_difference)
 {
     uint64_t row_size = (uint64_t)render->width * LDG_TERM_RENDER_RGB_CUNT;
     uint64_t off = (uint64_t)row * render->sample_row_cunt * row_size;
@@ -2162,9 +2440,9 @@ static uint8_t render_band_diff_get(const ldg_term_render_t *render, uint32_t ro
 
     for (sample_row = 0; sample_row < render->sample_row_cunt; sample_row++)
     {
-        row_diff[sample_row] = render_span_differ_is(render->sample_color + off, render->sample_prev + off, row_size);
+        row_difference[sample_row] = render_span_differ_is(view->sample_color + off, view->sample_prev + off, row_size);
 
-        if (row_diff[sample_row] == LDG_TRUTH_TRUE) { any = LDG_TRUTH_TRUE; }
+        if (row_difference[sample_row] == LDG_TRUTH_TRUE) { any = LDG_TRUTH_TRUE; }
 
         off += row_size;
     }
@@ -2172,7 +2450,7 @@ static uint8_t render_band_diff_get(const ldg_term_render_t *render, uint32_t ro
     return any;
 }
 
-static uint8_t render_cell_changed_is(const ldg_term_render_t *render, uint32_t col, uint32_t row, const uint8_t *row_diff)
+static uint8_t render_cell_changed_is(const ldg_term_render_t *render, const ldg_term_render_view_t *view, uint32_t col, uint32_t row, const uint8_t *row_difference)
 {
     uint64_t span = (uint64_t)render->sample_col_cunt * LDG_TERM_RENDER_RGB_CUNT;
     uint64_t row_size = (uint64_t)render->width * LDG_TERM_RENDER_RGB_CUNT;
@@ -2181,7 +2459,7 @@ static uint8_t render_cell_changed_is(const ldg_term_render_t *render, uint32_t 
 
     for (sample_row = 0; sample_row < render->sample_row_cunt; sample_row++)
     {
-        if (row_diff[sample_row] == LDG_TRUTH_TRUE && render_span_differ_is(render->sample_color + off, render->sample_prev + off, span) == LDG_TRUTH_TRUE) { return LDG_TRUTH_TRUE; }
+        if (row_difference[sample_row] == LDG_TRUTH_TRUE && render_span_differ_is(view->sample_color + off, view->sample_prev + off, span) == LDG_TRUTH_TRUE) { return LDG_TRUTH_TRUE; }
 
         off += row_size;
     }
@@ -2189,7 +2467,7 @@ static uint8_t render_cell_changed_is(const ldg_term_render_t *render, uint32_t 
     return LDG_TRUTH_FALSE;
 }
 
-static uint32_t render_band_commit(ldg_term_render_t *render, uint32_t row, const uint8_t *row_diff)
+static uint32_t render_band_commit(const ldg_term_render_t *render, ldg_term_render_view_t *view, uint32_t row, const uint8_t *row_difference)
 {
     uint64_t row_size = (uint64_t)render->width * LDG_TERM_RENDER_RGB_CUNT;
     uint64_t off = (uint64_t)row * render->sample_row_cunt * row_size;
@@ -2198,9 +2476,9 @@ static uint32_t render_band_commit(ldg_term_render_t *render, uint32_t row, cons
 
     for (sample_row = 0; sample_row < render->sample_row_cunt; sample_row++)
     {
-        if (row_diff[sample_row] == LDG_TRUTH_TRUE)
+        if (row_difference[sample_row] == LDG_TRUTH_TRUE)
         {
-            ret = ldg_mem_cpy(render->sample_prev + off, render->sample_color + off, row_size);
+            ret = ldg_mem_cpy(view->sample_prev + off, view->sample_color + off, row_size);
             if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
         }
 
@@ -2210,9 +2488,9 @@ static uint32_t render_band_commit(ldg_term_render_t *render, uint32_t row, cons
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_term_render_resolve(ldg_term_render_t *render)
+static uint32_t render_view_resolve(const ldg_term_render_t *render, ldg_term_render_view_t *view)
 {
-    uint8_t row_diff[LDG_TERM_RENDER_GLYPH_ROW_CUNT] = LDG_ARR_ZERO_INIT;
+    uint8_t row_difference[LDG_TERM_RENDER_GLYPH_ROW_CUNT] = LDG_ARR_ZERO_INIT;
     uint32_t col = 0;
     uint32_t row = 0;
     uint32_t ret = 0;
@@ -2221,36 +2499,50 @@ uint32_t ldg_term_render_resolve(ldg_term_render_t *render)
     uint8_t band = LDG_TRUTH_FALSE;
     uint8_t changed = LDG_TRUTH_FALSE;
 
-    if (LDG_UNLIKELY(!render)) { return LDG_ERR_FUNC_ARG_NULL; }
-
     for (row = 0; row < render->row_cunt; row++)
     {
-        band = render_band_diff_get(render, row, row_diff);
+        band = render_band_difference_get(render, view, row, row_difference);
 
         for (col = 0; col < render->col_cunt; col++)
         {
             cell_idx = ((uint64_t)row * render->col_cunt) + col;
 
-            if (render->text_mask[cell_idx] == LDG_TRUTH_TRUE)
+            if (view->txt_mask[cell_idx] == LDG_TRUTH_TRUE)
             {
-                render->cell[cell_idx] = render->text_cell[cell_idx];
-                render->text_prev[cell_idx] = LDG_TRUTH_TRUE;
+                view->cell[cell_idx] = view->txt_cell[cell_idx];
+                view->txt_prev[cell_idx] = LDG_TRUTH_TRUE;
                 continue;
             }
 
-            stale = render->text_prev[cell_idx];
-            render->text_prev[cell_idx] = LDG_TRUTH_FALSE;
-            changed = (band == LDG_TRUTH_TRUE) ? render_cell_changed_is(render, col, row, row_diff) : LDG_TRUTH_FALSE;
+            stale = view->txt_prev[cell_idx];
+            view->txt_prev[cell_idx] = LDG_TRUTH_FALSE;
+            changed = (band == LDG_TRUTH_TRUE) ? render_cell_changed_is(render, view, col, row, row_difference) : LDG_TRUTH_FALSE;
 
             if (changed != LDG_TRUTH_TRUE && stale != LDG_TRUTH_TRUE) { continue; }
 
-            render_cell_resolve(render, col, row, render->cell_ready[cell_idx], &render->cell[cell_idx]);
-            render->cell_ready[cell_idx] = LDG_TRUTH_TRUE;
+            render_cell_resolve(render, view, col, row, view->cell_ready[cell_idx], &view->cell[cell_idx]);
+            view->cell_ready[cell_idx] = LDG_TRUTH_TRUE;
         }
 
         if (band != LDG_TRUTH_TRUE) { continue; }
 
-        ret = render_band_commit(render, row, row_diff);
+        ret = render_band_commit(render, view, row, row_difference);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_term_render_resolve(ldg_term_render_t *render)
+{
+    uint32_t view = 0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!render)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    for (view = 0; view < render->view_cunt; view++)
+    {
+        ret = render_view_resolve(render, &render->view[view]);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
@@ -2263,7 +2555,7 @@ uint32_t ldg_term_render_cell_get(const ldg_term_render_t *render, uint32_t col,
 
     if (LDG_UNLIKELY(col >= render->col_cunt || row >= render->row_cunt)) { return LDG_ERR_BOUNDS; }
 
-    *out = render->cell[((uint64_t)row * render->col_cunt) + col];
+    *out = render->view[LDG_TERM_RENDER_VIEW_FIRST].cell[((uint64_t)row * render->col_cunt) + col];
 
     return LDG_ERR_AOK;
 }
@@ -2272,7 +2564,22 @@ uint32_t ldg_term_render_cell_arr_get(const ldg_term_render_t *render, const ldg
 {
     if (LDG_UNLIKELY(!render || !out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
-    *out = render->cell;
+    *out = render->view[LDG_TERM_RENDER_VIEW_FIRST].cell;
+    *out_cunt = (uint64_t)render->col_cunt * (uint64_t)render->row_cunt;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_term_render_view_cell_arr_get(const ldg_term_render_t *render, uint32_t view, const ldg_term_cell_t **out, uint64_t *out_cunt)
+{
+    if (LDG_UNLIKELY(!render || !out || !out_cunt)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    *out = 0x0;
+    *out_cunt = 0;
+
+    if (LDG_UNLIKELY(view >= render->view_cunt)) { return LDG_ERR_BOUNDS; }
+
+    *out = render->view[view].cell;
     *out_cunt = (uint64_t)render->col_cunt * (uint64_t)render->row_cunt;
 
     return LDG_ERR_AOK;
@@ -2308,7 +2615,7 @@ uint32_t ldg_term_render_place(const ldg_term_render_t *render, ldg_term_t *term
 
             if (dst_col >= term->col_cunt) { break; }
 
-            grid[((uint64_t)dst_row * term->col_cunt) + dst_col] = render->cell[((uint64_t)src_row * render->col_cunt) + src_col];
+            grid[((uint64_t)dst_row * term->col_cunt) + dst_col] = render->view[LDG_TERM_RENDER_VIEW_FIRST].cell[((uint64_t)src_row * render->col_cunt) + src_col];
         }
     }
 
@@ -2331,7 +2638,7 @@ uint32_t ldg_term_render_aspect_get(const ldg_term_render_t *render, ldg_term_re
     if (LDG_UNLIKELY(render->clip.row_cunt == 0)) { return LDG_ERR_BOUNDS; }
 
     numerator = (int64_t)render->clip.col_cunt * (int64_t)render->cell_aspect_num;
-    denominator = (int64_t)render->clip.row_cunt * (int64_t)render->cell_aspect_den;
+    denominator = (int64_t)render->clip.row_cunt * (int64_t)render->cell_aspect_denominator;
 
     *out = (ldg_term_render_fixed_t)((numerator << LDG_TERM_RENDER_FIXED_SHIFT) / denominator);
 
@@ -2724,6 +3031,221 @@ uint32_t ldg_term_render_mat4_cam_set(const ldg_term_render_fixed_t *eye, const 
     out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_X_IDX, LDG_TERM_RENDER_W_IDX)] = -render_vec3_dot_get(side, eye);
     out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_Y_IDX, LDG_TERM_RENDER_W_IDX)] = -render_vec3_dot_get(true_up, eye);
     out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_Z_IDX, LDG_TERM_RENDER_W_IDX)] = render_vec3_dot_get(forward, eye);
+
+    return LDG_ERR_AOK;
+}
+
+static uint8_t render_half_angle_valid_is(ldg_term_render_angle_t angle)
+{
+    uint32_t shifted = angle + LDG_TERM_RENDER_ANGLE_QUARTER;
+
+    if (shifted == 0 || shifted >= LDG_TERM_RENDER_ANGLE_HALF) { return LDG_TRUTH_FALSE; }
+
+    return LDG_TRUTH_TRUE;
+}
+
+static uint32_t render_tangent_get(ldg_term_render_angle_t angle, ldg_term_render_fixed_t *out)
+{
+    ldg_term_render_fixed_t sin_val = 0;
+    ldg_term_render_fixed_t cos_val = 0;
+    uint32_t ret = 0;
+
+    ret = ldg_term_render_fixed_sin_get(angle, &sin_val);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_cos_get(angle, &cos_val);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY(cos_val <= 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    return ldg_term_render_fixed_div(sin_val, cos_val, out);
+}
+
+uint32_t ldg_term_render_mat4_frustum_set(ldg_term_render_angle_t lhs, ldg_term_render_angle_t rhs, ldg_term_render_angle_t up, ldg_term_render_angle_t down, ldg_term_render_fixed_t near, ldg_term_render_fixed_t far, ldg_term_render_mat4_t *out)
+{
+    ldg_term_render_fixed_t tangent_lhs = 0;
+    ldg_term_render_fixed_t tangent_rhs = 0;
+    ldg_term_render_fixed_t tangent_up = 0;
+    ldg_term_render_fixed_t tangent_down = 0;
+    ldg_term_render_fixed_t scale_x = 0;
+    ldg_term_render_fixed_t scale_y = 0;
+    ldg_term_render_fixed_t off_x = 0;
+    ldg_term_render_fixed_t off_y = 0;
+    ldg_term_render_fixed_t depth_scale = 0;
+    ldg_term_render_fixed_t depth_offset = 0;
+    ldg_term_render_fixed_t near_far = 0;
+    uint32_t idx = 0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(near <= 0 || far <= near)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(render_half_angle_valid_is(lhs) != LDG_TRUTH_TRUE || render_half_angle_valid_is(rhs) != LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    if (LDG_UNLIKELY(render_half_angle_valid_is(up) != LDG_TRUTH_TRUE || render_half_angle_valid_is(down) != LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    ret = render_tangent_get(lhs, &tangent_lhs);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = render_tangent_get(rhs, &tangent_rhs);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = render_tangent_get(up, &tangent_up);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = render_tangent_get(down, &tangent_down);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (LDG_UNLIKELY(tangent_rhs - tangent_lhs <= LDG_TERM_RENDER_FRUSTUM_SPAN_MIN || tangent_up - tangent_down <= LDG_TERM_RENDER_FRUSTUM_SPAN_MIN)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    ret = ldg_term_render_fixed_div(LDG_TERM_RENDER_NDC_SPAN, tangent_rhs - tangent_lhs, &scale_x);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_div(tangent_rhs + tangent_lhs, tangent_rhs - tangent_lhs, &off_x);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_div(LDG_TERM_RENDER_NDC_SPAN, tangent_up - tangent_down, &scale_y);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_div(tangent_up + tangent_down, tangent_up - tangent_down, &off_y);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_div(far + near, near - far, &depth_scale);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_mul(near, far, &near_far);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = ldg_term_render_fixed_div(near_far * (ldg_term_render_fixed_t)LDG_TERM_RENDER_DEPTH_OFFSET_SCALE, near - far, &depth_offset);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    for (idx = 0; idx < LDG_TERM_RENDER_HOMOGENEOUS_CUNT * LDG_TERM_RENDER_HOMOGENEOUS_CUNT; idx++) { out->elem[idx] = 0; }
+
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_X_IDX, LDG_TERM_RENDER_X_IDX)] = scale_x;
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_X_IDX, LDG_TERM_RENDER_Z_IDX)] = off_x;
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_Y_IDX, LDG_TERM_RENDER_Y_IDX)] = scale_y;
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_Y_IDX, LDG_TERM_RENDER_Z_IDX)] = off_y;
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_Z_IDX, LDG_TERM_RENDER_Z_IDX)] = depth_scale;
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_Z_IDX, LDG_TERM_RENDER_W_IDX)] = depth_offset;
+    out->elem[LDG_TERM_RENDER_ELEM(LDG_TERM_RENDER_W_IDX, LDG_TERM_RENDER_Z_IDX)] = LDG_TERM_RENDER_PERSPECTIVE_W_Z;
+
+    return LDG_ERR_AOK;
+}
+
+static ldg_term_render_fixed_t render_fixed_product_get(int64_t lhs, int64_t rhs)
+{
+    return (ldg_term_render_fixed_t)((lhs * rhs) >> LDG_TERM_RENDER_FIXED_SHIFT);
+}
+
+static uint32_t render_quaternion_rotation_get(const ldg_term_render_fixed_t *quat, ldg_term_render_fixed_t *out)
+{
+    ldg_term_render_fixed_t unit[LDG_TERM_RENDER_QUATERNION_CUNT] = LDG_ARR_ZERO_INIT;
+    ldg_term_render_fixed_t len = 0;
+    int64_t len_square = 0;
+    int64_t xx = 0;
+    int64_t yy = 0;
+    int64_t zz = 0;
+    int64_t xy = 0;
+    int64_t xz = 0;
+    int64_t yz = 0;
+    int64_t xw = 0;
+    int64_t yw = 0;
+    int64_t zw = 0;
+    uint32_t idx = 0;
+    uint32_t ret = 0;
+
+    for (idx = 0; idx < LDG_TERM_RENDER_QUATERNION_CUNT; idx++) { len_square += (int64_t)quat[idx] * (int64_t)quat[idx]; }
+
+    len_square >>= LDG_TERM_RENDER_FIXED_SHIFT;
+
+    if (LDG_UNLIKELY(len_square <= 0 || len_square > INT32_MAX)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    ret = ldg_term_render_fixed_square_root_get((ldg_term_render_fixed_t)len_square, &len);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    for (idx = 0; idx < LDG_TERM_RENDER_QUATERNION_CUNT; idx++)
+    {
+        ret = ldg_term_render_fixed_div(quat[idx], len, &unit[idx]);
+        if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+    }
+
+    xx = render_fixed_product_get(unit[LDG_TERM_RENDER_X_IDX], unit[LDG_TERM_RENDER_X_IDX]);
+    yy = render_fixed_product_get(unit[LDG_TERM_RENDER_Y_IDX], unit[LDG_TERM_RENDER_Y_IDX]);
+    zz = render_fixed_product_get(unit[LDG_TERM_RENDER_Z_IDX], unit[LDG_TERM_RENDER_Z_IDX]);
+    xy = render_fixed_product_get(unit[LDG_TERM_RENDER_X_IDX], unit[LDG_TERM_RENDER_Y_IDX]);
+    xz = render_fixed_product_get(unit[LDG_TERM_RENDER_X_IDX], unit[LDG_TERM_RENDER_Z_IDX]);
+    yz = render_fixed_product_get(unit[LDG_TERM_RENDER_Y_IDX], unit[LDG_TERM_RENDER_Z_IDX]);
+    xw = render_fixed_product_get(unit[LDG_TERM_RENDER_X_IDX], unit[LDG_TERM_RENDER_W_IDX]);
+    yw = render_fixed_product_get(unit[LDG_TERM_RENDER_Y_IDX], unit[LDG_TERM_RENDER_W_IDX]);
+    zw = render_fixed_product_get(unit[LDG_TERM_RENDER_Z_IDX], unit[LDG_TERM_RENDER_W_IDX]);
+
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_X_IDX, LDG_TERM_RENDER_X_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_FIXED_ONE - (LDG_TERM_RENDER_ROTATION_SCALE * (yy + zz)));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_X_IDX, LDG_TERM_RENDER_Y_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_ROTATION_SCALE * (xy - zw));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_X_IDX, LDG_TERM_RENDER_Z_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_ROTATION_SCALE * (xz + yw));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_Y_IDX, LDG_TERM_RENDER_X_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_ROTATION_SCALE * (xy + zw));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_Y_IDX, LDG_TERM_RENDER_Y_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_FIXED_ONE - (LDG_TERM_RENDER_ROTATION_SCALE * (xx + zz)));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_Y_IDX, LDG_TERM_RENDER_Z_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_ROTATION_SCALE * (yz - xw));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_Z_IDX, LDG_TERM_RENDER_X_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_ROTATION_SCALE * (xz - yw));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_Z_IDX, LDG_TERM_RENDER_Y_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_ROTATION_SCALE * (yz + xw));
+    out[LDG_TERM_RENDER_ROTATION_ELEM(LDG_TERM_RENDER_Z_IDX, LDG_TERM_RENDER_Z_IDX)] = (ldg_term_render_fixed_t)(LDG_TERM_RENDER_FIXED_ONE - (LDG_TERM_RENDER_ROTATION_SCALE * (xx + yy)));
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_term_render_mat4_view_set(const ldg_term_render_pose_t *hd, const ldg_term_render_pose_t *eye, ldg_term_render_mat4_t *out)
+{
+    ldg_term_render_fixed_t rotation_hd[LDG_TERM_RENDER_ROTATION_CUNT] = LDG_ARR_ZERO_INIT;
+    ldg_term_render_fixed_t rotation_eye[LDG_TERM_RENDER_ROTATION_CUNT] = LDG_ARR_ZERO_INIT;
+    ldg_term_render_fixed_t rotation[LDG_TERM_RENDER_ROTATION_CUNT] = LDG_ARR_ZERO_INIT;
+    ldg_term_render_fixed_t pos[LDG_TERM_RENDER_AXIS_CUNT] = LDG_ARR_ZERO_INIT;
+    int64_t cum = 0;
+    uint32_t row = 0;
+    uint32_t col = 0;
+    uint32_t inner = 0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!hd || !eye || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    ret = render_quaternion_rotation_get(hd->orient, rotation_hd);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    ret = render_quaternion_rotation_get(eye->orient, rotation_eye);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    for (row = 0; row < LDG_TERM_RENDER_ROTATION_DIM; row++)
+    {
+        for (col = 0; col < LDG_TERM_RENDER_ROTATION_DIM; col++)
+        {
+            cum = 0;
+
+            for (inner = 0; inner < LDG_TERM_RENDER_ROTATION_DIM; inner++) { cum += (int64_t)rotation_hd[LDG_TERM_RENDER_ROTATION_ELEM(row, inner)] * (int64_t)rotation_eye[LDG_TERM_RENDER_ROTATION_ELEM(inner, col)]; }
+
+            rotation[LDG_TERM_RENDER_ROTATION_ELEM(row, col)] = (ldg_term_render_fixed_t)(cum >> LDG_TERM_RENDER_FIXED_SHIFT);
+        }
+
+        cum = 0;
+
+        for (inner = 0; inner < LDG_TERM_RENDER_ROTATION_DIM; inner++) { cum += (int64_t)rotation_hd[LDG_TERM_RENDER_ROTATION_ELEM(row, inner)] * (int64_t)eye->pos[inner]; }
+
+        pos[row] = (ldg_term_render_fixed_t)((int64_t)hd->pos[row] + (cum >> LDG_TERM_RENDER_FIXED_SHIFT));
+    }
+
+    ret = ldg_term_render_mat4_ident_set(out);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    for (row = 0; row < LDG_TERM_RENDER_ROTATION_DIM; row++)
+    {
+        cum = 0;
+
+        for (col = 0; col < LDG_TERM_RENDER_ROTATION_DIM; col++)
+        {
+            out->elem[LDG_TERM_RENDER_ELEM(row, col)] = rotation[LDG_TERM_RENDER_ROTATION_ELEM(col, row)];
+            cum += (int64_t)rotation[LDG_TERM_RENDER_ROTATION_ELEM(col, row)] * (int64_t)pos[col];
+        }
+
+        out->elem[LDG_TERM_RENDER_ELEM(row, LDG_TERM_RENDER_W_IDX)] = (ldg_term_render_fixed_t)(-(cum >> LDG_TERM_RENDER_FIXED_SHIFT));
+    }
 
     return LDG_ERR_AOK;
 }

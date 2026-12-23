@@ -24,7 +24,7 @@
 #define LAYER_TRANSFORMER_PARAM_POS_CUNT 14
 #define LAYER_TRANSFORMER_NODE_PER_STEP 30
 #define LAYER_TRANSFORMER_EXPAND_FACTOR 4
-#define LAYER_TRANSFORMER_TOKEN_ELEM 22
+#define LAYER_TRANSFORMER_TOK_ELEM 22
 #define LAYER_TRANSFORMER_EXPAND_ELEM 3
 #define LAYER_TRANSFORMER_SCORE_ELEM 3
 #define LAYER_TRANSFORMER_NORM_EPS 0.00001
@@ -69,7 +69,7 @@ uint32_t ldg_math_stat_layer_transformer_shape_set(ldg_math_stat_layer_t *layer)
 
     layer->state_len = 0;
     layer->node_per_step = LAYER_TRANSFORMER_NODE_PER_STEP;
-    layer->elem_per_row = (seq * (((uintptr_t)LAYER_TRANSFORMER_TOKEN_ELEM * dim) + ((uintptr_t)LAYER_TRANSFORMER_EXPAND_ELEM * expand))) + ((uintptr_t)LAYER_TRANSFORMER_SCORE_ELEM * hd_cunt * seq * seq);
+    layer->elem_per_row = (seq * (((uintptr_t)LAYER_TRANSFORMER_TOK_ELEM * dim) + ((uintptr_t)LAYER_TRANSFORMER_EXPAND_ELEM * expand))) + ((uintptr_t)LAYER_TRANSFORMER_SCORE_ELEM * hd_cunt * seq * seq);
     layer->work_per_row = 0;
 
     return LDG_ERR_AOK;

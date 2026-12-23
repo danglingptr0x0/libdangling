@@ -20,7 +20,7 @@ static uint32_t krylov_alloc_doubles(uint64_t cunt, double **out)
     return LDG_ERR_AOK;
 }
 
-static uint32_t krylov_alloc_u64(uint64_t cunt, uint64_t **out)
+static uint32_t krylov_alloc_uint64(uint64_t cunt, uint64_t **out)
 {
     void *tmp = 0x0;
     uint32_t ret = 0;
@@ -56,7 +56,7 @@ static void krylov_ctx_destroy_internal(ldg_math_krylov_ctx_t *ctx)
     ldg_mem_dealloc(ctx);
 }
 
-static uint32_t krylov_ic0_copy_lower(ldg_math_krylov_ctx_t *ctx, const ldg_math_sparse_t *mat)
+static uint32_t krylov_ic0_cpy_lower(ldg_math_krylov_ctx_t *ctx, const ldg_math_sparse_t *mat)
 {
     uint64_t row = 0;
     uint64_t nz = 0;
@@ -150,7 +150,7 @@ static uint32_t krylov_ic0_factor(ldg_math_krylov_ctx_t *ctx)
                 radicand = ctx->l_vals[pos] - dot;
                 if (LDG_UNLIKELY(radicand <= 0.0)) { return LDG_ERR_MATH_PIVOT; }
 
-                pivot = __builtin_sqrt(radicand);
+                pivot = ldg_math_sqrt_get(radicand);
                 ctx->l_vals[pos] = pivot;
                 ctx->l_diag[row] = pivot;
                 diag_found = LDG_TRUTH_TRUE;
@@ -282,14 +282,14 @@ LDG_EXPORT uint32_t ldg_math_krylov_ctx_create(uint64_t max_dim, uint64_t max_nn
 
     if (kind == LDG_MATH_KRYLOV_PRECOND_IC0)
     {
-        ret = krylov_alloc_u64(max_dim + 1, &ctx->l_row_ptr);
+        ret = krylov_alloc_uint64(max_dim + 1, &ctx->l_row_ptr);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
             krylov_ctx_destroy_internal(ctx);
             return ret;
         }
 
-        ret = krylov_alloc_u64(max_nnz, &ctx->l_col_idx);
+        ret = krylov_alloc_uint64(max_nnz, &ctx->l_col_idx);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK))
         {
             krylov_ctx_destroy_internal(ctx);
@@ -366,7 +366,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_precond_build(ldg_math_krylov_ctx_t *ctx, co
         return LDG_ERR_AOK;
     }
 
-    ret = krylov_ic0_copy_lower(ctx, mat);
+    ret = krylov_ic0_cpy_lower(ctx, mat);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     ret = krylov_ic0_factor(ctx);
@@ -381,7 +381,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_cg_solve(ldg_math_krylov_ctx_t *ctx, const l
 {
     uint64_t dim = 0;
     uint64_t iter = 0;
-    double denom = 0.0;
+    double denominator = 0.0;
     double rhs_norm = 0.0;
     double resid_norm = 0.0;
     double rel = 0.0;
@@ -411,7 +411,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_cg_solve(ldg_math_krylov_ctx_t *ctx, const l
     ret = ldg_math_vec_norm2_get(rhs, dim, &rhs_norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    denom = (rhs_norm > 0.0) ? rhs_norm : 1.0;
+    denominator = (rhs_norm > 0.0) ? rhs_norm : 1.0;
 
     ret = ldg_math_sparse_mv(mat, sol, ctx->a_dir);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -422,7 +422,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_cg_solve(ldg_math_krylov_ctx_t *ctx, const l
     ret = ldg_math_vec_norm2_get(ctx->resid, dim, &resid_norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    rel = resid_norm / denom;
+    rel = resid_norm / denominator;
     res->rel_resid = rel;
     if (rel <= tol)
     {
@@ -457,7 +457,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_cg_solve(ldg_math_krylov_ctx_t *ctx, const l
         ret = ldg_math_vec_norm2_get(ctx->resid, dim, &resid_norm);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        rel = resid_norm / denom;
+        rel = resid_norm / denominator;
         res->iters = iter;
         res->rel_resid = rel;
         if (rel <= tol)
@@ -489,7 +489,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_pcg_solve(ldg_math_krylov_ctx_t *ctx, const 
 {
     uint64_t dim = 0;
     uint64_t iter = 0;
-    double denom = 0.0;
+    double denominator = 0.0;
     double rhs_norm = 0.0;
     double resid_norm = 0.0;
     double rel = 0.0;
@@ -522,7 +522,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_pcg_solve(ldg_math_krylov_ctx_t *ctx, const 
     ret = ldg_math_vec_norm2_get(rhs, dim, &rhs_norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    denom = (rhs_norm > 0.0) ? rhs_norm : 1.0;
+    denominator = (rhs_norm > 0.0) ? rhs_norm : 1.0;
 
     ret = ldg_math_sparse_mv(mat, sol, ctx->a_dir);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
@@ -533,7 +533,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_pcg_solve(ldg_math_krylov_ctx_t *ctx, const 
     ret = ldg_math_vec_norm2_get(ctx->resid, dim, &resid_norm);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    rel = resid_norm / denom;
+    rel = resid_norm / denominator;
     res->rel_resid = rel;
     if (rel <= tol)
     {
@@ -571,7 +571,7 @@ LDG_EXPORT uint32_t ldg_math_krylov_pcg_solve(ldg_math_krylov_ctx_t *ctx, const 
         ret = ldg_math_vec_norm2_get(ctx->resid, dim, &resid_norm);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        rel = resid_norm / denom;
+        rel = resid_norm / denominator;
         res->iters = iter;
         res->rel_resid = rel;
         if (rel <= tol)

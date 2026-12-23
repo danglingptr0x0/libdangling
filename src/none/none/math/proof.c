@@ -29,7 +29,7 @@ static uint32_t proof_vanish_inverse_fill(uint32_t log_domain, ldg_math_field_el
     ldg_math_field_elem_t zeta = 0;
     ldg_math_field_elem_t shift_pwr = 0;
     ldg_math_field_elem_t curr = LDG_MATH_FIELD_MUL_IDENT;
-    ldg_math_field_elem_t *denom = 0x0;
+    ldg_math_field_elem_t *denominator = 0x0;
     ldg_math_field_elem_t *mid = 0x0;
     ldg_math_field_elem_t *inverted = 0x0;
 
@@ -39,7 +39,7 @@ static uint32_t proof_vanish_inverse_fill(uint32_t log_domain, ldg_math_field_el
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    denom = buff;
+    denominator = buff;
     mid = buff + blowup;
     inverted = mid + blowup;
 
@@ -48,14 +48,14 @@ static uint32_t proof_vanish_inverse_fill(uint32_t log_domain, ldg_math_field_el
 
     for (idx = 0; idx < blowup; idx++)
     {
-        denom[idx] = ldg_math_field_sub(ldg_math_field_mul(shift_pwr, curr), LDG_MATH_FIELD_MUL_IDENT);
+        denominator[idx] = ldg_math_field_sub(ldg_math_field_mul(shift_pwr, curr), LDG_MATH_FIELD_MUL_IDENT);
 
-        if (LDG_UNLIKELY(denom[idx] == LDG_MATH_FIELD_ADD_IDENT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(denominator[idx] == LDG_MATH_FIELD_ADD_IDENT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
         curr = ldg_math_field_mul(curr, zeta);
     }
 
-    ret = ldg_math_field_batch_invert(denom, blowup, mid, inverted);
+    ret = ldg_math_field_batch_invert(denominator, blowup, mid, inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -64,13 +64,13 @@ static uint32_t proof_vanish_inverse_fill(uint32_t log_domain, ldg_math_field_el
     return LDG_ERR_AOK;
 }
 
-static uint32_t proof_ext_denom_invert(uint32_t log_domain, ldg_math_field_elem_t shift, ldg_math_ext_t point, uint64_t cunt, ldg_math_ext_t *buff, ldg_math_ext_t **out_inverted)
+static uint32_t proof_ext_denominator_invert(uint32_t log_domain, ldg_math_field_elem_t shift, ldg_math_ext_t point, uint64_t cunt, ldg_math_ext_t *buff, ldg_math_ext_t **out_inverted)
 {
     uint32_t ret = LDG_ERR_AOK;
     uint64_t idx = 0;
     ldg_math_field_elem_t root = 0;
     ldg_math_field_elem_t curr = 0;
-    ldg_math_ext_t *denom = 0x0;
+    ldg_math_ext_t *denominator = 0x0;
     ldg_math_ext_t *mid = 0x0;
     ldg_math_ext_t *inverted = 0x0;
 
@@ -78,21 +78,21 @@ static uint32_t proof_ext_denom_invert(uint32_t log_domain, ldg_math_field_elem_
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    denom = buff;
+    denominator = buff;
     mid = buff + cunt;
     inverted = mid + cunt;
     curr = ldg_math_field_reduce(shift);
 
     for (idx = 0; idx < cunt; idx++)
     {
-        denom[idx] = ldg_math_ext_sub(ldg_math_ext_base_embed(curr), point);
+        denominator[idx] = ldg_math_ext_sub(ldg_math_ext_base_embed(curr), point);
 
-        if (LDG_UNLIKELY(ldg_math_ext_zero_is(denom[idx]) == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(ldg_math_ext_zero_is(denominator[idx]) == LDG_TRUTH_TRUE)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
         curr = ldg_math_field_mul(curr, root);
     }
 
-    ret = ldg_math_ext_batch_invert(denom, cunt, mid, inverted);
+    ret = ldg_math_ext_batch_invert(denominator, cunt, mid, inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -289,7 +289,7 @@ uint32_t ldg_math_proof_deep_div(ldg_math_field_elem_t *data, uint32_t log_domai
     ldg_math_field_elem_t root = 0;
     ldg_math_field_elem_t canonical = 0;
     ldg_math_field_elem_t curr = 0;
-    ldg_math_field_elem_t *denom = 0x0;
+    ldg_math_field_elem_t *denominator = 0x0;
     ldg_math_field_elem_t *mid = 0x0;
     ldg_math_field_elem_t *inverted = 0x0;
 
@@ -311,7 +311,7 @@ uint32_t ldg_math_proof_deep_div(ldg_math_field_elem_t *data, uint32_t log_domai
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    denom = buff;
+    denominator = buff;
     mid = buff + cunt;
     inverted = mid + cunt;
 
@@ -320,14 +320,14 @@ uint32_t ldg_math_proof_deep_div(ldg_math_field_elem_t *data, uint32_t log_domai
 
     for (idx = 0; idx < cunt; idx++)
     {
-        denom[idx] = ldg_math_field_sub(curr, canonical);
+        denominator[idx] = ldg_math_field_sub(curr, canonical);
 
-        if (LDG_UNLIKELY(denom[idx] == LDG_MATH_FIELD_ADD_IDENT)) { return LDG_ERR_FUNC_ARG_INVALID; }
+        if (LDG_UNLIKELY(denominator[idx] == LDG_MATH_FIELD_ADD_IDENT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
         curr = ldg_math_field_mul(curr, root);
     }
 
-    ret = ldg_math_field_batch_invert(denom, cunt, mid, inverted);
+    ret = ldg_math_field_batch_invert(denominator, cunt, mid, inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -476,7 +476,7 @@ uint32_t ldg_math_proof_ext_deep_div(ldg_math_ext_t *data, uint32_t log_domain, 
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = proof_ext_denom_invert(log_domain, shift, point, cunt, buff, &inverted);
+    ret = proof_ext_denominator_invert(log_domain, shift, point, cunt, buff, &inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
@@ -507,7 +507,7 @@ uint32_t ldg_math_proof_lift_deep_div(const ldg_math_field_elem_t *src, uint32_t
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = proof_ext_denom_invert(log_domain, shift, point, cunt, buff, &inverted);
+    ret = proof_ext_denominator_invert(log_domain, shift, point, cunt, buff, &inverted);
 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 

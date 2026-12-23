@@ -186,13 +186,13 @@ uint32_t ldg_math_phys_conserved_rescale(const ldg_math_phys_conserved_t *val, i
 uint32_t ldg_math_phys_double_to_conserved_convert(double val, int64_t exponent, ldg_math_phys_conserved_t *out)
 {
     ldg_math_phys_conserved_t zero_val = LDG_STRUCT_ZERO_INIT;
-    ldg_uint128_t hi = LDG_STRUCT_ZERO_INIT;
-    ldg_uint128_t lo = LDG_STRUCT_ZERO_INIT;
+    ldg_uint128_t high = LDG_STRUCT_ZERO_INIT;
+    ldg_uint128_t low = LDG_STRUCT_ZERO_INIT;
     double magnitude_val = 0.0;
     double scaled = 0.0;
     double split_scale = 0.0;
-    double hi_val = 0.0;
-    double lo_val = 0.0;
+    double high_val = 0.0;
+    double low_val = 0.0;
     uint32_t ret = 0;
     uint8_t sign = 0;
     if (LDG_UNLIKELY(!out)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -220,24 +220,24 @@ uint32_t ldg_math_phys_double_to_conserved_convert(double val, int64_t exponent,
 
     if (scaled >= split_scale)
     {
-        hi_val = ldg_math_trunc_get(ldg_math_pwr2_scale_get(scaled, LDG_MATH_PHYS_CONSERVED_SPLIT_EXP_NEG));
-        ret = ldg_arith_double_to_uint128_convert(hi_val, &hi);
+        high_val = ldg_math_trunc_get(ldg_math_pwr2_scale_get(scaled, LDG_MATH_PHYS_CONSERVED_SPLIT_EXP_NEG));
+        ret = ldg_arith_double_to_uint128_convert(high_val, &high);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        lo_val = scaled - ldg_math_pwr2_scale_get(hi_val, LDG_MATH_PHYS_CONSERVED_SPLIT_EXP);
-        ret = ldg_arith_double_to_uint128_convert(lo_val, &lo);
+        low_val = scaled - ldg_math_pwr2_scale_get(high_val, LDG_MATH_PHYS_CONSERVED_SPLIT_EXP);
+        ret = ldg_arith_double_to_uint128_convert(low_val, &low);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
     else
     {
-        ret = ldg_arith_double_to_uint128_convert(scaled, &lo);
+        ret = ldg_arith_double_to_uint128_convert(scaled, &low);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
     }
 
-    out->magnitude.limb[0] = lo.limb[0];
-    out->magnitude.limb[1] = lo.limb[1];
-    out->magnitude.limb[2] = hi.limb[0];
-    out->magnitude.limb[3] = hi.limb[1];
+    out->magnitude.limb[0] = low.limb[0];
+    out->magnitude.limb[1] = low.limb[1];
+    out->magnitude.limb[2] = high.limb[0];
+    out->magnitude.limb[3] = high.limb[1];
     if (ldg_math_phys_conserved_zero_is(&out->magnitude) != LDG_TRUTH_TRUE) { out->sign = sign; }
 
     return LDG_ERR_AOK;
@@ -245,10 +245,10 @@ uint32_t ldg_math_phys_double_to_conserved_convert(double val, int64_t exponent,
 
 uint32_t ldg_math_phys_conserved_to_double_convert(const ldg_math_phys_conserved_t *val, int64_t exponent, double *out)
 {
-    ldg_uint128_t hi = LDG_STRUCT_ZERO_INIT;
-    ldg_uint128_t lo = LDG_STRUCT_ZERO_INIT;
-    double hi_val = 0.0;
-    double lo_val = 0.0;
+    ldg_uint128_t high = LDG_STRUCT_ZERO_INIT;
+    ldg_uint128_t low = LDG_STRUCT_ZERO_INIT;
+    double high_val = 0.0;
+    double low_val = 0.0;
     double combined = 0.0;
     double split_scale = 0.0;
     uint32_t ret = 0;
@@ -265,17 +265,17 @@ uint32_t ldg_math_phys_conserved_to_double_convert(const ldg_math_phys_conserved
 
     if (LDG_UNLIKELY(exponent < (0 - LDG_MATH_PHYS_CONSERVED_EXPONENT_MAX))) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    lo.limb[0] = val->magnitude.limb[0];
-    lo.limb[1] = val->magnitude.limb[1];
-    hi.limb[0] = val->magnitude.limb[2];
-    hi.limb[1] = val->magnitude.limb[3];
-    ret = ldg_arith_uint128_to_double_convert(&hi, &hi_val);
+    low.limb[0] = val->magnitude.limb[0];
+    low.limb[1] = val->magnitude.limb[1];
+    high.limb[0] = val->magnitude.limb[2];
+    high.limb[1] = val->magnitude.limb[3];
+    ret = ldg_arith_uint128_to_double_convert(&high, &high_val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    ret = ldg_arith_uint128_to_double_convert(&lo, &lo_val);
+    ret = ldg_arith_uint128_to_double_convert(&low, &low_val);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    combined = hi_val * split_scale + lo_val;
+    combined = high_val * split_scale + low_val;
     combined = ldg_math_pwr2_scale_get(combined, (int32_t)exponent);
     if (LDG_UNLIKELY(ldg_math_inf_is(combined))) { return LDG_ERR_OVERFLOW; }
 

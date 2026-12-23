@@ -205,7 +205,7 @@ static void pca_comp_fill(ldg_math_stat_pca_t *pca, uint32_t comp)
     const ldg_math_complex_t *vec = pca->vec + pca->order[comp];
     double *basis = pca->basis + ((uintptr_t)comp * (uintptr_t)pca->conf.dim);
     double peak = PCA_NONE;
-    double peak_abs = PCA_NONE;
+    double peak_absolute = PCA_NONE;
     uint32_t dim = pca->conf.dim;
     uint32_t idx = 0;
 
@@ -213,10 +213,10 @@ static void pca_comp_fill(ldg_math_stat_pca_t *pca, uint32_t comp)
     {
         basis[idx] = vec->re;
 
-        if (ldg_math_abs_get(basis[idx]) > peak_abs)
+        if (ldg_math_absolute_get(basis[idx]) > peak_absolute)
         {
             peak = basis[idx];
-            peak_abs = ldg_math_abs_get(basis[idx]);
+            peak_absolute = ldg_math_absolute_get(basis[idx]);
         }
 
         vec += dim;

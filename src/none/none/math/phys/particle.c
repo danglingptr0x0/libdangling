@@ -77,7 +77,7 @@ uint32_t ldg_math_phys_particle_plane_contact_get(const double *pos, const doubl
     double unit[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double norm_len = 0.0;
     double depth = 0.0;
-    double vel_normal = 0.0;
+    double velocity_normal = 0.0;
     double impulse_mag = 0.0;
     uint32_t axis = 0;
     if (LDG_UNLIKELY(!pos)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -105,10 +105,10 @@ uint32_t ldg_math_phys_particle_plane_contact_get(const double *pos, const doubl
     if (depth <= 0.0) { return LDG_ERR_AOK; }
 
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { out_shift[axis] = unit[axis] * depth; }
-    vel_normal = ldg_math_phys_particle_dot_get(velocity, unit);
-    if (vel_normal >= 0.0) { return LDG_ERR_AOK; }
+    velocity_normal = ldg_math_phys_particle_dot_get(velocity, unit);
+    if (velocity_normal >= 0.0) { return LDG_ERR_AOK; }
 
-    impulse_mag = (0.0 - (1.0 + desc->restitution)) * mass * vel_normal;
+    impulse_mag = (0.0 - (1.0 + desc->restitution)) * mass * velocity_normal;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { out_impulse[axis] = unit[axis] * impulse_mag; }
     return LDG_ERR_AOK;
 }
@@ -119,7 +119,7 @@ uint32_t ldg_math_phys_particle_sphere_contact_get(const double *pos, const doub
     double unit[LDG_MATH_PHYS_DIM] = LDG_ARR_ZERO_INIT;
     double dist = 0.0;
     double depth = 0.0;
-    double vel_normal = 0.0;
+    double velocity_normal = 0.0;
     double impulse_mag = 0.0;
     uint32_t axis = 0;
     if (LDG_UNLIKELY(!pos)) { return LDG_ERR_FUNC_ARG_NULL; }
@@ -150,10 +150,10 @@ uint32_t ldg_math_phys_particle_sphere_contact_get(const double *pos, const doub
 
     depth = desc->radius - dist;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { out_shift[axis] = unit[axis] * depth; }
-    vel_normal = ldg_math_phys_particle_dot_get(velocity, unit);
-    if (vel_normal >= 0.0) { return LDG_ERR_AOK; }
+    velocity_normal = ldg_math_phys_particle_dot_get(velocity, unit);
+    if (velocity_normal >= 0.0) { return LDG_ERR_AOK; }
 
-    impulse_mag = (0.0 - (1.0 + desc->restitution)) * mass * vel_normal;
+    impulse_mag = (0.0 - (1.0 + desc->restitution)) * mass * velocity_normal;
     for (axis = 0; axis < LDG_MATH_PHYS_DIM; axis++) { out_impulse[axis] = unit[axis] * impulse_mag; }
     return LDG_ERR_AOK;
 }

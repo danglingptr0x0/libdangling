@@ -239,7 +239,7 @@ uint32_t ldg_math_phys_sig_sample_get(ldg_math_phys_sig_t *sig, uint64_t tick, d
     double ramp_tick = 0.0;
     double ramp = 1.0;
     double tau = 0.0;
-    double pulse_arg = 0.0;
+    double pulse_argument = 0.0;
     double acc = 0.0;
     double tone_ramp = 0.0;
     double tone_ramp_tick = 0.0;
@@ -291,16 +291,16 @@ uint32_t ldg_math_phys_sig_sample_get(ldg_math_phys_sig_t *sig, uint64_t tick, d
     if (sig->kind == LDG_MATH_PHYS_SIG_GAUSS_DERIVATIVE)
     {
         tau = 1.0 / (LDG_MATH_TAU * sig->freq);
-        pulse_arg = (time_val - LDG_MATH_PHYS_SIG_DERIVATIVE_CENTER_TAU_CUNT * tau) / tau;
-        *out = sig->amplitude * (0.0 - pulse_arg) * ldg_math_exp_get(0.5 - 0.5 * pulse_arg * pulse_arg);
+        pulse_argument = (time_val - LDG_MATH_PHYS_SIG_DERIVATIVE_CENTER_TAU_CUNT * tau) / tau;
+        *out = sig->amplitude * (0.0 - pulse_argument) * ldg_math_exp_get(0.5 - 0.5 * pulse_argument * pulse_argument);
         return LDG_ERR_AOK;
     }
 
     if (sig->kind == LDG_MATH_PHYS_SIG_RICKER)
     {
         tau = ldg_math_sqrt_get(2.0) / (LDG_MATH_TAU * sig->freq);
-        pulse_arg = (time_val - LDG_MATH_PHYS_SIG_DERIVATIVE_CENTER_TAU_CUNT * tau) / tau;
-        *out = sig->amplitude * (1.0 - pulse_arg * pulse_arg) * ldg_math_exp_get((0.0 - 0.5) * pulse_arg * pulse_arg);
+        pulse_argument = (time_val - LDG_MATH_PHYS_SIG_DERIVATIVE_CENTER_TAU_CUNT * tau) / tau;
+        *out = sig->amplitude * (1.0 - pulse_argument * pulse_argument) * ldg_math_exp_get((0.0 - 0.5) * pulse_argument * pulse_argument);
         return LDG_ERR_AOK;
     }
 

@@ -36,7 +36,7 @@ uint32_t ldg_shell_hist_get(const ldg_shell_t *shell, uint32_t idx, const char *
     return LDG_ERR_AOK;
 }
 
-uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *text)
+uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *txt)
 {
     const char *newest = 0x0;
     uint64_t len = 0;
@@ -44,11 +44,11 @@ uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *text)
     uint32_t order = 0;
     uint32_t ret = 0;
 
-    if (LDG_UNLIKELY(!shell || !text)) { return LDG_ERR_FUNC_ARG_NULL; }
+    if (LDG_UNLIKELY(!shell || !txt)) { return LDG_ERR_FUNC_ARG_NULL; }
 
     if (LDG_UNLIKELY(shell->hist_max == 0)) { return LDG_ERR_NOT_INIT; }
 
-    ret = ldg_str_len_get(text, shell->conf.ln_cap, &len);
+    ret = ldg_str_len_get(txt, shell->conf.ln_cap, &len);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     if (LDG_UNLIKELY(len >= shell->conf.ln_cap)) { return LDG_ERR_OVERFLOW; }
@@ -60,7 +60,7 @@ uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *text)
         slot = (shell->hist_hd + shell->hist_cunt - SHELL_HIST_NEWEST_OFF) % shell->hist_max;
         newest = shell->hist + (uint64_t)slot * shell->conf.ln_cap;
 
-        ret = ldg_str_cmp(newest, text, shell->conf.ln_cap, &order);
+        ret = ldg_str_cmp(newest, txt, shell->conf.ln_cap, &order);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         if (order == LDG_ARITH_ORD_EQ) { return LDG_ERR_AOK; }
@@ -77,7 +77,7 @@ uint32_t ldg_shell_hist_push(ldg_shell_t *shell, const char *text)
         shell->hist_hd = (shell->hist_hd + SHELL_HIST_RING_STEP) % shell->hist_max;
     }
 
-    return ldg_mem_cpy(shell->hist + (uint64_t)slot * shell->conf.ln_cap, text, len + LDG_STR_TERM_SIZE);
+    return ldg_mem_cpy(shell->hist + (uint64_t)slot * shell->conf.ln_cap, txt, len + LDG_STR_TERM_SIZE);
 }
 
 uint32_t ldg_shell_hist_io_set(ldg_shell_t *shell, const ldg_shell_hist_io_t *io)
@@ -152,10 +152,10 @@ uint32_t ldg_shell_hist_ld(ldg_shell_t *shell)
 
 uint32_t ldg_shell_hist_st(ldg_shell_t *shell)
 {
-    const char *text = 0x0;
+    const char *txt = 0x0;
     const char *name = 0x0;
     uint64_t len = 0;
-    uint64_t text_len = 0;
+    uint64_t txt_len = 0;
     uint64_t name_len = 0;
     uint32_t remaining = 0;
     uint32_t ret = 0;
@@ -167,16 +167,16 @@ uint32_t ldg_shell_hist_st(ldg_shell_t *shell)
     for (remaining = shell->conf.alias_max; remaining > 0; remaining--)
     {
         name = shell->alias_name + (uint64_t)(remaining - SHELL_HIST_NEWEST_OFF) * LDG_SHELL_NAME_CAP;
-        text = shell->alias_text + (uint64_t)(remaining - SHELL_HIST_NEWEST_OFF) * shell->conf.ln_cap;
+        txt = shell->alias_txt + (uint64_t)(remaining - SHELL_HIST_NEWEST_OFF) * shell->conf.ln_cap;
 
         if (name[0] == LDG_STR_TERM) { continue; }
 
         ret = ldg_str_len_get(name, LDG_SHELL_NAME_CAP, &name_len);
-        if (ret == LDG_ERR_AOK) { ret = ldg_str_len_get(text, shell->conf.ln_cap, &text_len); }
+        if (ret == LDG_ERR_AOK) { ret = ldg_str_len_get(txt, shell->conf.ln_cap, &txt_len); }
 
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        if (LDG_UNLIKELY(len + name_len + text_len + LDG_SHELL_HIST_ROW_EXTRA > shell->hist_blob_cap)) { return LDG_ERR_OVERFLOW; }
+        if (LDG_UNLIKELY(len + name_len + txt_len + LDG_SHELL_HIST_ROW_EXTRA > shell->hist_blob_cap)) { return LDG_ERR_OVERFLOW; }
 
         shell->hist_blob[len] = LDG_SHELL_HIST_KIND_ALIAS;
         len++;
@@ -190,33 +190,33 @@ uint32_t ldg_shell_hist_st(ldg_shell_t *shell)
         shell->hist_blob[len] = LDG_SHELL_HIST_ALIAS_SEP;
         len++;
 
-        ret = ldg_mem_cpy(shell->hist_blob + len, text, text_len);
+        ret = ldg_mem_cpy(shell->hist_blob + len, txt, txt_len);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        len += text_len;
+        len += txt_len;
         shell->hist_blob[len] = LDG_ASCII_LF;
         len++;
     }
 
     for (remaining = shell->hist_cunt; remaining > 0; remaining--)
     {
-        ret = ldg_shell_hist_get(shell, remaining - SHELL_HIST_NEWEST_OFF, &text);
+        ret = ldg_shell_hist_get(shell, remaining - SHELL_HIST_NEWEST_OFF, &txt);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        ret = ldg_str_len_get(text, shell->conf.ln_cap, &text_len);
+        ret = ldg_str_len_get(txt, shell->conf.ln_cap, &txt_len);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        if (LDG_UNLIKELY(len + text_len + LDG_SHELL_HIST_ROW_EXTRA > shell->hist_blob_cap)) { return LDG_ERR_OVERFLOW; }
+        if (LDG_UNLIKELY(len + txt_len + LDG_SHELL_HIST_ROW_EXTRA > shell->hist_blob_cap)) { return LDG_ERR_OVERFLOW; }
 
         shell->hist_blob[len] = LDG_SHELL_HIST_KIND_CMD;
         len++;
         shell->hist_blob[len] = LDG_SHELL_HIST_KIND_SEP;
         len++;
 
-        ret = ldg_mem_cpy(shell->hist_blob + len, text, text_len);
+        ret = ldg_mem_cpy(shell->hist_blob + len, txt, txt_len);
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-        len += text_len;
+        len += txt_len;
         shell->hist_blob[len] = LDG_ASCII_LF;
         len++;
     }

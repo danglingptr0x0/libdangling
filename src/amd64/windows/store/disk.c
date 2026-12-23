@@ -189,19 +189,19 @@ uint32_t ldg_store_disk_dir_each(const char *dir, void *buff, uint32_t cap, uint
     return ret;
 }
 
-uint32_t ldg_store_disk_block_ck(const char *dir, uint32_t stride, char *scratch)
+uint32_t ldg_store_disk_blk_ck(const char *dir, uint32_t stride, char *buff)
 {
-    DWORD sectors = 0;
-    DWORD sector_size = 0;
+    DWORD secs = 0;
+    DWORD sec_size = 0;
     DWORD avail = 0;
     DWORD total = 0;
     uint64_t unit = 0;
 
-    if (LDG_UNLIKELY(!GetVolumePathNameA(dir, scratch, LDG_IO_PATH_MAX))) { return disk_err_get(GetLastError(), LDG_ERR_IO_OPEN); }
+    if (LDG_UNLIKELY(!GetVolumePathNameA(dir, buff, LDG_IO_PATH_MAX))) { return disk_err_get(GetLastError(), LDG_ERR_IO_OPEN); }
 
-    if (LDG_UNLIKELY(!GetDiskFreeSpaceA(scratch, &sectors, &sector_size, &avail, &total))) { return disk_err_get(GetLastError(), LDG_ERR_IO_OPEN); }
+    if (LDG_UNLIKELY(!GetDiskFreeSpaceA(buff, &secs, &sec_size, &avail, &total))) { return disk_err_get(GetLastError(), LDG_ERR_IO_OPEN); }
 
-    unit = (uint64_t)sectors * sector_size;
+    unit = (uint64_t)secs * sec_size;
     if (LDG_UNLIKELY(!unit || stride % unit)) { return LDG_ERR_UNSUPPORTED; }
 
     return LDG_ERR_AOK;

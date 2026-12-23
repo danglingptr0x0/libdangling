@@ -64,7 +64,7 @@ typedef struct ldg_math_crypto_x509_cert
 LDG_EXPORT uint32_t ldg_math_crypto_x509_cert_parse(const uint8_t *der, uint32_t len, ldg_math_crypto_x509_cert_t *out);
 LDG_EXPORT uint8_t ldg_math_crypto_x509_cert_signed_is(const ldg_math_crypto_x509_cert_t *cert, const ldg_math_crypto_x509_cert_t *issuer, uint32_t *buff, uint32_t buff_cunt);
 LDG_EXPORT uint8_t ldg_math_crypto_x509_cert_name_has(const ldg_math_crypto_x509_cert_t *cert, const char *host, uint32_t host_len);
-LDG_EXPORT uint8_t ldg_math_crypto_x509_cert_current_is(const ldg_math_crypto_x509_cert_t *cert, uint64_t now);
+LDG_EXPORT uint8_t ldg_math_crypto_x509_cert_curr_is(const ldg_math_crypto_x509_cert_t *cert, uint64_t now);
 LDG_EXPORT uint8_t ldg_math_crypto_x509_chain_valid_is(const ldg_math_crypto_x509_cert_t *chain, uint32_t chain_cunt, const ldg_math_crypto_x509_cert_t *anchor, uint32_t anchor_cunt, const char *host, uint32_t host_len, uint64_t now, uint32_t *buff, uint32_t buff_cunt);
 
 #endif

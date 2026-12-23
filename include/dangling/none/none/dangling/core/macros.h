@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-#define LDG_LIKELY(x) __builtin_expect(!!(x), 1)
-#define LDG_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#define LDG_LIKELY(cond) __builtin_expect(!!(cond), 1)
+#define LDG_UNLIKELY(cond) __builtin_expect(!!(cond), 0)
 
 #define LDG_KIB 1024ULL
 #define LDG_MIB (LDG_KIB * LDG_KIB)
@@ -46,7 +46,6 @@
 #define LDG_AMD64_CACHE_LN_WIDTH 64
 #define LDG_DANGCSA_CACHE_LN_WIDTH 64
 #define LDG_ALIGNED __attribute__((aligned(LDG_AMD64_CACHE_LN_WIDTH)))
-#define LDG_PACKED __attribute__((packed))
 #define LDG_ALIGNED_UP(val) (((uint64_t)(val) + (LDG_AMD64_CACHE_LN_WIDTH - 1)) & ~(uint64_t)(LDG_AMD64_CACHE_LN_WIDTH - 1))
 #define LDG_ALIGNED_DOWN(val) ((uint64_t)(val) & ~(uint64_t)(LDG_AMD64_CACHE_LN_WIDTH - 1))
 

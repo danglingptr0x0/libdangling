@@ -44,7 +44,7 @@ layout(std430, binding = 5) readonly buffer ball_blk
     double ball_x;
     double ball_y;
     double ball_z;
-    double ball_vel;
+    double ball_velocity;
 };
 
 void main()

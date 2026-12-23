@@ -12,7 +12,7 @@
 #include <dangling/math/math.h>
 #include <dangling/core/macros.h>
 
-uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, double lo, double hi, double tol, uint32_t iter_max, double *out)
+uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, double low, double high, double tol, uint32_t iter_max, double *out)
 {
     double prev = 0.0;
     double curr = 0.0;
@@ -25,7 +25,7 @@ uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, do
     double mid = 0.0;
     double tol_act = 0.0;
     double num = 0.0;
-    double den = 0.0;
+    double denominator = 0.0;
     double ratio = 0.0;
     double scale = 0.0;
     double bound_interp = 0.0;
@@ -41,20 +41,20 @@ uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, do
 
     if (LDG_UNLIKELY(tol < LDG_MATH_ROOT_TOL_MIN)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    if (LDG_UNLIKELY(lo >= hi)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(low >= high)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
-    prev = lo;
-    curr = hi;
+    prev = low;
+    curr = high;
     func_prev = func(prev, ctx);
     func_curr = func(curr, ctx);
 
-    if (func_prev == LDG_MATH_ROOT_ORIG)
+    if (func_prev <= LDG_MATH_ROOT_ORIG && func_prev >= LDG_MATH_ROOT_ORIG)
     {
         *out = prev;
         return LDG_ERR_AOK;
     }
 
-    if (func_curr == LDG_MATH_ROOT_ORIG)
+    if (func_curr <= LDG_MATH_ROOT_ORIG && func_curr >= LDG_MATH_ROOT_ORIG)
     {
         *out = curr;
         return LDG_ERR_AOK;
@@ -79,7 +79,7 @@ uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, do
             step_prev = step;
         }
 
-        if (ldg_math_abs_get(func_contra) < ldg_math_abs_get(func_curr))
+        if (ldg_math_absolute_get(func_contra) < ldg_math_absolute_get(func_curr))
         {
             prev = curr;
             curr = contra;
@@ -90,43 +90,43 @@ uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, do
             contra_from_prev = LDG_TRUTH_TRUE;
         }
 
-        tol_act = (LDG_MATH_ROOT_EPS_SCALE * DBL_EPSILON * ldg_math_abs_get(curr)) + (LDG_MATH_ROOT_BISECT_RATIO * tol);
+        tol_act = (LDG_MATH_ROOT_EPS_SCALE * DBL_EPSILON * ldg_math_absolute_get(curr)) + (LDG_MATH_ROOT_BISECT_RATIO * tol);
         mid = LDG_MATH_ROOT_BISECT_RATIO * (contra - curr);
 
-        if (ldg_math_abs_get(mid) <= tol_act || func_curr == LDG_MATH_ROOT_ORIG)
+        if (ldg_math_absolute_get(mid) <= tol_act || (func_curr <= LDG_MATH_ROOT_ORIG && func_curr >= LDG_MATH_ROOT_ORIG))
         {
             *out = curr;
             return LDG_ERR_AOK;
         }
 
-        if (ldg_math_abs_get(step_prev) >= tol_act && ldg_math_abs_get(func_prev) > ldg_math_abs_get(func_curr))
+        if (ldg_math_absolute_get(step_prev) >= tol_act && ldg_math_absolute_get(func_prev) > ldg_math_absolute_get(func_curr))
         {
             scale = func_curr / func_prev;
 
             if (contra_from_prev == LDG_TRUTH_TRUE)
             {
                 num = LDG_MATH_ROOT_BRACKET_SPAN * mid * scale;
-                den = LDG_MATH_ROOT_RATIO_IDENT - scale;
+                denominator = LDG_MATH_ROOT_RATIO_IDENT - scale;
             }
             else
             {
-                den = func_prev / func_contra;
+                denominator = func_prev / func_contra;
                 ratio = func_curr / func_contra;
-                num = scale * ((LDG_MATH_ROOT_BRACKET_SPAN * mid * den * (den - ratio)) - ((curr - prev) * (ratio - LDG_MATH_ROOT_RATIO_IDENT)));
-                den = (den - LDG_MATH_ROOT_RATIO_IDENT) * (ratio - LDG_MATH_ROOT_RATIO_IDENT) * (scale - LDG_MATH_ROOT_RATIO_IDENT);
+                num = scale * ((LDG_MATH_ROOT_BRACKET_SPAN * mid * denominator * (denominator - ratio)) - ((curr - prev) * (ratio - LDG_MATH_ROOT_RATIO_IDENT)));
+                denominator = (denominator - LDG_MATH_ROOT_RATIO_IDENT) * (ratio - LDG_MATH_ROOT_RATIO_IDENT) * (scale - LDG_MATH_ROOT_RATIO_IDENT);
             }
 
-            if (num > LDG_MATH_ROOT_ORIG) { den = -den; }
+            if (num > LDG_MATH_ROOT_ORIG) { denominator = -denominator; }
 
-            num = ldg_math_abs_get(num);
+            num = ldg_math_absolute_get(num);
 
-            bound_interp = (LDG_MATH_ROOT_INTERP_BOUND * mid * den) - ldg_math_abs_get(tol_act * den);
-            bound_step = ldg_math_abs_get(step_prev * den);
+            bound_interp = (LDG_MATH_ROOT_INTERP_BOUND * mid * denominator) - ldg_math_absolute_get(tol_act * denominator);
+            bound_step = ldg_math_absolute_get(step_prev * denominator);
 
             if ((LDG_MATH_ROOT_BRACKET_SPAN * num) < ((bound_interp < bound_step) ? bound_interp : bound_step))
             {
                 step_prev = step;
-                step = num / den;
+                step = num / denominator;
             }
             else
             {
@@ -144,9 +144,9 @@ uint32_t ldg_math_root_brent_compute(ldg_math_root_func_cb_t func, void *ctx, do
         func_prev = func_curr;
         contra_from_prev = LDG_TRUTH_FALSE;
 
-        if (ldg_math_abs_get(step) > tol_act) { curr += step; }
-        else if (mid >= LDG_MATH_ROOT_ORIG) { curr += ldg_math_abs_get(tol_act); }
-        else { curr -= ldg_math_abs_get(tol_act); }
+        if (ldg_math_absolute_get(step) > tol_act) { curr += step; }
+        else if (mid >= LDG_MATH_ROOT_ORIG) { curr += ldg_math_absolute_get(tol_act); }
+        else { curr -= ldg_math_absolute_get(tol_act); }
 
         func_curr = func(curr, ctx);
     }
