@@ -2378,3 +2378,44 @@ DANGLING_12.0 {
         ldg_runtime_java_init;
         ldg_runtime_java_shutdown;
 } DANGLING_11.0;
+
+DANGLING_13.0 {
+    global:
+        /* thread/ref */
+        ldg_thread_ref_name_get;
+        /* io/path */
+        ldg_io_link_hard_create;
+        /* hash/fnv */
+        ldg_hash_fnv_init;
+        ldg_hash_fnv_update;
+        ldg_hash_fnv_digest_get;
+        /* conf */
+        ldg_conf_parse;
+        ldg_conf_entry_find;
+        ldg_conf_val_cpy;
+        ldg_conf_entry_wr;
+        /* compress/inflate */
+        ldg_compress_inflate_ctx_create;
+        ldg_compress_inflate_ctx_uncreate;
+        ldg_compress_inflate_ctx_pool_size_get;
+        ldg_compress_inflate_ctx_rst;
+        ldg_compress_inflate_feed;
+        /* store/datapack */
+        ldg_store_datapack_fmt;
+        ldg_store_datapack_hdr_get;
+        ldg_store_datapack_pool_size_get;
+        ldg_store_datapack_create;
+        ldg_store_datapack_uncreate;
+        ldg_store_datapack_entry_add;
+        ldg_store_datapack_entry_remove;
+        ldg_store_datapack_entry_info_get;
+        ldg_store_datapack_slot_get;
+        ldg_store_datapack_entry_rd;
+        ldg_store_datapack_entry_wr;
+        ldg_store_datapack_entry_verify;
+        ldg_store_datapack_rst;
+        ldg_store_datapack_sync;
+        ldg_store_datapack_used_get;
+        ldg_store_datapack_remaining_get;
+        ldg_store_datapack_cap_get;
+} DANGLING_12.0;

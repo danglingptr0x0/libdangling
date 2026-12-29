@@ -7,7 +7,7 @@
 #include <dangling/core/bits.h>
 #include <dangling/core/macros.h>
 
-#define LDG_MEM_SLAB_MAGIC 0x424C5321
+#define LDG_MEM_SLAB_IDENT 0x424C5321
 #define LDG_MEM_SLAB_CLASS_CUNT 8
 #define LDG_MEM_SLAB_ALIGN 16
 #define LDG_MEM_SLAB_ALIGN_BIAS (LDG_MEM_SLAB_ALIGN - 1)
@@ -25,7 +25,7 @@ typedef struct ldg_mem_slab_obj_hdr
 
 typedef struct ldg_mem_slab_hdr
 {
-    uint32_t magic;
+    uint32_t ident;
     uint32_t class_idx;
     struct ldg_mem_slab_hdr *next;
     uint8_t *free_list;
@@ -148,7 +148,7 @@ static uint32_t slab_carve(uint32_t class_idx, ldg_mem_slab_hdr_t **out)
 
     if (prev) { *(uint8_t **)(void *)prev = 0x0; }
 
-    slab->magic = LDG_MEM_SLAB_MAGIC;
+    slab->ident = LDG_MEM_SLAB_IDENT;
     slab->class_idx = class_idx;
     slab->next = 0x0;
     slab->free_list = area;
@@ -205,7 +205,7 @@ uint8_t ldg_mem_slab_owned_is(const void *ptr)
 
     slab = slab_hdr_of(ptr);
 
-    if (slab->magic != LDG_MEM_SLAB_MAGIC) { return LDG_TRUTH_FALSE; }
+    if (slab->ident != LDG_MEM_SLAB_IDENT) { return LDG_TRUTH_FALSE; }
 
     if (LDG_UNLIKELY(slab->class_idx >= LDG_MEM_SLAB_CLASS_CUNT)) { return LDG_TRUTH_FALSE; }
 
@@ -340,7 +340,7 @@ uint32_t ldg_mem_slab_dealloc(void *ptr)
         if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
         addr = (uint64_t)(uintptr_t)slab;
-        slab->magic = 0;
+        slab->ident = 0;
 
         return ldg_mem_frame_dealloc(addr);
     }

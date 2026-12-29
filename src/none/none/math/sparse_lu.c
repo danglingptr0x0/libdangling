@@ -700,7 +700,11 @@ LDG_EXPORT uint32_t ldg_math_sparse_lu_refactor_compute(ldg_math_sparse_lu_ctx_t
         mag = ldg_math_absolute_get(pivot_val);
         if (mag < worst) { worst = mag; }
 
-        if (LDG_UNLIKELY(mag <= 0.0)) { return LDG_ERR_MATH_PIVOT; }
+        if (LDG_UNLIKELY(mag <= 0.0))
+        {
+            ctx->ready = LDG_TRUTH_FALSE;
+            return LDG_ERR_MATH_PIVOT;
+        }
 
         recip = 1.0 / pivot_val;
 

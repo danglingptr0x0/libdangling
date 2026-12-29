@@ -6,10 +6,10 @@
 #include <dangling/core/macros.h>
 #include <dangling/core/bits.h>
 
-#define LDG_FMT_BMP_MAGIC_LEAD 'B'
-#define LDG_FMT_BMP_MAGIC_TRAIL 'M'
+#define LDG_FMT_BMP_IDENT_LEAD 'B'
+#define LDG_FMT_BMP_IDENT_TRAIL 'M'
 #define LDG_FMT_BMP_INFO_HDR_SIZE 40U
-#define LDG_FMT_BMP_OFF_MAGIC_TRAIL 1U
+#define LDG_FMT_BMP_OFF_IDENT_TRAIL 1U
 #define LDG_FMT_BMP_OFF_FILE_SIZE 2U
 #define LDG_FMT_BMP_OFF_DATA 10U
 #define LDG_FMT_BMP_OFF_INFO_SIZE 14U
@@ -105,8 +105,8 @@ uint32_t ldg_fmt_bmp_encode(const uint8_t *src, uint32_t width, uint32_t height,
     ret = ldg_mem_zero(dst, total);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    dst[0] = (uint8_t)LDG_FMT_BMP_MAGIC_LEAD;
-    dst[LDG_FMT_BMP_OFF_MAGIC_TRAIL] = (uint8_t)LDG_FMT_BMP_MAGIC_TRAIL;
+    dst[0] = (uint8_t)LDG_FMT_BMP_IDENT_LEAD;
+    dst[LDG_FMT_BMP_OFF_IDENT_TRAIL] = (uint8_t)LDG_FMT_BMP_IDENT_TRAIL;
     bmp_le32_put(dst, LDG_FMT_BMP_OFF_FILE_SIZE, (uint32_t)total);
     bmp_le32_put(dst, LDG_FMT_BMP_OFF_DATA, LDG_FMT_BMP_HDR_SIZE);
     bmp_le32_put(dst, LDG_FMT_BMP_OFF_INFO_SIZE, LDG_FMT_BMP_INFO_HDR_SIZE);

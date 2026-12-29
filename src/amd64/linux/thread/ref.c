@@ -36,6 +36,8 @@
 #define LDG_THREAD_REF_INSTALL_SPIN_MAX 65536
 #define LDG_THREAD_REF_TASK_FMT "/proc/%u32/task"
 #define LDG_THREAD_REF_STATUS_FMT "/proc/%u32/status"
+#define LDG_THREAD_REF_NAME_FMT "/proc/%u32/task/%u32/comm"
+#define LDG_THREAD_REF_NAME_PATH_CAP 48
 #define LDG_THREAD_REF_PROC_PATH_CAP 32
 #define LDG_THREAD_REF_STATUS_CAP 2048
 #define LDG_THREAD_REF_TRACER_KEY "TracerPid:"
@@ -524,6 +526,63 @@ uint32_t ldg_thread_ref_regs_set(ldg_thread_ref_t *ref, const ldg_thread_regs_t 
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
     park->regs_dirty = LDG_TRUTH_TRUE;
+
+    return LDG_ERR_AOK;
+}
+
+uint32_t ldg_thread_ref_name_get(const ldg_thread_ref_t *ref, char *out, uint64_t cap)
+{
+    char path[LDG_THREAD_REF_NAME_PATH_CAP] = LDG_ARR_ZERO_INIT;
+    uint64_t path_len = 0;
+    uint64_t len = 0;
+    uint64_t idx = 0;
+    int64_t got = 0;
+    int32_t fd = 0;
+    uint32_t ret = 0;
+
+    if (LDG_UNLIKELY(!ref || !out)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (LDG_UNLIKELY(cap == 0)) { return LDG_ERR_FUNC_ARG_INVALID; }
+
+    out[0] = LDG_STR_TERM;
+
+    if (LDG_UNLIKELY(ref->live != LDG_TRUTH_TRUE)) { return LDG_ERR_NOT_INIT; }
+
+    ret = ldg_str_fmt(path, LDG_THREAD_REF_NAME_PATH_CAP, &path_len, LDG_THREAD_REF_NAME_FMT, ref->pid, (uint32_t)ref->id);
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    fd = (int32_t)open(path, O_RDONLY | O_CLOEXEC);
+    if (LDG_UNLIKELY(fd < 0)) { return (errno == EACCES) ? LDG_ERR_DENIED : LDG_ERR_NOT_FOUND; }
+
+    got = (int64_t)read(fd, out, cap);
+
+    if (LDG_UNLIKELY(close(fd) != 0))
+    {
+        out[0] = LDG_STR_TERM;
+        return LDG_ERR_IO_CLOSE;
+    }
+
+    if (LDG_UNLIKELY(got < 0))
+    {
+        out[0] = LDG_STR_TERM;
+        return (ldg_thread_ref_exited_is(ref) == LDG_TRUTH_TRUE) ? LDG_ERR_NOT_FOUND : LDG_ERR_IO_RD;
+    }
+
+    for (len = 0; len < (uint64_t)got; len++) { if (out[len] == LDG_ASCII_LF) { break; } }
+
+    if (len >= cap)
+    {
+        len = cap - LDG_STR_TERM_SIZE;
+        ret = LDG_ERR_STR_TRUNC;
+    }
+
+    out[len] = LDG_STR_TERM;
+
+    for (idx = 0; idx < len; idx++) { if ((uint8_t)out[idx] > LDG_ASCII_MAX) { out[idx] = LDG_ASCII_NONPRINTABLE_CHAR; } }
+
+    if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
+
+    if (len == 0) { return LDG_ERR_EMPTY; }
 
     return LDG_ERR_AOK;
 }

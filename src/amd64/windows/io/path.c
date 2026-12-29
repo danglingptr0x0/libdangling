@@ -86,6 +86,41 @@ uint32_t ldg_io_link_create(const char *tgt, const char *link_path)
     return LDG_ERR_AOK;
 }
 
+uint32_t ldg_io_link_hard_create(const char *tgt, const char *link_path)
+{
+    DWORD attr = 0;
+
+    if (LDG_UNLIKELY(!tgt || !link_path)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (CreateHardLinkA(link_path, tgt, 0x0)) { return LDG_ERR_AOK; }
+
+    switch (GetLastError())
+    {
+        case ERROR_NOT_SAME_DEVICE: { return LDG_ERR_DENIED;
+        }
+        case ERROR_ALREADY_EXISTS:
+        case ERROR_FILE_EXISTS: { return LDG_ERR_EXISTS;
+        }
+        case ERROR_FILE_NOT_FOUND:
+        case ERROR_PATH_NOT_FOUND: { return LDG_ERR_IO_NOT_FOUND;
+        }
+        case ERROR_TOO_MANY_LINKS: { return LDG_ERR_FULL;
+        }
+        case ERROR_INVALID_FUNCTION:
+        case ERROR_NOT_SUPPORTED: { return LDG_ERR_UNSUPPORTED;
+        }
+        case ERROR_ACCESS_DENIED: { break;
+        }
+        default: { return LDG_ERR_IO_WR;
+        }
+    }
+
+    attr = GetFileAttributesA(tgt);
+    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) { return LDG_ERR_IO_IS_DIR; }
+
+    return LDG_ERR_IO_PERM;
+}
+
 uint32_t ldg_io_link_rd(const char *link_path, char *buff, uint64_t buff_size, uint64_t *len)
 {
     DWORD res = 0;

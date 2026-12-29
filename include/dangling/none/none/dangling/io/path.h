@@ -12,6 +12,7 @@ LDG_EXPORT uint32_t ldg_io_path_access_set(const char *path, uint32_t access);
 LDG_EXPORT uint8_t ldg_io_path_exists_is(const char *path);
 
 LDG_EXPORT uint32_t ldg_io_link_create(const char *tgt, const char *link_path);
+LDG_EXPORT uint32_t ldg_io_link_hard_create(const char *tgt, const char *link_path);
 LDG_EXPORT uint32_t ldg_io_link_rd(const char *link_path, char *buff, uint64_t buff_size, uint64_t *len);
 
 LDG_EXPORT uint8_t  ldg_io_path_sep_get(void);

@@ -1967,7 +1967,7 @@ static uint32_t ppo_cont_draw(ldg_math_stat_ppo_t *ppo, const ldg_math_stat_auto
 
         scale = ldg_math_exp_get(log_std[idx]);
         action_out[idx] = (double)buff[idx] + ((double)scale * normal);
-        norm = (double)(action_out[idx] - (double)buff[idx]) / scale;
+        norm = normal;
         quad = quad + (norm * norm);
         spread = spread + log_std[idx];
         idx++;
@@ -2474,6 +2474,10 @@ uint32_t ldg_math_stat_ppo_opponent_res_report(ldg_math_stat_ppo_t *ppo, uint32_
     if (win_is != LDG_TRUTH_TRUE) { return LDG_ERR_AOK; }
 
     prob = ppo_snapshot_quality_prob_get(ppo, opp->snapshot);
+    if (LDG_UNLIKELY(!(prob > PPO_ZERO_SEED))) { return LDG_ERR_AOK; }
+
+    if (LDG_UNLIKELY(ldg_math_finite_is((double)ppo->conf.opponent_lr / ((double)ppo->snapshot_cunt * prob)) != LDG_TRUTH_TRUE)) { return LDG_ERR_AOK; }
+
     ppo->snapshot_quality[opp->snapshot] = ppo->snapshot_quality[opp->snapshot] - ((double)ppo->conf.opponent_lr / ((double)ppo->snapshot_cunt * prob));
 
     return LDG_ERR_AOK;

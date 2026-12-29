@@ -5,8 +5,8 @@
 #include <dangling/core/types.h>
 #include <dangling/core/macros.h>
 
-#define LDG_EMIRU_MAGIC "EMIRU"
-#define LDG_EMIRU_MAGIC_LEN 6
+#define LDG_EMIRU_IDENT "EMIRU"
+#define LDG_EMIRU_IDENT_LEN 6
 #define LDG_EMIRU_HDR_SIZE 32
 #define LDG_EMIRU_REV 1
 #define LDG_EMIRU_FLAG_PIC (1 << 0)
@@ -15,7 +15,7 @@
 
 typedef struct ldg_emiru_hdr
 {
-    ldg_byte_t magic[6];
+    ldg_byte_t ident[6];
     ldg_byte_t rev;
     ldg_byte_t ring;
     ldg_byte_t flags;

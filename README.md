@@ -4,12 +4,12 @@
 
 # libdangling
 
-## LDG 10.0.0
+## LDG 13.0.0
 audio devices are now objects, opened like HID devices
 
 libdangling is my personal util lib. I grew tired of writing the same things over and over or copying chunks of code, so I wrote this lib to solve that problem. it largely follows C99 and POSIX.1-2008, and it runs on both the AMD64 and the i386. there's a GNU/Linux-native build and a windows (sadly, some of my work requires windows) cross-compile via mingw-w64 (the i386 build is a freestanding 32-bit subset). it is the canonical source of types, err codes, mem, threading, strings, timing, timers, scheduling, an entity-component-system, net, audio, gpu compute and graphics, math (dense and sparse linear algebra, iterative solvers, graph algorithms), parsing, binary protocols, compression, I/O, and system utilities for all my projects.
 
-only the current and previous major revisions are supported (10.x and 9.x).
+only the current major revision is supported (13.x).
 
 ## build
 
@@ -52,7 +52,7 @@ after install, query the lib with `pkg-config --cflags --libs dangling`.
 
 ## API
 
-the API level is `DANGLING_12.0`. `libdangling.map` is the authoritative export list: ~1870 syms across fourteen version nodes, enforced at link time through `-fvisibility=hidden` and a GNU ld version script, so the `.so` exports only `LDG_EXPORT`-marked syms. on Windows, the build generates `libdangling.def` from the same map, so `libdangling.dll` (import lib `libdangling.dll.a`) exports exactly the mapped syms; the static `libdangling.a` is built alongside it.
+the API level is `DANGLING_13.0`. `libdangling.map` is the authoritative export list: ~1940 syms across fifteen version nodes, enforced at link time through `-fvisibility=hidden` and a GNU ld version script, so the `.so` exports only `LDG_EXPORT`-marked syms. on Windows, the build generates `libdangling.def` from the same map, so `libdangling.dll` (import lib `libdangling.dll.a`) exports exactly the mapped syms; the static `libdangling.a` is built alongside it.
 
 the ABI ck requires `abi-dumper` and `abi-compliance-checker`:
 
@@ -145,7 +145,7 @@ ldg_mpmc_shutdown(&queue);
 
 `io/dir.h` provides `ldg_io_dir_create/destroy/open/rd/close()`, `ldg_io_entry_name_get()`, and `ldg_io_entry_dir_is()`.
 
-`io/path.h` provides `ldg_io_path_rename/destroy/exists_is/join/resolve/expand/normalize()`, leaf, parent, and ext extraction, link create and read (`ldg_io_link_create/rd`), and user and work dir getters.
+`io/path.h` provides `ldg_io_path_rename/destroy/exists_is/join/resolve/expand/normalize()`, leaf, parent, and ext extraction, link create and read (`ldg_io_link_create/rd`), hard link create (`ldg_io_link_hard_create`), and user and work dir getters.
 
 ### sys
 
@@ -267,7 +267,7 @@ ldg_gpu_swapchain_present(gpu, swapchain.id, img_idx);
 
 ### compress
 
-`compress/inflate.h` inflates a zlib stream (DEFLATE under a zlib hdr, with an Adler-32 trailer) without any heap allocation; `ldg_compress_inflate(src, src_len, dst, dst_cap, out_len)` writes the inflated bytes into a caller-supplied buffer and reports the produced length.
+`compress/inflate.h` inflates a zlib stream (DEFLATE under a zlib hdr, with an Adler-32 trailer) without any heap allocation; `ldg_compress_inflate(src, src_len, dst, dst_cap, out)` writes the inflated bytes into a caller-supplied buffer and reports the produced length. `ldg_compress_inflate_feed(ctx, src, src_len, dst, dst_cap, src_len_out, dst_len_out)` inflates a raw DEFLATE stream in pieces and reports the consumed and produced lengths; `ldg_compress_inflate_ctx_create(pool, &ctx)` allocates its ctx from a caller-supplied pool sized by `ldg_compress_inflate_ctx_pool_size_get()`, `ldg_compress_inflate_ctx_rst(ctx)` readies it for the next stream, and `ldg_compress_inflate_ctx_uncreate(&ctx)` ends its use.
 
 `compress/deflate.h` produces the matching zlib stream; `ldg_compress_deflate_ctx_create(pool, &ctx)` allocates the hash tables from a caller-supplied pool sized by `ldg_compress_deflate_ctx_pool_size_get()`, `ldg_compress_deflate(ctx, src, src_len, dst, dst_cap, out_len)` compresses, and `ldg_compress_deflate_ctx_destroy(&ctx)` releases the pool space.
 
@@ -277,7 +277,7 @@ ldg_gpu_swapchain_present(gpu, swapchain.id, img_idx);
 
 ### proto
 
-`proto/emiru.h` encodes, decodes, and validates the EMIRU binary fmt, a 32B hdr for user-space executables; its fields cover magic, rev, ring, flags, entry, and the text, data, and bss sizes.
+`proto/emiru.h` encodes, decodes, and validates the EMIRU binary fmt, a 32B hdr for user-space executables; its fields cover ident, rev, ring, flags, entry, and the text, data, and bss sizes.
 
 `proto/emiemi.h` frames the EMIEMI transfer protocol as `<<EMIEMI>XXXXXX>..payload..<<EMIEMI>>`; it streams recv through a cb, encodes and decodes whole buffs, checks integrity with FNV-1a, and limits the payload to 16M.
 

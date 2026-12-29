@@ -195,8 +195,11 @@ uint32_t ldg_io_file_pos_get(ldg_io_file_t *file, uint64_t *pos)
 static void ldg_io_info_populate(ldg_io_info_t *out, const struct stat *sb)
 {
     out->size = (uint64_t)sb->st_size;
-    out->modified_ns = (uint64_t)sb->st_mtim.tv_sec * LDG_NS_PER_SEC + (uint64_t)sb->st_mtim.tv_nsec;
+    out->modified = (uint64_t)sb->st_mtim.tv_sec * LDG_NS_PER_SEC + (uint64_t)sb->st_mtim.tv_nsec;
+    out->vol_id = (uint64_t)sb->st_dev;
+    out->file_id = (uint64_t)sb->st_ino;
     out->access = (uint32_t)sb->st_mode;
+    out->link_cunt = (uint32_t)sb->st_nlink;
     out->is_dir = S_ISDIR(sb->st_mode) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     out->is_file = S_ISREG(sb->st_mode) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     out->is_link = S_ISLNK(sb->st_mode) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;

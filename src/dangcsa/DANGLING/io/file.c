@@ -498,7 +498,7 @@ uint32_t ldg_io_path_info_get(const char *path, ldg_io_info_t *out)
     ret = fs_err_translate(state->modified_get(state->kernel, path, &modified_ms, &modified_known));
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    if (modified_known == LDG_TRUTH_TRUE) { out->modified_ns = (uint64_t)modified_ms * LDG_NS_PER_MS; }
+    if (modified_known == LDG_TRUTH_TRUE) { out->modified = (uint64_t)modified_ms * LDG_NS_PER_MS; }
 
     return LDG_ERR_AOK;
 }

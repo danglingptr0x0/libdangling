@@ -362,7 +362,7 @@ static void vt_mode_apply(ldg_term_vt_t *vt, uint8_t en)
 #define LDG_TERM_VT_CSI_LEAD 0x5B
 #define LDG_TERM_VT_DIGIT_BASE 0x30
 #define LDG_TERM_VT_NUM_RADIX 10
-#define LDG_TERM_VT_NUM_CAP 8
+#define LDG_TERM_VT_NUM_CAP 10
 #define LDG_TERM_VT_SPACE_INTER 0x20
 #define LDG_TERM_VT_DA_KIND 6
 #define LDG_TERM_VT_DA_LVL 62
@@ -1716,7 +1716,7 @@ static uint32_t vt_png_decode(ldg_term_vt_t *vt, const uint8_t *src, uint64_t le
 
     raw_need = (uint32_t)raw_span;
 
-    if (ldg_compress_inflate(&vt->term->buff[LDG_TERM_VT_ZLIB_HDR_LEN], idat - LDG_TERM_VT_ZLIB_HDR_LEN, &vt->term->buff[idat], vt->term->buff_cap - idat, &got) != LDG_ERR_AOK) { return LDG_ERR_INVALID; }
+    if (ldg_compress_inflate(vt->term->buff, idat, &vt->term->buff[idat], vt->term->buff_cap - idat, &got) != LDG_ERR_AOK) { return LDG_ERR_INVALID; }
 
     if (got < raw_need) { return LDG_ERR_INVALID; }
 
@@ -2604,7 +2604,7 @@ uint32_t ldg_term_vt_title_get(const ldg_term_vt_t *vt, char *out, uint64_t cap)
 #define LDG_TERM_VT_X11_CTRL_LOWER_FIRST 0x61
 #define LDG_TERM_VT_X11_CTRL_LOWER_LAST 0x7A
 #define LDG_TERM_VT_NUM_RADIX 10
-#define LDG_TERM_VT_NUM_CAP 8
+#define LDG_TERM_VT_NUM_CAP 10
 #define LDG_TERM_VT_TILDE_F3 13
 #define LDG_TERM_VT_TILDE_INSERT 2
 #define LDG_TERM_VT_TILDE_DELETE 3

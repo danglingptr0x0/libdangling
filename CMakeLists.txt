@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(dangling VERSION 12.0.0 LANGUAGES C ASM_NASM)
+project(dangling VERSION 13.0.0 LANGUAGES C ASM_NASM)
 
 list(APPEND CMAKE_MODULE_PATH "$ENV{HOME}/.config/cmake")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -328,6 +328,7 @@ set(LDG_SOURCES
         src/none/none/hash/poseidon2.c
         src/none/none/hash/crc32.c
         src/none/none/hash/adler32.c
+        src/none/none/hash/fnv.c
         src/none/none/time/cal.c
         src/none/none/time/month.c
         src/none/none/sys/machine.c
@@ -335,6 +336,7 @@ set(LDG_SOURCES
         src/none/none/logging/logging.c
         src/none/none/sort/sort.c
         src/none/none/parse/parse.c
+        src/none/none/conf/conf.c
         src/none/none/compress/inflate.c
         src/none/none/compress/deflate.c
         src/none/none/proto/emiru.c
@@ -475,6 +477,7 @@ if(LDG_PLATFORM STREQUAL "linux" OR LDG_PLATFORM STREQUAL "windows")
         src/none/none/store/disk.c
         src/none/none/store/table.c
         src/none/none/store/journal.c
+        src/none/none/store/datapack.c
         ${LDG_PLATFORM_DIR}/store/disk.c
         src/amd64/none/store/crc.c
         ${LDG_PLATFORM_DIR}/thread/sync.c

@@ -7,7 +7,7 @@
 
 LDG_EXPORT uint32_t ldg_emiru_hdr_validate(const ldg_byte_t *buff, ldg_dword_t buff_len)
 {
-    const ldg_byte_t *magic = (const ldg_byte_t *)LDG_EMIRU_MAGIC;
+    const ldg_byte_t *ident = (const ldg_byte_t *)LDG_EMIRU_IDENT;
     ldg_emiru_hdr_t hdr = LDG_STRUCT_ZERO_INIT;
     ldg_dword_t payload = 0;
     ldg_dword_t required = 0;
@@ -21,7 +21,7 @@ LDG_EXPORT uint32_t ldg_emiru_hdr_validate(const ldg_byte_t *buff, ldg_dword_t b
     ret = ldg_mem_cpy(&hdr, buff, LDG_EMIRU_HDR_SIZE);
     if (LDG_UNLIKELY(ret != LDG_ERR_AOK)) { return ret; }
 
-    for (idx = 0; idx < LDG_EMIRU_MAGIC_LEN; idx++) { if (LDG_UNLIKELY(hdr.magic[idx] != magic[idx])) { return LDG_ERR_PROTO_EMIRU_BAD_MAGIC; } }
+    for (idx = 0; idx < LDG_EMIRU_IDENT_LEN; idx++) { if (LDG_UNLIKELY(hdr.ident[idx] != ident[idx])) { return LDG_ERR_PROTO_EMIRU_BAD_IDENT; } }
 
     if (LDG_UNLIKELY(hdr.rev != LDG_EMIRU_REV)) { return LDG_ERR_PROTO_EMIRU_BAD_REV; }
 

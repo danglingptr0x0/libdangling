@@ -143,6 +143,25 @@ uint32_t ldg_io_link_create(const char *tgt, const char *link_path)
     return LDG_ERR_AOK;
 }
 
+uint32_t ldg_io_link_hard_create(const char *tgt, const char *link_path)
+{
+    struct stat info = LDG_STRUCT_ZERO_INIT;
+
+    if (LDG_UNLIKELY(!tgt || !link_path)) { return LDG_ERR_FUNC_ARG_NULL; }
+
+    if (link(tgt, link_path) == 0) { return LDG_ERR_AOK; }
+
+    if (errno == EXDEV) { return LDG_ERR_DENIED; }
+
+    if (errno == EMLINK) { return LDG_ERR_FULL; }
+
+    if (errno != EPERM) { return ldg_io_path_errno_translate(); }
+
+    if (lstat(tgt, &info) == 0 && S_ISDIR(info.st_mode)) { return LDG_ERR_IO_IS_DIR; }
+
+    return LDG_ERR_IO_PERM;
+}
+
 uint32_t ldg_io_link_rd(const char *link_path, char *buff, uint64_t buff_size, uint64_t *len)
 {
     int64_t res = 0;

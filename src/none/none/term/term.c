@@ -1926,11 +1926,90 @@ uint32_t ldg_term_ch_erase(ldg_term_t *term, uint32_t cunt)
     return LDG_ERR_AOK;
 }
 
+static void term_cell_rst(const ldg_term_t *term, ldg_term_cell_t *cell)
+{
+    cell->ch = LDG_TERM_BLANK_CH;
+    cell->attr = LDG_TERM_ATTR_NONE;
+    cell->link = LDG_TERM_LINK_NONE;
+    cell->fg[LDG_TERM_RED_IDX] = term->default_fg[LDG_TERM_RED_IDX];
+    cell->fg[LDG_TERM_GREEN_IDX] = term->default_fg[LDG_TERM_GREEN_IDX];
+    cell->fg[LDG_TERM_BLUE_IDX] = term->default_fg[LDG_TERM_BLUE_IDX];
+    cell->bg[LDG_TERM_RED_IDX] = term->default_bg[LDG_TERM_RED_IDX];
+    cell->bg[LDG_TERM_GREEN_IDX] = term->default_bg[LDG_TERM_GREEN_IDX];
+    cell->bg[LDG_TERM_BLUE_IDX] = term->default_bg[LDG_TERM_BLUE_IDX];
+}
+
+static void term_cell_arr_mov(const ldg_term_t *term, ldg_term_cell_t *arr, uint32_t orig_col_cunt, uint32_t orig_row_cunt, uint32_t col_cunt, uint32_t row_cunt, uint32_t row_off)
+{
+    uint32_t cpy_col_cunt = 0;
+    uint32_t cpy_row_cunt = 0;
+    uint32_t cut = 0;
+    uint32_t row = 0;
+    uint32_t col = 0;
+    uint64_t src = 0;
+    uint64_t dst = 0;
+
+    cpy_col_cunt = (orig_col_cunt < col_cunt) ? orig_col_cunt : col_cunt;
+    cpy_row_cunt = ((orig_row_cunt - row_off) < row_cunt) ? (orig_row_cunt - row_off) : row_cunt;
+
+    while (cut < cpy_row_cunt)
+    {
+        src = (uint64_t)(cut + row_off) * (uint64_t)orig_col_cunt;
+        dst = (uint64_t)cut * (uint64_t)col_cunt;
+
+        if (dst > src) { break; }
+
+        cut++;
+    }
+
+    for (row = LDG_TERM_ROW_FIRST; row < cut; row++)
+    {
+        src = (uint64_t)(row + row_off) * (uint64_t)orig_col_cunt;
+        dst = (uint64_t)row * (uint64_t)col_cunt;
+
+        if (dst != src) { for (col = LDG_TERM_COL_FIRST; col < cpy_col_cunt; col++) { arr[dst + col] = arr[src + col]; } }
+    }
+
+    row = cpy_row_cunt;
+    while (row > cut)
+    {
+        row--;
+        src = (uint64_t)(row + row_off) * (uint64_t)orig_col_cunt;
+        dst = (uint64_t)row * (uint64_t)col_cunt;
+
+        col = cpy_col_cunt;
+        while (col > LDG_TERM_COL_FIRST)
+        {
+            col--;
+            arr[dst + col] = arr[src + col];
+        }
+    }
+
+    for (row = LDG_TERM_ROW_FIRST; row < cpy_row_cunt; row++)
+    {
+        dst = (uint64_t)row * (uint64_t)col_cunt;
+
+        for (col = cpy_col_cunt; col < col_cunt; col++) { term_cell_rst(term, &arr[dst + col]); }
+    }
+
+    for (row = cpy_row_cunt; row < row_cunt; row++)
+    {
+        dst = (uint64_t)row * (uint64_t)col_cunt;
+
+        for (col = LDG_TERM_COL_FIRST; col < col_cunt; col++) { term_cell_rst(term, &arr[dst + col]); }
+    }
+}
+
 uint32_t ldg_term_resize(ldg_term_t *term, uint32_t col_cunt, uint32_t row_cunt)
 {
-    uint32_t last_col = 0;
-    uint32_t last_row = 0;
+    uint32_t orig_col_cunt = 0;
+    uint32_t orig_row_cunt = 0;
+    uint32_t cpy_row_cunt = 0;
+    uint32_t row_off = 0;
+    uint32_t final_col = 0;
+    uint32_t final_row = 0;
     uint32_t row = 0;
+    uint32_t col = 0;
 
     if (LDG_UNLIKELY(!term)) { return LDG_ERR_FUNC_ARG_NULL; }
 
@@ -1938,32 +2017,61 @@ uint32_t ldg_term_resize(ldg_term_t *term, uint32_t col_cunt, uint32_t row_cunt)
 
     if (LDG_UNLIKELY(col_cunt > term->col_cap || row_cunt > term->row_cap)) { return LDG_ERR_BOUNDS; }
 
+    if (col_cunt == term->col_cunt && row_cunt == term->row_cunt) { return LDG_ERR_AOK; }
+
+    orig_col_cunt = term->col_cunt;
+    orig_row_cunt = term->row_cunt;
+    final_col = col_cunt;
+    final_col--;
+    final_row = row_cunt;
+    final_row--;
+
+    if (term->alt_active != LDG_TRUTH_TRUE && row_cunt < orig_row_cunt && term->cursor_row > final_row)
+    {
+        row_off = term->cursor_row - final_row;
+        if (row_off > orig_row_cunt - row_cunt) { row_off = orig_row_cunt - row_cunt; }
+
+        for (row = LDG_TERM_ROW_FIRST; row < row_off; row++) { term_scrollback_push(term, &term->cell[(uint64_t)row * (uint64_t)orig_col_cunt]); }
+    }
+
+    term_cell_arr_mov(term, term->cell, orig_col_cunt, orig_row_cunt, col_cunt, row_cunt, row_off);
+    term_cell_arr_mov(term, term->alt_cell, orig_col_cunt, orig_row_cunt, col_cunt, row_cunt, LDG_TERM_ROW_FIRST);
+
+    if (term->ln_attr)
+    {
+        cpy_row_cunt = ((orig_row_cunt - row_off) < row_cunt) ? (orig_row_cunt - row_off) : row_cunt;
+
+        if (row_off > 0) { for (row = LDG_TERM_ROW_FIRST; row < cpy_row_cunt; row++) { term->ln_attr[row] = term->ln_attr[row + row_off]; } }
+
+        for (row = cpy_row_cunt; row < row_cunt; row++) { term->ln_attr[row] = LDG_TERM_LN_SINGLE; }
+    }
+
+    if (term->tab_stop && col_cunt > orig_col_cunt) { for (col = orig_col_cunt; col < col_cunt; col++) { term->tab_stop[col] = ((col % LDG_TERM_TAB_DEFAULT_SPAN) == 0) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE; } }
+
     term->col_cunt = col_cunt;
     term->row_cunt = row_cunt;
 
-    last_col = col_cunt;
-    last_col--;
-    last_row = row_cunt;
-    last_row--;
+    if (term->cursor_col > final_col) { term->cursor_col = final_col; }
 
-    if (term->cursor_col > last_col) { term->cursor_col = last_col; }
+    if (row_off > 0) { term->cursor_row = (term->cursor_row > row_off) ? (term->cursor_row - row_off) : LDG_TERM_ROW_FIRST; }
 
-    if (term->cursor_row > last_row) { term->cursor_row = last_row; }
+    if (term->cursor_row > final_row) { term->cursor_row = final_row; }
+
+    if (term->saved_cursor_col > final_col) { term->saved_cursor_col = final_col; }
+
+    if (row_off > 0) { term->saved_cursor_row = (term->saved_cursor_row > row_off) ? (term->saved_cursor_row - row_off) : LDG_TERM_ROW_FIRST; }
+
+    if (term->saved_cursor_row > final_row) { term->saved_cursor_row = final_row; }
 
     term->margin_top = LDG_TERM_ROW_FIRST;
-    term->margin_bottom = last_row;
+    term->margin_bottom = final_row;
     term->margin_lhs = LDG_TERM_COL_FIRST;
-    term->margin_rhs = last_col;
+    term->margin_rhs = final_col;
     term->margin_side = LDG_TRUTH_FALSE;
     term->wrap_pending = LDG_TRUTH_FALSE;
 
-    for (row = LDG_TERM_ROW_FIRST; row < row_cunt; row++)
-    {
-        term_row_blank(term, term->cell, row);
-        term_row_blank(term, term->alt_cell, row);
-    }
-
-    term_dirty_span_mark(term, LDG_TERM_ROW_FIRST, last_row);
+    term->dirty_top = LDG_TERM_ROW_FIRST;
+    term->dirty_bottom = final_row;
 
     return LDG_ERR_AOK;
 }

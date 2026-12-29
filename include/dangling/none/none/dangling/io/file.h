@@ -28,12 +28,15 @@ typedef struct ldg_io_file
 typedef struct ldg_io_info
 {
     uint64_t size;
-    uint64_t modified_ns;
+    uint64_t modified;
+    uint64_t vol_id;
+    uint64_t file_id;
     uint32_t access;
+    uint32_t link_cunt;
     uint8_t is_dir;
     uint8_t is_file;
     uint8_t is_link;
-    uint8_t pudding[41];
+    uint8_t pudding[21];
 } LDG_ALIGNED ldg_io_info_t;
 
 LDG_EXPORT uint32_t ldg_io_file_open(const char *path, uint32_t flags, uint32_t access, ldg_io_file_t **out);

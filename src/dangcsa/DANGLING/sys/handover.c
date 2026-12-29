@@ -4,7 +4,7 @@
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 
-#define LDG_SYS_HANDOVER_MAGIC 0x474F5250
+#define LDG_SYS_HANDOVER_IDENT 0x474F5250
 #define LDG_SYS_HANDOVER_REV 2
 #define LDG_SYS_CTX_END_SYM "dangling_ctx_term"
 
@@ -14,7 +14,7 @@ typedef uint32_t (*ldg_sys_ctx_end_cb_t)(void *kernel);
 
 typedef struct ldg_sys_handover
 {
-    uint32_t magic;
+    uint32_t ident;
     uint32_t rev;
     ldg_sys_sym_get_cb_t sym_get;
     ldg_sys_lib_reg_cb_t lib_reg;
@@ -49,7 +49,7 @@ uint32_t ldg_sys_handover_set(const void *handover)
 
     given = (const ldg_sys_handover_t *)handover;
 
-    if (LDG_UNLIKELY(given->magic != LDG_SYS_HANDOVER_MAGIC)) { return LDG_ERR_FUNC_ARG_INVALID; }
+    if (LDG_UNLIKELY(given->ident != LDG_SYS_HANDOVER_IDENT)) { return LDG_ERR_FUNC_ARG_INVALID; }
 
     if (LDG_UNLIKELY(given->rev != LDG_SYS_HANDOVER_REV)) { return LDG_ERR_UNSUPPORTED; }
 

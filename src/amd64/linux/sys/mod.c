@@ -26,8 +26,8 @@
 #define LDG_SYS_MOD_PATH_LEAD '/'
 #define LDG_SYS_MOD_SEP_LEN 1
 #define LDG_SYS_MOD_PERM_FIELD_LEN 5
-#define LDG_SYS_MOD_ELF_MAGIC "\177ELF"
-#define LDG_SYS_MOD_ELF_MAGIC_LEN 4
+#define LDG_SYS_MOD_ELF_IDENT "\177ELF"
+#define LDG_SYS_MOD_ELF_IDENT_LEN 4
 #define LDG_SYS_MOD_QUERY_CAP 1
 #define LDG_SYS_MOD_ADDR_UNUSED 0
 
@@ -99,13 +99,13 @@ static void sys_mod_pending_emit(ldg_sys_mod_walk_t *walk)
 
 static uint8_t sys_mod_elf_is(const ldg_sys_proc_t *proc, uint64_t base)
 {
-    byte_t magic[LDG_SYS_MOD_ELF_MAGIC_LEN] = LDG_ARR_ZERO_INIT;
+    byte_t ident[LDG_SYS_MOD_ELF_IDENT_LEN] = LDG_ARR_ZERO_INIT;
     uint64_t got = 0;
     uint32_t order = 0;
 
-    if (ldg_mem_vmem_rd(proc, base, magic, LDG_SYS_MOD_ELF_MAGIC_LEN, &got) != LDG_ERR_AOK) { return LDG_TRUTH_FALSE; }
+    if (ldg_mem_vmem_rd(proc, base, ident, LDG_SYS_MOD_ELF_IDENT_LEN, &got) != LDG_ERR_AOK) { return LDG_TRUTH_FALSE; }
 
-    if (ldg_mem_cmp(magic, LDG_SYS_MOD_ELF_MAGIC, LDG_SYS_MOD_ELF_MAGIC_LEN, &order) != LDG_ERR_AOK || order != LDG_MEM_ORD_EQ) { return LDG_TRUTH_FALSE; }
+    if (ldg_mem_cmp(ident, LDG_SYS_MOD_ELF_IDENT, LDG_SYS_MOD_ELF_IDENT_LEN, &order) != LDG_ERR_AOK || order != LDG_MEM_ORD_EQ) { return LDG_TRUTH_FALSE; }
 
     return LDG_TRUTH_TRUE;
 }

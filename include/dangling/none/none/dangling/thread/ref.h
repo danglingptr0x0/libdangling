@@ -54,6 +54,7 @@ LDG_EXPORT uint32_t ldg_thread_ref_suspend(ldg_thread_ref_t *ref);
 LDG_EXPORT uint32_t ldg_thread_ref_resume(ldg_thread_ref_t *ref);
 LDG_EXPORT uint32_t ldg_thread_ref_regs_get(ldg_thread_ref_t *ref, ldg_thread_regs_t *out);
 LDG_EXPORT uint32_t ldg_thread_ref_regs_set(ldg_thread_ref_t *ref, const ldg_thread_regs_t *regs);
+LDG_EXPORT uint32_t ldg_thread_ref_name_get(const ldg_thread_ref_t *ref, char *out, uint64_t cap);
 LDG_EXPORT uint32_t ldg_thread_ref_close(ldg_thread_ref_t *ref);
 
 #endif

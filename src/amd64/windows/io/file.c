@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include <dangling/io/file.h>
+#include <dangling/core/bits.h>
 #include <dangling/core/err.h>
 #include <dangling/core/macros.h>
 #include <dangling/mem/alloc.h>
@@ -184,7 +185,7 @@ static void ldg_io_info_populate(ldg_io_info_t *out, const struct _stat64 *sb, c
     DWORD attrs = 0;
 
     out->size = (uint64_t)sb->st_size;
-    out->modified_ns = (uint64_t)sb->st_mtime * LDG_NS_PER_SEC;
+    out->modified = (uint64_t)sb->st_mtime * LDG_NS_PER_SEC;
     out->access = (uint32_t)sb->st_mode;
     out->is_dir = (sb->st_mode & _S_IFDIR) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
     out->is_file = (sb->st_mode & _S_IFREG) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE;
@@ -195,6 +196,33 @@ static void ldg_io_info_populate(ldg_io_info_t *out, const struct _stat64 *sb, c
         attrs = GetFileAttributesA(path);
         if (attrs != INVALID_FILE_ATTRIBUTES) { out->is_link = (attrs & FILE_ATTRIBUTE_REPARSE_POINT) ? LDG_TRUTH_TRUE : LDG_TRUTH_FALSE; }
     }
+}
+
+static uint32_t ldg_io_info_ident_fill(ldg_io_info_t *out, HANDLE handle)
+{
+    BY_HANDLE_FILE_INFORMATION info = LDG_STRUCT_ZERO_INIT;
+
+    if (LDG_UNLIKELY(!GetFileInformationByHandle(handle, &info))) { return LDG_ERR_IO_RD; }
+
+    out->vol_id = (uint64_t)info.dwVolumeSerialNumber;
+    out->file_id = ((uint64_t)info.nFileIndexHigh << (sizeof(uint32_t) * LDG_BYTE_BITS)) | (uint64_t)info.nFileIndexLow;
+    out->link_cunt = (uint32_t)info.nNumberOfLinks;
+
+    return LDG_ERR_AOK;
+}
+
+static uint32_t ldg_io_info_path_ident_fill(ldg_io_info_t *out, const char *path)
+{
+    HANDLE handle = 0x0;
+    uint32_t ret = 0;
+
+    handle = CreateFileA(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0x0, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0x0);
+    if (LDG_UNLIKELY(handle == INVALID_HANDLE_VALUE)) { return LDG_ERR_IO_OPEN; }
+
+    ret = ldg_io_info_ident_fill(out, handle);
+    if (LDG_UNLIKELY(!CloseHandle(handle))) { return LDG_ERR_IO_CLOSE; }
+
+    return ret;
 }
 
 uint32_t ldg_io_path_info_get(const char *path, ldg_io_info_t *out)
@@ -209,7 +237,7 @@ uint32_t ldg_io_path_info_get(const char *path, ldg_io_info_t *out)
 
     ldg_io_info_populate(out, &sb, path);
 
-    return LDG_ERR_AOK;
+    return ldg_io_info_path_ident_fill(out, path);
 }
 
 uint32_t ldg_io_file_info_get(ldg_io_file_t *handle, ldg_io_info_t *out)
@@ -224,7 +252,7 @@ uint32_t ldg_io_file_info_get(ldg_io_file_t *handle, ldg_io_info_t *out)
 
     ldg_io_info_populate(out, &sb, 0x0);
 
-    return LDG_ERR_AOK;
+    return ldg_io_info_ident_fill(out, (HANDLE)_get_osfhandle((int32_t)handle->handle));
 }
 
 uint32_t ldg_io_file_commit(ldg_io_file_t *file)

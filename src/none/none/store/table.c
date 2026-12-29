@@ -9,8 +9,8 @@
 #include <dangling/str/str.h>
 #include "disk.h"
 
-#define TABLE_MAGIC UINT64_C(0x454c42415447444c)
-#define TABLE_LOCK_MAGIC UINT64_C(0x4b434f4c5447444c)
+#define TABLE_IDENT UINT64_C(0x454c42415447444c)
+#define TABLE_LOCK_IDENT UINT64_C(0x4b434f4c5447444c)
 #define TABLE_FMT_REV 1U
 #define TABLE_SCHEMA_REV_DEFAULT 1U
 #define TABLE_LOCK_SUFFIX ".ldg-lock"
@@ -21,7 +21,7 @@
 
 typedef struct table_hdr
 {
-    uint64_t magic;
+    uint64_t ident;
     uint32_t fmt_rev;
     uint32_t schema_rev;
     uint32_t rec_size;
@@ -295,7 +295,7 @@ static uint32_t table_img_rd(ldg_store_table_t *table, ldg_io_file_t *file)
     res = ldg_store_disk_crc_get(table->crc_hw, LDG_STORE_DISK_CRC_SEED, &hdr, offsetof(table_hdr_t, hdr_crc), &crc);
     if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
-    if (LDG_UNLIKELY(hdr.magic != TABLE_MAGIC || hdr.hdr_crc != crc)) { return LDG_ERR_IO_FMT; }
+    if (LDG_UNLIKELY(hdr.ident != TABLE_IDENT || hdr.hdr_crc != crc)) { return LDG_ERR_IO_FMT; }
 
     if (LDG_UNLIKELY(hdr.fmt_rev != TABLE_FMT_REV)) { return LDG_ERR_UNSUPPORTED; }
 
@@ -328,7 +328,7 @@ static uint32_t table_img_wr(ldg_store_table_t *table, ldg_io_file_t *file)
     table_hdr_t hdr = LDG_STRUCT_ZERO_INIT;
     uint32_t res = 0;
 
-    hdr.magic = TABLE_MAGIC;
+    hdr.ident = TABLE_IDENT;
     hdr.fmt_rev = TABLE_FMT_REV;
     hdr.schema_rev = table->schema_rev;
     hdr.rec_size = table->rec_size;
@@ -436,9 +436,9 @@ static uint32_t table_img_open(ldg_store_table_t *table)
         if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
     }
 
-    if (marker != TABLE_LOCK_MAGIC)
+    if (marker != TABLE_LOCK_IDENT)
     {
-        marker = TABLE_LOCK_MAGIC;
+        marker = TABLE_LOCK_IDENT;
         res = ldg_io_file_seek(&table->lock, 0, LDG_IO_SEEK_START);
         if (LDG_UNLIKELY(res != LDG_ERR_AOK)) { return res; }
 
